@@ -838,6 +838,12 @@ components:
         available:
           type: boolean
           example: true
+        dimension:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 10
+          description: Dimensión de transporte; null si el producto no está clasificado.
 
     ProductImageUploadResponse:
       type: object

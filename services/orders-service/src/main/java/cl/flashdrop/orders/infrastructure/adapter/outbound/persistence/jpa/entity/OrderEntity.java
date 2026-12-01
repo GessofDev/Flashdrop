@@ -97,6 +97,9 @@ public class OrderEntity {
     @Column(name = "cancel_reason", length = 40)
     private String cancelReason;
 
+    @Column(name = "cancel_reason_text", length = 200)
+    private String cancelReasonText;
+
     @Column(name = "cancelled_at")
     private OffsetDateTime cancelledAt;
 }

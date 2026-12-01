@@ -21,6 +21,9 @@ internal:
     key: ${INTERNAL_API_KEY}
 
 catalog:
+  product:
+    # Precio maximo por producto, en pesos.
+    max-price: ${CATALOG_PRODUCT_MAX_PRICE:10000000}
   auth:
     issuer: ${AUTH_SERVICE_ISSUER:flashdrop-auth}
   cors:

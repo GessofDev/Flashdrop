@@ -158,6 +158,7 @@ services:
       - DB_PASSWORD=${CATALOG_DB_PASSWORD:?falta CATALOG_DB_PASSWORD en .env}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY:?falta INTERNAL_API_KEY en .env}
       - CATALOG_CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      - CATALOG_PRODUCT_MAX_PRICE=${CATALOG_PRODUCT_MAX_PRICE:-10000000}
       - S3_ENDPOINT=http://floci:4566/
     ports:
       - '127.0.0.1:8082:8082'
@@ -204,6 +205,10 @@ services:
       # ese origen tiene que estar en la lista: sin el, Spring rechaza el
       # pedido con 403 "Invalid CORS request" y el navegador lo descarta.
       - ORDERS_CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173,http://localhost:4200}
+      - ORDERS_REFUNDS_ENABLED=${ORDERS_REFUNDS_ENABLED:-true}
+      - ORDERS_REFUNDS_MAX_ATTEMPTS=${ORDERS_REFUNDS_MAX_ATTEMPTS:-5}
+      - ORDERS_REFUNDS_RETRY_MINUTES=${ORDERS_REFUNDS_RETRY_MINUTES:-5}
+      - ORDERS_STORE_TIMEOUT_ENABLED=${ORDERS_STORE_TIMEOUT_ENABLED:-true}
       # Sin broker de RabbitMQ, confirmado. Orders publica eventos pero
       # ningun servicio los consume: no hay un solo @RabbitListener en el
       # repositorio, y delivery y catalog ni siquiera declaran la dependencia

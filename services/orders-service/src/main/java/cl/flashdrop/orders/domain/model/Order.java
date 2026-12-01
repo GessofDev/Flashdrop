@@ -91,6 +91,9 @@ public class Order {
     private OffsetDateTime courierDueAt;
     /** Codigo de {@link CancellationReason} cuando el sistema cancela solo el pedido. */
     private String cancelReason;
+
+    /** Detalle que escribio la tienda al rechazar, si lo hubo. */
+    private String cancelReasonText;
     private OffsetDateTime cancelledAt;
 
     /**

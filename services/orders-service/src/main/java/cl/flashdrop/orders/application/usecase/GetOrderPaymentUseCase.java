@@ -9,6 +9,7 @@ import cl.flashdrop.orders.domain.port.ClientPort;
 import cl.flashdrop.orders.domain.port.OrderRepositoryPort;
 import cl.flashdrop.orders.domain.port.PaymentGatewayPort;
 import cl.flashdrop.orders.domain.port.PaymentRepositoryPort;
+import cl.flashdrop.orders.domain.port.RefundRepositoryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,15 +23,19 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class GetOrderPaymentUseCase {
 
-    /** {@code paymentStatus} es el del ultimo intento; {@code paymentUrl} solo si hay un cobro abierto. */
+    /**
+     * {@code paymentStatus} es el del ultimo intento; {@code paymentUrl} solo si hay un cobro abierto;
+     * {@code refundStatus} es PENDIENTE, HECHO o FALLIDO si hubo devolucion, y nulo si no.
+     */
     public record PaymentView(String orderStatus, String paymentStatus, Long paymentId, String paymentUrl,
-                              OffsetDateTime paymentExpiresAt) {
+                              OffsetDateTime paymentExpiresAt, String refundStatus) {
     }
 
     private final OrderRepositoryPort orderRepository;
     private final ClientPort clientPort;
     private final PaymentRepositoryPort paymentRepository;
     private final PaymentGatewayPort paymentGateway;
+    private final RefundRepositoryPort refundRepository;
 
     @Transactional(readOnly = true)
     public PaymentView execute(UUID orderId, UUID currentUserId) {
@@ -47,6 +52,10 @@ public class GetOrderPaymentUseCase {
                 latest == null ? null : latest.getStatus().name(),
                 latest == null ? null : latest.getId(),
                 open ? paymentGateway.paymentUrlFor(latest.getProviderTxId()) : null,
-                order.getPaymentExpiresAt());
+                order.getPaymentExpiresAt(),
+                refundRepository.findByOrderId(orderId).stream()
+                        .reduce((first, second) -> second)
+                        .map(refund -> refund.getStatus().name())
+                        .orElse(null));
     }
 }

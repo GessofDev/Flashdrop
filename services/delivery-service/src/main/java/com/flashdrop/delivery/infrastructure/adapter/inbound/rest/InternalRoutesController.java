@@ -94,7 +94,9 @@ public class InternalRoutesController {
      * transition to {@link RouteRepository#updateStatus(Long, String)}.
      *
      * <p>Returns 400 (via the {@link #handleIllegalArgument} handler) when no route
-     * is found for the given {@code orderId}.
+     * is found for the given {@code orderId}, except for a cancellation: closing a
+     * route that does not exist leaves nothing to do, so it answers 200 without data
+     * and Orders can still reject the order.
      */
     @PatchMapping("/order/{orderId}/status")
     public ResponseEntity<ApiResponse<RouteResponse>> updateStatusByOrderId(
@@ -102,9 +104,15 @@ public class InternalRoutesController {
             @Valid @RequestBody InternalUpdateRouteStatusRequest request) {
         log.info("PATCH /api/internal/routes/order/{}/status - Updating status to: {}", orderId, request.status());
 
-        DeliveryRoute route = routeRepository.findByOrderId(orderId)
-                .orElseThrow(() -> new IllegalArgumentException("No route found for orderId=" + orderId));
-        DeliveryRoute updated = updateStatusInternal(route.getId(), RouteStatus.fromAnyValue(request.status()));
+        RouteStatus targetStatus = RouteStatus.fromAnyValue(request.status());
+        var route = routeRepository.findByOrderId(orderId);
+        if (route.isEmpty() && targetStatus.isCancellation()) {
+            log.warn("No hay ruta para el pedido {}: no queda nada que cerrar", orderId);
+            return ResponseEntity.ok(ApiResponse.success((RouteResponse) null));
+        }
+        DeliveryRoute updated = updateStatusInternal(route
+                .orElseThrow(() -> new IllegalArgumentException("No route found for orderId=" + orderId))
+                .getId(), targetStatus);
         return ResponseEntity.ok(ApiResponse.success(toResponse(updated)));
     }
 

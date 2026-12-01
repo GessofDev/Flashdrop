@@ -3,6 +3,7 @@ package cl.flashdrop.orders.application.usecase;
 import cl.flashdrop.orders.application.service.OrderPolicyResolver;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.exception.StatusTransitionForbiddenException;
+import cl.flashdrop.orders.domain.model.CancellationReason;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderPolicy;
 import cl.flashdrop.orders.domain.model.OrderStatus;
@@ -69,6 +70,16 @@ public class UpdateOrderStatusUseCase {
 
     @Transactional
     public void execute(UUID orderId, String rawStatus, Set<Role> currentRoles, UUID currentUserId) {
+        execute(orderId, rawStatus, currentRoles, currentUserId, null, null);
+    }
+
+    /**
+     * Igual que la anterior, con el motivo que eligio la tienda al rechazar. El motivo es opcional para no romper las
+     * APK instaladas; si viene, se valida. En cualquier otro cambio de estado se ignora.
+     */
+    @Transactional
+    public void execute(UUID orderId, String rawStatus, Set<Role> currentRoles, UUID currentUserId,
+                        String reasonCode, String reasonText) {
         OrderStatus newStatus;
         try {
             newStatus = OrderStatus.fromValue(rawStatus);
@@ -114,9 +125,16 @@ public class UpdateOrderStatusUseCase {
             throw new OrderDomainException("Transicion de estado no permitida: pedido asignado a un repartidor; contacta a soporte");
         }
 
+        // El motivo se valida antes de cambiar nada.
+        CancellationReason reason = newStatus == OrderStatus.RECHAZADO ? storeReason(reasonCode, reasonText) : null;
+
         // Persistir el nuevo estado
         if (!persistStatus(order, newStatus)) {
             throw new OrderDomainException("Transicion de estado no permitida: el pedido cambio de estado. Actualiza e intenta nuevamente");
+        }
+
+        if (reason != null) {
+            orderRepository.recordRejectionReason(orderId, reason, trimToNull(reasonText), OffsetDateTime.now(clock));
         }
 
         if (newStatus == OrderStatus.RECHAZADO) {
@@ -158,6 +176,24 @@ public class UpdateOrderStatusUseCase {
             return orderRepository.acceptByStore(order.getId(), order.getStatus(), newStatus, now, null);
         }
         return orderRepository.updateStatusIfCurrent(order.getId(), order.getStatus(), newStatus);
+    }
+
+    private static CancellationReason storeReason(String reasonCode, String reasonText) {
+        if (trimToNull(reasonCode) == null) {
+            return null;
+        }
+        CancellationReason reason = CancellationReason.fromCode(reasonCode.trim());
+        if (reason == null || !reason.isStoreReason()) {
+            throw new OrderDomainException("El motivo de rechazo no es valido");
+        }
+        if (reason == CancellationReason.OTRO && trimToNull(reasonText) == null) {
+            throw new OrderDomainException("Escribe el detalle del motivo");
+        }
+        return reason;
+    }
+
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private void validateRestaurantOwnership(Order order, UUID currentUserId) {

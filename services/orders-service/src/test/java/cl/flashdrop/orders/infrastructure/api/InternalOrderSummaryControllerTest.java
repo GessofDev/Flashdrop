@@ -55,7 +55,8 @@ class InternalOrderSummaryControllerTest {
      */
     private MockMvc buildMockMvc(ObjectProvider<SpringDataClientRepository> provider) {
         InternalOrderSummaryController controller = new InternalOrderSummaryController(
-                orderRepository, provider);
+                orderRepository, provider, new org.springframework.beans.factory.support.StaticListableBeanFactory()
+                        .getBeanProvider(cl.flashdrop.orders.domain.port.DeliveryPort.class));
         return MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

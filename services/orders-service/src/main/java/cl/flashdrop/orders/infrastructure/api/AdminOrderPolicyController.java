@@ -37,7 +37,9 @@ public class AdminOrderPolicyController {
     public record PolicyBody(
             @NotNull @Min(OrderPolicy.MIN_MINUTES) @Max(OrderPolicy.MAX_MINUTES) Integer paymentExpirationMinutes,
             @NotNull @Min(0) @Max(OrderPolicy.MAX_MINUTES) Integer customerCancelWindowMinutes,
-            @NotNull @Min(OrderPolicy.MIN_MINUTES) @Max(OrderPolicy.MAX_MINUTES) Integer courierWaitMinutes) {
+            @NotNull @Min(OrderPolicy.MIN_MINUTES) @Max(OrderPolicy.MAX_MINUTES) Integer courierWaitMinutes,
+            // Opcional para no romper a quien ya usa la API: sin valor se conserva el actual.
+            @Min(OrderPolicy.MIN_MINUTES) @Max(OrderPolicy.MAX_MINUTES) Integer storeResponseMinutes) {
     }
 
     private final OrderPolicyRepositoryPort policies;
@@ -53,10 +55,11 @@ public class AdminOrderPolicyController {
     @PutMapping
     public ApiResponse<PolicyBody> replace(@Valid @RequestBody PolicyBody body) {
         UUID adminId = currentUserResolver.requireAdminUserId();
-        // storeResponseMinutes ya no se usa, pero la politica global lo exige completo: se conserva el valor actual.
         policies.save(OrderPolicy.builder()
                 .paymentExpirationMinutes(body.paymentExpirationMinutes())
-                .storeResponseMinutes(policyResolver.effectiveFor(null).storeResponseMinutes())
+                .storeResponseMinutes(body.storeResponseMinutes() != null
+                        ? body.storeResponseMinutes()
+                        : policyResolver.effectiveFor(null).storeResponseMinutes())
                 .customerCancelWindowMinutes(body.customerCancelWindowMinutes())
                 .courierWaitMinutes(body.courierWaitMinutes())
                 .build(), adminId);
@@ -64,6 +67,7 @@ public class AdminOrderPolicyController {
     }
 
     private static PolicyBody toBody(OrderPolicy.Effective e) {
-        return new PolicyBody(e.paymentExpirationMinutes(), e.customerCancelWindowMinutes(), e.courierWaitMinutes());
+        return new PolicyBody(e.paymentExpirationMinutes(), e.customerCancelWindowMinutes(), e.courierWaitMinutes(),
+                e.storeResponseMinutes());
     }
 }

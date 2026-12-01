@@ -41,8 +41,12 @@ public class UnattendedOrderCanceller {
     @Transactional
     public boolean cancel(Order order, CancellationReason reason) {
         OrderStatus previous = order.getStatus();
-        if (!orderRepository.cancelUnattended(order.getId(), previous, reason, OffsetDateTime.now(clock))) {
-            log.info("Pedido {} ya no esta {} sin repartidor: no se cancela por {}",
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        boolean cancelled = reason == CancellationReason.NO_STORE_RESPONSE
+                ? orderRepository.cancelStoreTimeout(order.getId(), previous, reason, now)
+                : orderRepository.cancelUnattended(order.getId(), previous, reason, now);
+        if (!cancelled) {
+            log.info("Pedido {} ya no esta en {}: no se cancela por {}",
                     order.getId(), previous.getValue(), reason);
             return false;
         }

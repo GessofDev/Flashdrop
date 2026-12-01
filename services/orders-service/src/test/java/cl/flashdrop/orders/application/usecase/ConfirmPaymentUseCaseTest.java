@@ -46,6 +46,7 @@ class ConfirmPaymentUseCaseTest {
     @Mock private ClientPort clientPort;
     @Mock private DeliveryPort deliveryPort;
     @Mock private EventPublisherPort eventPublisher;
+    @Mock private cl.flashdrop.orders.application.service.OrderPolicyResolver policyResolver;
 
     private ConfirmPaymentUseCase useCase;
 
@@ -57,7 +58,9 @@ class ConfirmPaymentUseCaseTest {
     @BeforeEach
     void setUp() {
         useCase = new ConfirmPaymentUseCase(paymentRepository, orderRepository, catalogPort, clientPort,
-                deliveryPort, eventPublisher, Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
+                deliveryPort, eventPublisher, Clock.fixed(NOW.toInstant(), ZoneOffset.UTC), policyResolver);
+        lenient().when(policyResolver.effectiveFor(any()))
+                .thenReturn(new cl.flashdrop.orders.domain.model.OrderPolicy.Effective(15, 10, 5, 20));
         ReflectionTestUtils.setField(useCase, "defaultDistanceKm", BigDecimal.valueOf(3.2));
         ReflectionTestUtils.setField(useCase, "defaultEstimatedMinutes", 20);
         ReflectionTestUtils.setField(useCase, "orderCreatedRoutingKey", "order.created");
@@ -94,6 +97,8 @@ class ConfirmPaymentUseCaseTest {
         assertEquals(ConfirmPaymentUseCase.Outcome.ORDER_ACTIVATED, outcome);
         assertEquals(PaymentStatus.APROBADO, payment.getStatus());
         verify(paymentRepository).save(payment);
+        // D-26: al activarse empieza el plazo de la tienda (10 minutos en la politica simulada).
+        verify(orderRepository).startStoreResponseWindow(orderId, NOW.plusMinutes(10));
         ArgumentCaptor<DeliveryRoute> route = ArgumentCaptor.forClass(DeliveryRoute.class);
         verify(deliveryPort).saveRoute(route.capture());
         assertEquals(orderId, route.getValue().getOrderId());

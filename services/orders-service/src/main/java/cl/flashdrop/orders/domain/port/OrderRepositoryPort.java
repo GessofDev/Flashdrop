@@ -186,4 +186,26 @@ public interface OrderRepositoryPort {
      * @return los pedidos existentes (ordenes inexistentes se omiten)
      */
     List<Order> findByIds(List<UUID> orderIds);
+
+    /** Guarda por que la tienda rechazo el pedido. */
+    default void recordRejectionReason(UUID orderId, CancellationReason reason, String text, OffsetDateTime now) {
+    }
+
+    /** Fija hasta cuando la tienda debe aceptar un pedido ya pagado. */
+    default void startStoreResponseWindow(UUID orderId, OffsetDateTime dueAt) {
+    }
+
+    /** Pedidos en "Nuevo pedido" cuyo plazo de respuesta de la tienda ya vencio. */
+    default List<Order> findStoreResponseOverdue(OffsetDateTime now, int limit) {
+        return List.of();
+    }
+
+    /**
+     * Cancela solo si la tienda aun no respondio. A diferencia de {@link #cancelUnattended}, no importa si un
+     * repartidor ya lo tomo: la ruta se cierra despues.
+     */
+    default boolean cancelStoreTimeout(UUID orderId, OrderStatus expected, CancellationReason reason,
+                                       OffsetDateTime now) {
+        return updateStatusIfCurrent(orderId, expected, OrderStatus.CANCELADO);
+    }
 }

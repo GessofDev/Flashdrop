@@ -423,11 +423,13 @@ paths:
         - `courierWaitMinutes`: cuánto se espera un repartidor, contado desde que el pedido queda "Listo para retiro" (el
           repartidor solo puede tomarlo entonces). Si pasa el plazo sin que nadie lo tome, el pedido se cancela solo (`NO_COURIER`).
           **Es el mismo para todos los locales**: una tienda no lo elige.
-        La tienda ya no acepta los pedidos a mano ni tiene un plazo de respuesta: todo pedido pagado queda en
-        `Preparando` y, si no puede prepararlo, lo rechaza (`Preparando → Rechazado`, o `Listo para retiro → Rechazado` si ya había repartidor; en ese caso se cancela también la ruta del repartidor).
+        - `storeResponseMinutes` (opcional al enviar; sin valor se conserva): cuánto tiene la tienda para aceptar un pedido
+          pagado en `Nuevo pedido`. Al vencer se cancela (`NO_STORE_RESPONSE`).
+        La tienda puede rechazar (`Nuevo pedido`, `Preparando` o `Listo para retiro → Rechazado`); si ya había
+        repartidor se cancela también su ruta.
         Las tareas revisan cada minuto. Al cancelar se cierra la ruta en Delivery y se publica el cambio de estado.
-        El cliente solo se entera cuando el pedido pasa a "Cancelado" (con su motivo); las devoluciones están fuera
-        de alcance.
+        El cliente se entera cuando el pedido pasa a "Cancelado" (con su motivo). Todo pago aprobado de un pedido
+        cancelado o rechazado se devuelve completo de forma automática (ver `refundStatus` en el pago).
       operationId: replaceOrderPolicy
       requestBody:
         required: true
@@ -1211,6 +1213,14 @@ components:
       type: object
       required: [status]
       properties:
+        reasonCode:
+          type: string
+          enum: [SIN_STOCK, LOCAL_CERRADO, ALTA_DEMANDA, FUERA_COBERTURA, OTRO]
+          description: "Motivo al rechazar. Opcional mientras haya apps instaladas que no lo envían; se ignora en otros estados."
+        reasonText:
+          type: string
+          maxLength: 200
+          description: "Detalle del motivo; obligatorio si reasonCode es OTRO."
         status:
           type: string
           description: "Nuevo estado del pedido"
@@ -1528,6 +1538,10 @@ components:
           type: integer
           description: Espera de repartidor desde que el pedido queda listo para retiro. Global, no lo elige la tienda.
           example: 20
+        storeResponseMinutes:
+          type: integer
+          description: Minutos que tiene la tienda para aceptar un pedido pagado. Opcional al enviar.
+          example: 10
 
     OrderQuote:
       type: object
@@ -1576,6 +1590,11 @@ components:
         paymentExpiresAt:
           type: string
           format: date-time
+        refundStatus:
+          type: string
+          nullable: true
+          enum: [PENDIENTE, HECHO, FALLIDO]
+          description: Estado de la devolución, si la hubo.
 
     OpenPayment:
       type: object

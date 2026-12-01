@@ -21,4 +21,9 @@ public interface RefundRepositoryPort {
      * y FALLIDO que aun se reintentan). Es el {@code alreadyRefunded} de {@code Refund.open}.
      */
     BigDecimal sumCommittedByPaymentId(Long paymentId);
+
+    /** Devoluciones pendientes o fallidas a las que les toca un intento. */
+    default List<Refund> findRetryDue(java.time.OffsetDateTime now, int maxAttempts, int limit) {
+        return List.of();
+    }
 }
