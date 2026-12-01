@@ -68,7 +68,9 @@ public class InternalOrdersController {
                 order.getDeliveryId() != null ? IdConverter.toLong(order.getDeliveryId()) : null,
                 order.getStatus().getValue(),
                 order.getAddress(),
-                order.getCommune());
+                order.getCommune(),
+                order.code(),
+                order.getTotal());
     }
 
     /**

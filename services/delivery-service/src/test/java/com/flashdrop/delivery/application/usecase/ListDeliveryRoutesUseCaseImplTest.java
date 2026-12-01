@@ -74,6 +74,27 @@ class ListDeliveryRoutesUseCaseImplTest {
         }
 
         @Test
+        @DisplayName("B5: cada ruta lleva código, local y total del pedido")
+        void routesCarryOrderCodeRestaurantAndTotal() {
+            DeliveryRoute withOrder = newRoute(1L, 124L, 7L, "Pickup", "Delivery");
+            DeliveryRoute missing = newRoute(2L, 125L, 7L, "Pickup", "Delivery");
+            when(routeRepository.findByDeliveryPersonId(7L)).thenReturn(List.of(withOrder, missing));
+            when(orderServicePort.getOrdersByIds(List.of(124L, 125L)))
+                    .thenReturn(List.of(new OrderServicePort.OrderInfo(124L, 10L, "Pickup", "Delivery",
+                            "FD-124", "Urban Burger", new BigDecimal("15990"))));
+
+            List<RouteResponse> result = useCase.execute(7L);
+
+            assertThat(result.get(0).code()).isEqualTo("FD-124");
+            assertThat(result.get(0).restaurantName()).isEqualTo("Urban Burger");
+            assertThat(result.get(0).total()).isEqualByComparingTo("15990");
+            // Si orders-service no devolvió el pedido, los campos quedan null y no falla.
+            assertThat(result.get(1).code()).isNull();
+            assertThat(result.get(1).restaurantName()).isNull();
+            assertThat(result.get(1).total()).isNull();
+        }
+
+        @Test
         @DisplayName("nullDeliveryPersonId_throwsIllegalArgumentException")
         void nullDeliveryPersonId_throwsIllegalArgumentException() {
             assertThatThrownBy(() -> useCase.execute(null))

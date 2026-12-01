@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.infrastructure.adapter.outbound.http.dto;
 
+import java.math.BigDecimal;
+
 /**
  * DTO de salida del contrato interno orders C-8.
  *
@@ -8,8 +10,12 @@ package cl.flashdrop.orders.infrastructure.adapter.outbound.http.dto;
  * la realiza {@code IdConverter} dentro del adapter/repositorio.</p>
  *
  * <p>Campos y nombres según el contrato C-8 definido en {@code MIGRATION_PLAN.md}
- * (sección 8.3): {@code id, clientId, restaurantId, deliveryId, status, address}.
- * {@code total} no forma parte del contrato y no se expone aquí.</p>
+ * (sección 8.3): {@code id, clientId, restaurantId, deliveryId, status, address}.</p>
+ *
+ * <p>Campos agregados (todos opcionales para el consumidor): {@code commune};
+ * {@code code} (el código visible, p. ej. {@code FD-124}) y {@code total} (total del
+ * pedido en pesos), que delivery-service necesita para el historial del repartidor (B5
+ * del informe QA). Son aditivos: un consumidor que no los lee no cambia.</p>
  */
 public record InternalOrderDto(
         Long id,
@@ -18,10 +24,17 @@ public record InternalOrderDto(
         Long deliveryId,
         String status,
         String address,
-        String commune
+        String commune,
+        String code,
+        BigDecimal total
 ) {
 
     public InternalOrderDto(Long id, Long clientId, Long restaurantId, Long deliveryId, String status, String address) {
-        this(id, clientId, restaurantId, deliveryId, status, address, null);
+        this(id, clientId, restaurantId, deliveryId, status, address, null, null, null);
+    }
+
+    public InternalOrderDto(Long id, Long clientId, Long restaurantId, Long deliveryId, String status,
+                            String address, String commune) {
+        this(id, clientId, restaurantId, deliveryId, status, address, commune, null, null);
     }
 }
