@@ -268,4 +268,36 @@ describe('Proxy Integration Tests', () => {
 
     await server.close();
   });
+
+  // QA del comercio, D-02: la app desactiva productos con DELETE, Content-Type JSON y sin cuerpo.
+  it('should forward a DELETE with JSON content type and no body to backend', async () => {
+    const config: GatewayConfig = {
+      server: { port: 3000, host: '0.0.0.0' },
+      redis: { url: 'redis://localhost:6379' },
+      logging: { level: 'info' },
+      metrics: { enabled: false, path: '/metrics', defaultLabels: {} },
+      routes: [
+        {
+          prefix: '/api',
+          target: `http://127.0.0.1:${backendPort}`,
+        },
+      ],
+    };
+
+    const logger = pino({ level: 'silent' });
+    const server = buildServer(config, new MiddlewarePipeline(), logger);
+
+    const response = await server.inject({
+      method: 'DELETE',
+      url: '/api/echo/products/13',
+      headers: { 'content-type': 'application/json' },
+    });
+
+    assert.strictEqual(response.statusCode, 200);
+    assert.strictEqual(backend.lastRequestMethod, 'DELETE');
+    assert.strictEqual(backend.lastRequestUrl, '/api/echo/products/13');
+    assert.strictEqual(backend.lastRequestBody, '');
+
+    await server.close();
+  });
 });

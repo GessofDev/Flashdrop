@@ -9,7 +9,7 @@ import { registerErrorHandler } from './errors/handler.js';
 import { MetricsPlugin } from './middleware/metrics/plugin.js';
 import { ConnectionPoolManager } from './proxy/pool.js';
 import { createHealthHandler } from './middleware/health/index.js';
-import { registerRawBodyParsers } from './server/raw-body-parser.js';
+import { registerJsonParser, registerRawBodyParsers } from './server/raw-body-parser.js';
 
 // Declarar el decorator en el tipo FastifyInstance
 declare module 'fastify' {
@@ -50,6 +50,7 @@ export function buildServer(
   // application/octet-stream, etc.). El body queda como Buffer y se reenvía
   // sin alterar al backend, preservando bytes para catalog-service.
   registerRawBodyParsers(server, config.server.bodyLimit);
+  registerJsonParser(server, config.server.bodyLimit);
 
   // 1. Registrar manejador de errores y no encontrados globales
   registerErrorHandler(server);

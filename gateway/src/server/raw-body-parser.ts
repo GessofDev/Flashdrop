@@ -12,10 +12,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
  *   - `application/octet-stream`
  *   - `application/x-www-form-urlencoded`
  *
- * NOT intercepted:
- *   - `application/json` — Fastify's default parser continues to produce a
- *     parsed object; existing JSON routes remain unaffected (regression check
- *     in `tests/unit/server/raw-body-parser.test.ts`).
+ * NOT intercepted here:
+ *   - `application/json` — see `registerJsonParser` below.
  *
  * Why no `'*'` wildcard: a catch-all registration accepts every content-type,
  * which is convenient but enlarges attack surface (any media type can now
@@ -66,4 +64,27 @@ export function registerRawBodyParsers(server: FastifyInstance, bodyLimitBytes: 
       identityBufferParser,
     );
   }
+}
+
+/**
+ * Same parsing as Fastify's default for `application/json`, with one exception:
+ * a DELETE without body is accepted even if the client sends the JSON
+ * Content-Type. The installed mobile app does exactly that, and the default
+ * parser answers 400 before the request reaches the backend. Any other method,
+ * and any non-empty body, keeps the default behaviour.
+ */
+export function registerJsonParser(server: FastifyInstance, bodyLimitBytes: number): void {
+  const defaultParser = server.getDefaultJsonParser('error', 'error');
+
+  server.addContentTypeParser(
+    'application/json',
+    { parseAs: 'string', bodyLimit: bodyLimitBytes },
+    (request, body, done) => {
+      if (request.method === 'DELETE' && body.length === 0) {
+        done(null, undefined);
+        return;
+      }
+      defaultParser(request, body as string, done);
+    },
+  );
 }
