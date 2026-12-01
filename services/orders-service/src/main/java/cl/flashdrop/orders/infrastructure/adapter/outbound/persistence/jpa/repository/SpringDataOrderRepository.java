@@ -64,6 +64,23 @@ public interface SpringDataOrderRepository extends JpaRepository<OrderEntity, Lo
     List<OrderEntity> findCourierWaitOverdue(@Param("statuses") Collection<String> statuses,
                                             @Param("now") OffsetDateTime now, Pageable pageable);
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE OrderEntity o SET o.storeResponseDueAt = :due WHERE o.id = :id")
+    int startStoreResponseWindow(@Param("id") Long id, @Param("due") OffsetDateTime due);
+
+    @Query("SELECT o FROM OrderEntity o WHERE o.status = :status AND o.storeResponseDueAt IS NOT NULL "
+            + "AND o.storeResponseDueAt <= :now ORDER BY o.storeResponseDueAt")
+    List<OrderEntity> findStoreResponseOverdue(@Param("status") String status, @Param("now") OffsetDateTime now,
+                                              Pageable pageable);
+
+    /** Cancela solo si la tienda aun no respondio, tenga o no repartidor. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE OrderEntity o SET o.status = :cancelled, o.cancelReason = :reason, o.cancelledAt = :now "
+            + "WHERE o.id = :id AND o.status = :expected")
+    int cancelStoreTimeout(@Param("id") Long id, @Param("expected") String expected,
+                           @Param("cancelled") String cancelled, @Param("reason") String reason,
+                           @Param("now") OffsetDateTime now);
+
     /** Cancela solo si sigue en el estado esperado y sin repartidor (F7). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE OrderEntity o SET o.status = :cancelled, o.cancelReason = :reason, o.cancelledAt = :now "
@@ -79,6 +96,13 @@ public interface SpringDataOrderRepository extends JpaRepository<OrderEntity, Lo
     @Query("UPDATE OrderEntity o SET o.status = :status WHERE o.id = :id AND o.status = :expected")
     int updateStatusIfCurrent(@Param("id") Long id, @Param("expected") String expected,
                               @Param("status") String status);
+
+    /** Motivo del rechazo de la tienda; se escribe en la misma transaccion que cambia el estado. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE OrderEntity o SET o.cancelReason = :reason, o.cancelReasonText = :text, o.cancelledAt = :now "
+            + "WHERE o.id = :id")
+    int recordRejectionReason(@Param("id") Long id, @Param("reason") String reason, @Param("text") String text,
+                              @Param("now") OffsetDateTime now);
 
     /**
      * Asignación atómica: asigna el repartidor SOLO a los pedidos que siguen sin repartidor,

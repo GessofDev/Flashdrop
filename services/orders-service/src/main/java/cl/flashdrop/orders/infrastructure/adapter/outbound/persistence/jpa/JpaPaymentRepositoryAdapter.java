@@ -62,6 +62,12 @@ public class JpaPaymentRepositoryAdapter implements PaymentRepositoryPort {
         return repository.findByProviderAndProviderTxId(provider, providerTxId).map(this::toDomain);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Payment> findRefundDue(int limit) {
+        return repository.findRefundDue(limit).stream().map(this::toDomain).toList();
+    }
+
     private Payment toDomain(PaymentEntity e) {
         return Payment.builder()
                 .id(e.getId())

@@ -33,6 +33,31 @@ public class DeliveryHttpClientAdapter implements DeliveryPort {
     private final RestClient deliveryInternalRestClient;
 
     @Override
+    public Optional<UUID> findUserIdByDeliveryId(UUID deliveryId) {
+        if (deliveryId == null) {
+            return Optional.empty();
+        }
+        long id = IdConverter.toLong(deliveryId);
+        try {
+            DeliveryPersonEnvelope envelope = deliveryInternalRestClient.get()
+                    .uri("/api/internal/delivery-persons/{id}", id)
+                    .retrieve()
+                    .body(DeliveryPersonEnvelope.class);
+            if (envelope == null || envelope.data() == null || envelope.data().userId() == null) {
+                return Optional.empty();
+            }
+            return Optional.of(IdConverter.toUuid(Long.parseLong(envelope.data().userId())));
+        } catch (HttpStatusCodeException e) {
+            if (e.getStatusCode() == HttpStatus.NOT_FOUND) {
+                return Optional.empty();
+            }
+            throw InternalHttpSupport.httpError(SERVICE, e);
+        } catch (ResourceAccessException e) {
+            throw InternalHttpSupport.connectionFailure(SERVICE, e);
+        }
+    }
+
+    @Override
     public Optional<UUID> findDeliveryIdByUserId(UUID userId) {
         if (userId == null) {
             return Optional.empty();

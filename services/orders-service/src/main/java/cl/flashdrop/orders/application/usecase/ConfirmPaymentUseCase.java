@@ -1,5 +1,6 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.application.service.OrderPolicyResolver;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.DeliveryRoute;
 import cl.flashdrop.orders.domain.model.Order;
@@ -60,6 +61,7 @@ public class ConfirmPaymentUseCase {
     private final DeliveryPort deliveryPort;
     private final EventPublisherPort eventPublisher;
     private final Clock clock;
+    private final OrderPolicyResolver policyResolver;
 
     @Value("${orders.default-distance-km:3.2}")
     private java.math.BigDecimal defaultDistanceKm;
@@ -97,7 +99,7 @@ public class ConfirmPaymentUseCase {
             if (alreadyApproved && order.getStatus() != OrderStatus.CANCELADO) {
                 return Outcome.ALREADY_CONFIRMED;
             }
-            // Pagaron un pedido que ya se cancelo: no se reactiva. La devolucion esta fuera de este alcance.
+            // Pagaron un pedido que ya se cancelo: no se reactiva. RefundService devuelve el pago.
             log.warn("Pago {} aprobado para el pedido {} que esta en estado '{}': no se activa",
                     payment.getId(), order.getId(), order.getStatus().getValue());
             return Outcome.ORDER_NOT_PENDING;
@@ -109,6 +111,10 @@ public class ConfirmPaymentUseCase {
             log.warn("El pedido {} dejo de estar pendiente mientras se confirmaba su pago", order.getId());
             return Outcome.ORDER_NOT_PENDING;
         }
+
+        // Desde aqui corre el plazo de la tienda para aceptar.
+        orderRepository.startStoreResponseWindow(order.getId(),
+                now.plusMinutes(policyResolver.effectiveFor(order.getRestaurantId()).storeResponseMinutes()));
 
         createRoute(order);
         eventPublisher.publish(orderCreatedRoutingKey, OrderCreatedEvent.builder()

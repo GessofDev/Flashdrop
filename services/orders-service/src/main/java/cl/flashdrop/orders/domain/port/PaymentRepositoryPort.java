@@ -17,4 +17,9 @@ public interface PaymentRepositoryPort {
     List<Payment> findByOrderId(UUID orderId);
 
     Optional<Payment> findByProviderAndProviderTxId(String provider, String providerTxId);
+
+    /** Pagos aprobados de pedidos cancelados o rechazados que aun no tienen devolucion registrada. */
+    default List<Payment> findRefundDue(int limit) {
+        return List.of();
+    }
 }

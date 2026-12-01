@@ -133,7 +133,7 @@ class PaidOrderLifecycleFullContextTest {
                                 new BigDecimal("1000")),
                         new AdminDeliveryTariffController.DistanceRangeBody(new BigDecimal("2"), null,
                                 new BigDecimal("2500")))));
-        adminPolicy.replace(new AdminOrderPolicyController.PolicyBody(15, 5, 20));
+        adminPolicy.replace(new AdminOrderPolicyController.PolicyBody(15, 5, 20, null));
         SecurityContextHolder.clearContext();
         clearInvocations(deliveryPort, eventPublisher);
     }
@@ -410,9 +410,9 @@ class PaidOrderLifecycleFullContextTest {
         assertThrows(AccessDeniedException.class, () -> adminTariff.get());
 
         asAdmin();
-        adminPolicy.replace(new AdminOrderPolicyController.PolicyBody(15, 5, 35));
+        adminPolicy.replace(new AdminOrderPolicyController.PolicyBody(15, 5, 35, null));
         assertEquals(35, adminPolicy.get().getData().courierWaitMinutes());
-        adminPolicy.replace(new AdminOrderPolicyController.PolicyBody(15, 5, 20));
+        adminPolicy.replace(new AdminOrderPolicyController.PolicyBody(15, 5, 20, null));
     }
 
     @Test

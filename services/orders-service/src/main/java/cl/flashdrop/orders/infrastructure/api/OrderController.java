@@ -206,7 +206,12 @@ public class OrderController {
         log.debug("PUT /api/orders/{}/status, status={}", orderId, request.getStatus());
         Set<Role> currentRoles = currentUserResolver.requireCurrentRoles();
         UUID currentUserId = currentUserResolver.requireCurrentUserId();
-        updateOrderStatusUseCase.execute(orderId, request.getStatus(), currentRoles, currentUserId);
+        if (request.getReasonCode() == null) {
+            updateOrderStatusUseCase.execute(orderId, request.getStatus(), currentRoles, currentUserId);
+        } else {
+            updateOrderStatusUseCase.execute(orderId, request.getStatus(), currentRoles, currentUserId,
+                    request.getReasonCode(), request.getReasonText());
+        }
         return ApiResponse.success("Estado actualizado");
     }
 
@@ -264,7 +269,12 @@ public class OrderController {
      */
     private static String cancelMessage(Order order) {
         CancellationReason reason = CancellationReason.fromCode(order.getCancelReason());
-        return reason == null ? null : reason.getMessage();
+        if (reason == null) {
+            return null;
+        }
+        // En "Otro motivo" lo que informa es el texto que escribio la tienda.
+        String text = order.getCancelReasonText();
+        return reason == CancellationReason.OTRO && text != null ? text : reason.getMessage();
     }
 
     private static UUID resolveOrderId(String rawOrderId) {

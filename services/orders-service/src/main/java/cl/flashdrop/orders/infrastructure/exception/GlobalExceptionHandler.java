@@ -14,7 +14,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -50,7 +52,29 @@ public class GlobalExceptionHandler {
             status = HttpStatus.CONFLICT;
         }
 
-        return build(status, msg);
+        return build(status, publicMessage(msg));
+    }
+
+    private static final String STATE_CONFLICT_PREFIX = "Transicion de estado no permitida";
+
+    /**
+     * El texto interno de un conflicto de estado ("... Preparando -> Preparando") sirve para el log y para decidir el
+     * 409, pero no para quien usa la app: aqui se traduce, sin cambiar el codigo HTTP.
+     */
+    private static String publicMessage(String message) {
+        if (!message.startsWith(STATE_CONFLICT_PREFIX)) {
+            return message;
+        }
+        if (message.contains("asignado a un repartidor")) {
+            return "Este pedido ya tiene un repartidor asignado. Contacta a soporte.";
+        }
+        if (message.contains("codigo de verificacion")) {
+            return "La entrega se confirma con el c\u00f3digo de verificaci\u00f3n del cliente.";
+        }
+        if (message.contains("Preparando -> Cancelado") || message.contains("Listo para retiro -> Cancelado")) {
+            return "Tu pedido ya est\u00e1 en preparaci\u00f3n, contacta a la tienda.";
+        }
+        return "Este pedido ya fue actualizado. Revisa su estado.";
     }
 
     /**
@@ -84,7 +108,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ExternalServiceException.class)
     public ResponseEntity<ErrorResponse> handleExternalService(ExternalServiceException ex) {
         log.warn("Fallo en servicio interno externo: {}", ex.getMessage());
-        return build(ex.getStatus(), ex.getMessage());
+        // Si el otro servicio respondio con error, su cuerpo es interno: queda en el log, no en la respuesta.
+        String message = ex.getCause() instanceof HttpStatusCodeException
+                ? "No se pudo completar la operaci\u00f3n. Intenta nuevamente."
+                : ex.getMessage();
+        return build(ex.getStatus(), message);
     }
 
     /**
@@ -149,10 +177,17 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Parametro obligatorio: " + ex.getParameterName());
     }
 
+    /** Ruta que no existe: es un 404 del cliente, no un fallo del servidor. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException ex) {
+        log.warn("Recurso inexistente: {}", ex.getResourcePath());
+        return build(HttpStatus.NOT_FOUND, "Recurso no encontrado");
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex) {
         log.error("Error no controlado capturado: ", ex);
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor: " + ex.getMessage());
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor");
     }
 
     private static ResponseEntity<ErrorResponse> build(HttpStatus status, String message) {

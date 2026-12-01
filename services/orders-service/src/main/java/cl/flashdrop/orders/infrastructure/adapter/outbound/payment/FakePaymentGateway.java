@@ -53,6 +53,12 @@ public class FakePaymentGateway implements PaymentGatewayPort {
         return PROVIDER;
     }
 
+    /** Simulada: no hay dinero real, la devolucion siempre se da por hecha. */
+    @Override
+    public String refund(String providerTxId, BigDecimal amount, String refundKey) {
+        return "fake-refund-" + refundKey;
+    }
+
     @Override
     public PaymentSession createSession(UUID orderId, BigDecimal amount, String currency) {
         String txId = "fake-" + UUID.randomUUID();

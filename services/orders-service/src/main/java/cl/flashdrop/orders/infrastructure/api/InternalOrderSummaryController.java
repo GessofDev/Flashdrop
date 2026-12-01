@@ -3,6 +3,7 @@ package cl.flashdrop.orders.infrastructure.api;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.DeliveryInfo;
 import cl.flashdrop.orders.domain.model.Order;
+import cl.flashdrop.orders.domain.port.DeliveryPort;
 import cl.flashdrop.orders.domain.port.OrderRepositoryPort;
 import cl.flashdrop.orders.infrastructure.adapter.outbound.IdConverter;
 import cl.flashdrop.orders.infrastructure.adapter.outbound.persistence.jpa.entity.ClientEntity;
@@ -50,10 +51,14 @@ public class InternalOrderSummaryController {
     private final OrderRepositoryPort orderRepository;
     private final ObjectProvider<SpringDataClientRepository> clientRepositoryProvider;
 
+    private final ObjectProvider<DeliveryPort> deliveryPortProvider;
+
     public InternalOrderSummaryController(OrderRepositoryPort orderRepository,
-                                          ObjectProvider<SpringDataClientRepository> clientRepositoryProvider) {
+                                          ObjectProvider<SpringDataClientRepository> clientRepositoryProvider,
+                                          ObjectProvider<DeliveryPort> deliveryPortProvider) {
         this.orderRepository = orderRepository;
         this.clientRepositoryProvider = clientRepositoryProvider;
+        this.deliveryPortProvider = deliveryPortProvider;
     }
 
     /**
@@ -115,9 +120,23 @@ public class InternalOrderSummaryController {
      */
     private Long resolveCourierUserId(Order order) {
         DeliveryInfo deliveryInfo = order.getDeliveryInfo();
-        if (deliveryInfo == null || deliveryInfo.getUserId() == null) {
+        if (deliveryInfo != null && deliveryInfo.getUserId() != null) {
+            return IdConverter.toLong(deliveryInfo.getUserId());
+        }
+        // El pedido solo guarda el id del perfil de repartidor: su usuario lo sabe Delivery.
+        DeliveryPort deliveryPort = deliveryPortProvider.getIfAvailable();
+        if (order.getDeliveryId() == null || deliveryPort == null) {
             return null;
         }
-        return IdConverter.toLong(deliveryInfo.getUserId());
+        try {
+            return deliveryPort.findUserIdByDeliveryId(order.getDeliveryId())
+                    .map(IdConverter::toLong)
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            // Sin este dato igual se puede calificar a los demas participantes.
+            log.warn("No se pudo resolver el usuario del repartidor de la orden {}: {}",
+                    IdConverter.toLong(order.getId()), e.toString());
+            return null;
+        }
     }
 }

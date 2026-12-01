@@ -5,6 +5,7 @@ import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.port.OrderRepositoryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -13,13 +14,13 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * Tarea programada de F7: ningun pedido queda tomado para siempre sin repartidor.
+ * Tareas programadas de F7: ningun pedido queda esperando para siempre.
  *
- * <p>Solo un pedido listo para retiro, sin repartidor y con la espera global vencida se cancela.
- * Ni el pago ni la aceptacion de la tienda inician esa espera.</p>
+ * <p>Dos plazos independientes, ambos configurables por el administrador: el de la tienda para aceptar un pedido
+ * pagado (empieza al aprobarse el pago) y el de espera de repartidor (empieza al quedar listo para retiro).</p>
  *
- * <p>Solo se avisa al cliente cuando se cancela (el pedido pasa a "Cancelado" con su motivo). Las devoluciones
- * estan fuera de este alcance. Los pedidos anteriores a esta funcion no tienen plazo y nunca se cancelan solos.</p>
+ * <p>Solo se avisa al cliente cuando se cancela (el pedido pasa a "Cancelado" con su motivo). La devolucion del
+ * pago la hace {@link RefundService}. Los pedidos anteriores a cada plazo no lo tienen y nunca se cancelan solos.</p>
  */
 @Slf4j
 @Service
@@ -32,6 +33,17 @@ public class UnattendedOrderTimeoutJobs {
     private final UnattendedOrderCanceller canceller;
     private final Clock clock;
 
+    /** Permite apagar el vencimiento de aceptacion sin desplegar codigo. */
+    @Value("${flashdrop.orders.timeouts.store-response-enabled:true}")
+    private boolean storeResponseEnabled = true;
+
+    @Scheduled(fixedDelayString = "${flashdrop.orders.timeouts.store-response-delay-ms:60000}")
+    public void cancelStoreResponseTimeouts() {
+        if (storeResponseEnabled) {
+            run(orderRepository.findStoreResponseOverdue(OffsetDateTime.now(clock), BATCH_SIZE),
+                    CancellationReason.NO_STORE_RESPONSE);
+        }
+    }
 
     @Scheduled(fixedDelayString = "${flashdrop.orders.timeouts.courier-wait-delay-ms:60000}")
     public void cancelCourierWaitTimeouts() {

@@ -66,11 +66,21 @@ public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
                 .acceptedAt(order.getAcceptedAt())
                 .courierDueAt(order.getCourierDueAt())
                 .cancelReason(order.getCancelReason())
+                .cancelReasonText(order.getCancelReasonText())
                 .cancelledAt(order.getCancelledAt())
                 .build();
 
         OrderEntity savedOrder = orderRepository.save(orderEntity);
         Long orderId = savedOrder.getId();
+
+        // Las lineas se escriben una sola vez, al crear el pedido. Guardar de nuevo un pedido existente
+        // (soltarlo, anularlo tras el retiro) no debe volver a insertarlas.
+        if (order.getId() != null) {
+            List<OrderItemEntity> storedItems = orderItemRepository.findByOrderId(orderId);
+            if (!storedItems.isEmpty()) {
+                return mapToOrder(savedOrder, storedItems);
+            }
+        }
 
         List<OrderItemEntity> itemEntities = new ArrayList<>();
         if (order.getItems() != null) {
@@ -211,6 +221,33 @@ public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
         return mapWithItems(orderRepository.findCourierWaitOverdue(
                 List.of(OrderStatus.LISTO_PARA_RETIRO.getValue()),
                 now, PageRequest.of(0, limit)));
+    }
+
+    @Override
+    @Transactional
+    public void recordRejectionReason(UUID orderId, CancellationReason reason, String text, OffsetDateTime now) {
+        orderRepository.recordRejectionReason(IdConverter.toLong(orderId), reason.name(), text, now);
+    }
+
+    @Override
+    @Transactional
+    public void startStoreResponseWindow(UUID orderId, OffsetDateTime dueAt) {
+        orderRepository.startStoreResponseWindow(IdConverter.toLong(orderId), dueAt);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> findStoreResponseOverdue(OffsetDateTime now, int limit) {
+        return mapWithItems(orderRepository.findStoreResponseOverdue(OrderStatus.NUEVO_PEDIDO.getValue(), now,
+                PageRequest.of(0, limit)));
+    }
+
+    @Override
+    @Transactional
+    public boolean cancelStoreTimeout(UUID orderId, OrderStatus expected, CancellationReason reason,
+                                      OffsetDateTime now) {
+        return orderRepository.cancelStoreTimeout(IdConverter.toLong(orderId), expected.getValue(),
+                OrderStatus.CANCELADO.getValue(), reason.name(), now) == 1;
     }
 
     @Override
@@ -389,6 +426,7 @@ public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
                 .acceptedAt(entity.getAcceptedAt())
                 .courierDueAt(entity.getCourierDueAt())
                 .cancelReason(entity.getCancelReason())
+                .cancelReasonText(entity.getCancelReasonText())
                 .cancelledAt(entity.getCancelledAt())
                 .items(items)
                 .build();

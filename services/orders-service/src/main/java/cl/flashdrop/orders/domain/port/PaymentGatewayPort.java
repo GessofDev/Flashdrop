@@ -29,6 +29,15 @@ public interface PaymentGatewayPort {
      */
     PaymentNotification verifyNotification(String providerTxId, String status, String signature);
 
+    /**
+     * Devuelve dinero de un cobro aprobado. {@code refundKey} es la llave de idempotencia: repetir la llamada con
+     * la misma llave nunca devuelve dos veces.
+     *
+     * @return identificador de la devolucion en la pasarela
+     * @throws RuntimeException si no se pudo devolver; se reintenta mas tarde
+     */
+    String refund(String providerTxId, BigDecimal amount, String refundKey);
+
     record PaymentSession(String providerTxId, String paymentUrl) {
     }
 

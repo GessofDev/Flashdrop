@@ -69,6 +69,13 @@ public class JpaRefundRepositoryAdapter implements RefundRepositoryPort {
         return repository.sumAmountByPaymentId(paymentId);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Refund> findRetryDue(OffsetDateTime now, int maxAttempts, int limit) {
+        return repository.findRetryDue(now, maxAttempts, org.springframework.data.domain.PageRequest.of(0, limit))
+                .stream().map(this::toDomain).toList();
+    }
+
     private Refund toDomain(RefundEntity e) {
         return Refund.builder()
                 .id(e.getId())

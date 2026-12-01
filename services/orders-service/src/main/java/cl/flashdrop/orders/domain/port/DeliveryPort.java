@@ -25,6 +25,14 @@ public interface DeliveryPort {
     Optional<UUID> findDeliveryIdByUserId(UUID userId);
 
     /**
+     * Obtiene el usuario de Auth de un perfil de repartidor (el camino inverso al anterior).
+     * Contrato interno: GET /api/internal/delivery-persons/{deliveryId}.
+     */
+    default Optional<UUID> findUserIdByDeliveryId(UUID deliveryId) {
+        return Optional.empty();
+    }
+
+    /**
      * Crea la ruta de entrega para un pedido.
      * Contrato interno: POST /api/internal/routes (C-6).
      */
