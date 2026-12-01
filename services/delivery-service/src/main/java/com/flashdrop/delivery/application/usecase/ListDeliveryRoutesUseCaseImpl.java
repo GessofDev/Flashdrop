@@ -39,22 +39,21 @@ public class ListDeliveryRoutesUseCaseImpl implements ListDeliveryRoutesUseCase 
             return List.of();
         }
 
-        // Batch-fetch order codes
+        // Código, local y total de cada pedido en una sola consulta a orders-service.
+        // El historial del repartidor los muestra (B5 del informe QA).
         List<Long> orderIds = routes.stream()
                 .map(DeliveryRoute::getOrderId)
                 .collect(Collectors.toList());
-        Map<Long, String> codeByOrderId = orderServicePort.getOrdersByIds(orderIds).stream()
-                .collect(Collectors.toMap(
-                        OrderServicePort.OrderInfo::id,
-                        info -> info.code() != null ? info.code() : "",
-                        (a, b) -> a));
+        Map<Long, OrderServicePort.OrderInfo> orderById = orderServicePort.getOrdersByIds(orderIds).stream()
+                .collect(Collectors.toMap(OrderServicePort.OrderInfo::id, Function.identity(), (a, b) -> a));
 
         return routes.stream()
-                .map(route -> toRouteResponse(route, codeByOrderId.getOrDefault(route.getOrderId(), null)))
+                .map(route -> toRouteResponse(route, orderById.get(route.getOrderId())))
                 .toList();
     }
 
-    private RouteResponse toRouteResponse(DeliveryRoute route, String code) {
+    private RouteResponse toRouteResponse(DeliveryRoute route, OrderServicePort.OrderInfo order) {
+        String code = order == null ? null : (order.code() != null ? order.code() : "");
         return new RouteResponse(
                 route.getId(),
                 route.getOrderId(),
@@ -70,7 +69,9 @@ public class ListDeliveryRoutesUseCaseImpl implements ListDeliveryRoutesUseCase 
                 route.getCommune(),
                 route.getPickupLatitude(),
                 route.getPickupLongitude(),
-                route.getMerchantId()
+                route.getMerchantId(),
+                order != null ? order.restaurantName() : null,
+                order != null ? order.total() : null
         );
     }
 }

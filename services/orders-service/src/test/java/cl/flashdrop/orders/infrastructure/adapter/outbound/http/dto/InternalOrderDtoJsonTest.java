@@ -12,8 +12,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Test dedicado para validar el contrato JSON del DTO interno de Orders C-8 (KAN-59).
  *
  * <p>Contrato según {@code MIGRATION_PLAN.md} sección 8.3:
- * {@code id, clientId, restaurantId, deliveryId, status, address}. {@code total} no
- * forma parte del contrato.</p>
+ * {@code id, clientId, restaurantId, deliveryId, status, address}, más los opcionales
+ * {@code commune}, {@code code} y {@code total}.</p>
  */
 class InternalOrderDtoJsonTest {
 
@@ -43,7 +43,20 @@ class InternalOrderDtoJsonTest {
         assertThat(result).hasJsonPathNumberValue("@.deliveryId", 9);
         assertThat(result).hasJsonPathStringValue("@.status", "En camino");
         assertThat(result).hasJsonPathStringValue("@.address", "Av. Providencia 1200, Santiago");
-        assertThat(result).doesNotHaveJsonPath("@.total");
+        assertThat(result).extractingJsonPathValue("@.code").isNull();
+        assertThat(result).extractingJsonPathValue("@.total").isNull();
+    }
+
+    @Test
+    void shouldSerializeCodeAndTotalForDeliveryHistory() throws Exception {
+        InternalOrderDto dto = new InternalOrderDto(
+                124L, 10L, 7L, 9L, "Entregado", "Av. Providencia 1200, Santiago",
+                "Providencia", "FD-124", new java.math.BigDecimal("15990"));
+
+        JsonContent<InternalOrderDto> result = json.write(dto);
+
+        assertThat(result).hasJsonPathStringValue("@.code", "FD-124");
+        assertThat(result).hasJsonPathNumberValue("@.total", 15990);
     }
 
     @Test

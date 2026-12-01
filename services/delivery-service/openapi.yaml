@@ -506,6 +506,14 @@ components:
           enum: [NORMAL, SEGURO]
         deliveryPinRequired:
           type: boolean
+        restaurantName:
+          type: string
+          nullable: true
+          description: Nombre del local. Null si orders-service no lo entrega.
+        total:
+          type: number
+          nullable: true
+          description: Total del pedido en pesos (historial del repartidor). Null si no se conoce.
     RouteResponseEnvelope:
       type: object
       properties:

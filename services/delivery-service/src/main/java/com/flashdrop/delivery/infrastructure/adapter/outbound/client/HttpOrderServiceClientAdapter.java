@@ -11,6 +11,7 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -138,7 +139,9 @@ public class HttpOrderServiceClientAdapter implements OrderServicePort {
                     : restaurant.address();
         }
         String delivery = row.address() != null ? row.address() : "";
-        return new OrderInfo(row.id(), row.restaurantId(), pickup, delivery, row.code());
+        String restaurantName = restaurant != null ? restaurant.name() : null;
+        return new OrderInfo(row.id(), row.restaurantId(), pickup, delivery, row.code(),
+                restaurantName, row.total());
     }
 
     /**
@@ -165,7 +168,8 @@ public class HttpOrderServiceClientAdapter implements OrderServicePort {
             Long deliveryId,
             String status,
             String address,
-            String code
+            String code,
+            BigDecimal total
     ) {}
 
     /**

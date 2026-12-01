@@ -68,7 +68,9 @@ class InternalOrdersControllerTest {
                 .andExpect(jsonPath("$[0].status").value("En camino"))
                 .andExpect(jsonPath("$[0].address").value("Av. Providencia 1200, Santiago"))
                 .andExpect(jsonPath("$[0].commune").value("Providencia"))
-                .andExpect(jsonPath("$[0].total").doesNotExist());
+                // B5: delivery-service los usa en el historial del repartidor.
+                .andExpect(jsonPath("$[0].code").value("FD-501"))
+                .andExpect(jsonPath("$[0].total").value(25000));
     }
 
     @Test
