@@ -12,7 +12,8 @@ public record ProductResponse(
         String description,
         BigDecimal price,
         String image,
-        boolean available
+        boolean available,
+        Integer dimension
 ) {
     // DTO de salida: convierte el modelo interno Product al JSON que ve el cliente.
     public static ProductResponse fromDomain(Product product) {
@@ -28,7 +29,8 @@ public record ProductResponse(
                 product.getDescription(),
                 product.getPrice().amount(),
                 resolvedImage,
-                product.isAvailable()
+                product.isAvailable(),
+                product.getDimension()
         );
     }
 }

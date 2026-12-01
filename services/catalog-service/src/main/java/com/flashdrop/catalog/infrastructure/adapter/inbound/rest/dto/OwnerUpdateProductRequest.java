@@ -16,7 +16,7 @@ public record OwnerUpdateProductRequest(
         @NotNull Long categoryId,
         @NotBlank @Size(max = 100) String name,
         @Size(max = 255) String description,
-        @NotNull @Positive BigDecimal price,
+        @NotNull @Positive @WholePesos @MaxPrice BigDecimal price,
         @Pattern(
                 regexp = "^products/\\d{4}/(0[1-9]|1[0-2])/[0-9a-fA-F-]{36}\\.(jpg|jpeg|png|webp)$",
                 message = "debe ser un object key de producto valido"

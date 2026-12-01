@@ -12,7 +12,7 @@ public record UpdateProductRequest(
         Long restaurantId,
         String name,
         String description,
-        @PositiveOrZero BigDecimal price,
+        @PositiveOrZero @WholePesos @MaxPrice BigDecimal price,
         String image,
         Boolean available,
         @Min(1) @Max(10) Integer dimension

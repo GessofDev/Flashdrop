@@ -21,6 +21,8 @@ public record CreateProductRequest(
 
         @NotNull
         @PositiveOrZero
+        @WholePesos
+        @MaxPrice
         BigDecimal price,
 
         String image,

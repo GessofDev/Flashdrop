@@ -36,7 +36,8 @@ public class OwnerDeleteProductUseCase {
                 currentProduct.getDescription(),
                 currentProduct.getPrice(),
                 currentProduct.getImage(),
-                false
+                false,
+                currentProduct.getDimension()
         ));
     }
 }
