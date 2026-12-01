@@ -222,6 +222,30 @@ paths:
         '404':
           description: El usuario no tiene perfil
 
+  /api/internal/delivery-persons/{deliveryPersonId}:
+    get:
+      tags: [Internal]
+      summary: Perfil de repartidor por su id
+      operationId: internalGetPersonById
+      security:
+        - internalApiKey: []
+      parameters:
+        - name: deliveryPersonId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Perfil encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonEnvelope'
+        '404':
+          description: No existe ese repartidor
+
   /api/internal/routes:
     post:
       tags: [Internal]
