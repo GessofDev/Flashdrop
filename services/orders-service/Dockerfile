@@ -11,7 +11,9 @@ RUN mvn -B package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
+RUN addgroup -S app && adduser -S app -G app
 COPY --from=builder /app/target/orders-service-*.jar app.jar
+USER app
 EXPOSE 8083
 ENV SERVER_PORT=8083
 ENTRYPOINT ["java","-jar","/app/app.jar"]
