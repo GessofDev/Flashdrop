@@ -14,6 +14,7 @@ import type {
 import { buildProxyContext, createProxyError, buildErrorResponse } from './hooks.js';
 import {
   buildForwardingHeaders,
+  buildProxyRequestHeaders,
   computeContentLength,
   HOP_BY_HOP_RESPONSE_HEADERS,
 } from './headers.js';
@@ -122,23 +123,11 @@ export class ProxyEngine {
       body: routeTimeout?.body ?? this.defaultTimeout.body,
     };
 
-    // Build proxy headers
-    const headers: Record<string, string> = {};
-    for (const [key, value] of Object.entries(
+    // Build proxy headers (strips host and RFC 7230 hop-by-hop headers)
+    const headers = buildProxyRequestHeaders(
       request.headers as Record<string, string | string[] | undefined>,
-    )) {
-      if (value === undefined || key.toLowerCase() === 'host') {
-        continue;
-      }
-      headers[key] = Array.isArray(value) ? value.join(', ') : value;
-    }
-
-    // Add forwarding headers
-    for (const [key, value] of Object.entries(forwardingHeaders)) {
-      if (value !== undefined) {
-        headers[key] = value;
-      }
-    }
+      forwardingHeaders,
+    );
 
     // Call onBeforeRequest hook
     if (this.hooks.onBeforeRequest) {

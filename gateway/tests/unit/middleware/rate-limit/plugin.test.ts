@@ -51,7 +51,7 @@ describe('RateLimitPlugin', () => {
       expect(ip).toBe('unknown');
     });
 
-    it('debería extraer la IP del header X-Forwarded-For si es un string simple', () => {
+    it('debería ignorar el header X-Forwarded-For no confiable y retornar request.ip', () => {
       const plugin = new RateLimitPlugin(mockStore, mockLogger);
       const mockReq = {
         headers: {
@@ -61,10 +61,10 @@ describe('RateLimitPlugin', () => {
       } as unknown as FastifyRequest;
 
       const ip = plugin.extractIp(mockReq);
-      expect(ip).toBe('10.0.0.5');
+      expect(ip).toBe('192.168.1.10');
     });
 
-    it('debería tomar la primera IP si X-Forwarded-For contiene una lista', () => {
+    it('debería ignorar listas en X-Forwarded-For no confiables y retornar request.ip', () => {
       const plugin = new RateLimitPlugin(mockStore, mockLogger);
       const mockReq = {
         headers: {
@@ -74,10 +74,10 @@ describe('RateLimitPlugin', () => {
       } as unknown as FastifyRequest;
 
       const ip = plugin.extractIp(mockReq);
-      expect(ip).toBe('192.168.2.1');
+      expect(ip).toBe('192.168.1.10');
     });
 
-    it('debería extraer la IP si X-Forwarded-For se provee como un array de strings', () => {
+    it('debería ignorar X-Forwarded-For como array no confiable y retornar request.ip', () => {
       const plugin = new RateLimitPlugin(mockStore, mockLogger);
       const mockReq = {
         headers: {
@@ -87,7 +87,7 @@ describe('RateLimitPlugin', () => {
       } as unknown as FastifyRequest;
 
       const ip = plugin.extractIp(mockReq);
-      expect(ip).toBe('203.0.113.195');
+      expect(ip).toBe('192.168.1.10');
     });
   });
 
@@ -119,8 +119,8 @@ describe('RateLimitPlugin', () => {
     it('debería registrar headers informativos e incrementar si está bajo el límite', async () => {
       const plugin = new RateLimitPlugin(mockStore, mockLogger);
       const mockReq = {
-        headers: { 'x-forwarded-for': '8.8.8.8' },
-        ip: '127.0.0.1',
+        headers: { 'x-forwarded-for': '1.2.3.4' },
+        ip: '8.8.8.8',
       } as unknown as FastifyRequest;
 
       const ctx: RequestContext = {

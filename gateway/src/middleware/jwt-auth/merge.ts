@@ -33,6 +33,18 @@ export function mergeJwtAuth(
   const effective = jwtOverride ?? routeJwt;
 
   if (!effective) {
+    if (
+      globalJwt &&
+      globalJwt.enabled !== false &&
+      globalJwt.mode === 'jwks' &&
+      globalJwt.issuers.length > 0
+    ) {
+      return {
+        kind: 'jwks-any',
+        issuerNames: globalJwt.issuers.map((i) => i.name),
+        config: globalJwt,
+      };
+    }
     return { kind: 'public' };
   }
 
@@ -80,9 +92,13 @@ export function isJwksRoute(
 }
 
 /** Indexa `jwtOverrides[]` por path para lookup O(1) en RouteRegistry. */
-export function indexJwtOverrides(overrides: JwtOverrideConfig[] | undefined): Map<string, JwtAuthConfig> {
+export function indexJwtOverrides(
+  overrides: JwtOverrideConfig[] | undefined,
+): Map<string, JwtAuthConfig> {
   const map = new Map<string, JwtAuthConfig>();
-  if (!overrides) {return map;}
+  if (!overrides) {
+    return map;
+  }
   for (const o of overrides) {
     map.set(o.path, o.jwt);
   }

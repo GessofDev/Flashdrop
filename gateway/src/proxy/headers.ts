@@ -103,3 +103,50 @@ export function buildForwardingHeaders(request: FastifyRequest): ProxyForwarding
     'x-real-ip': xRealIp,
   };
 }
+
+/**
+ * Builds the outgoing proxy request headers by filtering out `host`,
+ * RFC 7230 hop-by-hop headers (including any header named in `Connection`),
+ * and merging the gateway forwarding headers.
+ */
+export function buildProxyRequestHeaders(
+  rawHeaders: Record<string, string | string[] | undefined>,
+  forwardingHeaders: ProxyForwardingHeaders,
+): Record<string, string> {
+  const dynamicHopByHop = new Set<string>();
+  const connectionHeader = firstHeaderValue(rawHeaders['connection']);
+  if (connectionHeader) {
+    for (const token of connectionHeader.split(',')) {
+      const normalized = token.trim().toLowerCase();
+      if (normalized) {
+        dynamicHopByHop.add(normalized);
+      }
+    }
+  }
+
+  const headers: Record<string, string> = {};
+  for (const [key, value] of Object.entries(rawHeaders)) {
+    if (value === undefined) {
+      continue;
+    }
+    const lower = key.toLowerCase();
+    if (
+      lower === 'host' ||
+      lower === 'proxy-authenticate' ||
+      lower === 'proxy-authorization' ||
+      HOP_BY_HOP_RESPONSE_HEADERS.has(lower) ||
+      dynamicHopByHop.has(lower)
+    ) {
+      continue;
+    }
+    headers[key] = Array.isArray(value) ? value.join(', ') : value;
+  }
+
+  for (const [key, value] of Object.entries(forwardingHeaders)) {
+    if (value !== undefined) {
+      headers[key] = value;
+    }
+  }
+
+  return headers;
+}

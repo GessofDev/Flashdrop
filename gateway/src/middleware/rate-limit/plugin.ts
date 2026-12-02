@@ -17,21 +17,10 @@ export class RateLimitPlugin implements GatewayPlugin {
   }
 
   /**
-   * Extrae la IP de origen de la petición de forma segura.
+   * Extrae la IP de origen de la petición de forma segura delegando en
+   * `request.ip` (resuelto por Fastify según `trustProxy`).
    */
   public extractIp(request: FastifyRequest): string {
-    const xForwardedFor = request.headers['x-forwarded-for'];
-    if (xForwardedFor) {
-      const ipList = typeof xForwardedFor === 'string' ? xForwardedFor : xForwardedFor[0];
-      if (ipList) {
-        // Tomar la primera IP de la lista si hay varias (ej: "client, proxy1, proxy2")
-        const clientIp = ipList.split(',')[0]?.trim();
-        if (clientIp) {
-          return clientIp;
-        }
-      }
-    }
-
     return request.ip || 'unknown';
   }
 

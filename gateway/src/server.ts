@@ -44,6 +44,7 @@ export function buildServer(
     // Tamaño máximo del body en bytes. Default 6 MiB (ver ServerConfigSchema).
     // Cubre uploads binarios tipo multipart/form-data que irían a catalog-service.
     bodyLimit: config.server.bodyLimit,
+    trustProxy: config.server.trustProxy ?? false,
   });
 
   // Registrar parsers raw-body para uploads binarios (multipart/form-data,

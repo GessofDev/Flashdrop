@@ -1,7 +1,21 @@
-import { GatewayConfig, RouteConfig, OverrideConfig, CorsConfig, JwtAuthConfig, JwtGlobalConfig } from '../config/types.js';
+import {
+  GatewayConfig,
+  RouteConfig,
+  OverrideConfig,
+  CorsConfig,
+  JwtAuthConfig,
+  JwtGlobalConfig,
+} from '../config/types.js';
 import { RouteMatch } from './types.js';
 import { mergeCorsConfigs } from '../middleware/cors/merge.js';
 import { mergeJwtAuth, indexJwtOverrides } from '../middleware/jwt-auth/merge.js';
+
+function normalizeOverridePath(path: string): string {
+  if (path.length > 1) {
+    return path.replace(/\/+$/, '') || '/';
+  }
+  return path;
+}
 
 export class RouteRegistry {
   private readonly routes: RouteConfig[];
@@ -20,7 +34,7 @@ export class RouteRegistry {
     this.overrides = new Map<string, OverrideConfig>();
     if (config.overrides) {
       for (const override of config.overrides) {
-        this.overrides.set(override.path, override);
+        this.overrides.set(normalizeOverridePath(override.path), override);
       }
     }
 
@@ -28,12 +42,14 @@ export class RouteRegistry {
     this.corsOverrides = new Map<string, CorsConfig>();
     if (config.corsOverrides) {
       for (const override of config.corsOverrides) {
-        this.corsOverrides.set(override.path, override.cors);
+        this.corsOverrides.set(normalizeOverridePath(override.path), override.cors);
       }
     }
 
     // JWT path-exact overrides (jwtOverrides[])
-    this.jwtOverrides = indexJwtOverrides(config.jwtOverrides);
+    this.jwtOverrides = indexJwtOverrides(
+      config.jwtOverrides?.map((o) => ({ ...o, path: normalizeOverridePath(o.path) })),
+    );
 
     // CORS global (puede ser undefined)
     this.globalCors = config.cors;
@@ -52,15 +68,16 @@ export class RouteRegistry {
   public match(url: string): RouteMatch | null {
     // 1. Limpiar el path removiendo query params
     const pathWithoutQuery = url.split('?')[0] || '/';
+    const normalizedOverridePath = normalizeOverridePath(pathWithoutQuery);
 
     // 2. Buscar override exacto (rate-limit)
-    const override = this.overrides.get(pathWithoutQuery) || null;
+    const override = this.overrides.get(normalizedOverridePath) || null;
 
     // 3. Buscar override exacto de CORS
-    const corsOverride = this.corsOverrides.get(pathWithoutQuery) || null;
+    const corsOverride = this.corsOverrides.get(normalizedOverridePath) || null;
 
     // 3.1. Buscar override exacto de JWT
-    const jwtOverride = this.jwtOverrides.get(pathWithoutQuery) || null;
+    const jwtOverride = this.jwtOverrides.get(normalizedOverridePath) || null;
 
     // 4. Buscar la ruta correspondiente por prefijo
     // Como las rutas están ordenadas de mayor a menor longitud, la primera coincidencia es la más específica
@@ -148,7 +165,8 @@ export class RouteRegistry {
       route,
       override: this.overrides.get(route.prefix) || null,
       effectiveRateLimit: route.rateLimit || null,
-      effectiveCors: route.cors || this.globalCors ? mergeCorsConfigs(this.globalCors, route.cors) : null,
+      effectiveCors:
+        route.cors || this.globalCors ? mergeCorsConfigs(this.globalCors, route.cors) : null,
       effectiveJwt: mergeJwtAuth(route.jwt, null, this.globalJwt),
       jwtOverride: null,
       globalJwt: this.globalJwt,

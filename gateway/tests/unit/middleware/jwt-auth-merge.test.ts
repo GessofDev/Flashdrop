@@ -90,7 +90,13 @@ describe('mergeJwtAuth', () => {
 
   describe('jwks-any mode', () => {
     it('resuelve any a jwks-any con lista de issuers', () => {
-      const multi = { ...globalJwt, issuers: [baseIssuer, { ...baseIssuer, name: 'auth-stg', issuer: 'https://stg.example.com' }] };
+      const multi = {
+        ...globalJwt,
+        issuers: [
+          baseIssuer,
+          { ...baseIssuer, name: 'auth-stg', issuer: 'https://stg.example.com' },
+        ],
+      };
       const result = mergeJwtAuth(
         { enabled: true, mode: 'jwks', issuer: 'any', forwardClaims: [] },
         undefined,
@@ -131,18 +137,23 @@ describe('mergeJwtAuth', () => {
       expect(result.kind).toBe('jwks-specific');
     });
 
-    it('si no hay override ni route, retorna public', () => {
+    it('si no hay override ni route y globalJwt está habilitado, hereda globalJwt', () => {
       const result = mergeJwtAuth(undefined, undefined, globalJwt);
-      expect(result.kind).toBe('public');
+      expect(result.kind).toBe('jwks-any');
+    });
+
+    it('si no hay override ni route y globalJwt está deshabilitado o ausente, retorna public', () => {
+      expect(mergeJwtAuth(undefined, undefined, undefined).kind).toBe('public');
+      expect(mergeJwtAuth(undefined, undefined, { ...globalJwt, enabled: false }).kind).toBe(
+        'public',
+      );
     });
   });
 });
 
 describe('indexJwtOverrides', () => {
   it('indexa overrides por path', () => {
-    const map = indexJwtOverrides([
-      { path: '/public', jwt: { enabled: false } },
-    ]);
+    const map = indexJwtOverrides([{ path: '/public', jwt: { enabled: false } }]);
     expect(map.size).toBe(1);
     expect(map.get('/public')?.enabled).toBe(false);
   });

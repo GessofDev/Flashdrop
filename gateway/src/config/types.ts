@@ -17,6 +17,10 @@ export interface ServerConfig {
    * subida de archivos binarios (multipart/form-data, application/octet-stream).
    */
   bodyLimit: number;
+  /**
+   * Configuración opcional de `trustProxy` de Fastify. Default `false`.
+   */
+  trustProxy?: boolean | string | string[] | number;
 }
 
 export interface RedisConfig {
