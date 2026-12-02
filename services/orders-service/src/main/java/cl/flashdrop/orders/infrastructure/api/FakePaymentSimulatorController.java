@@ -31,7 +31,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/payments/fake")
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "orders.payment.provider", havingValue = "fake", matchIfMissing = true)
+@ConditionalOnProperty(name = "orders.payment.provider", havingValue = "fake", matchIfMissing = false)
 public class FakePaymentSimulatorController {
 
     /** {@code outcome}: APPROVED o REJECTED. */

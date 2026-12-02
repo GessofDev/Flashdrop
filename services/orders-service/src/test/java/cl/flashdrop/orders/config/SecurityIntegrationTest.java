@@ -244,4 +244,10 @@ class SecurityIntegrationTest {
 
         verify(claimDeliveryOrdersUseCase).execute(IdConverter.toUuid(42L), List.of(orderId));
     }
+
+    @Test
+    void unlistedEndpoint_withoutCredentials_isRejected_notPermitAll() throws Exception {
+        mockMvc.perform(get("/api/unlisted-test"))
+                .andExpect(status().isUnauthorized());
+    }
 }

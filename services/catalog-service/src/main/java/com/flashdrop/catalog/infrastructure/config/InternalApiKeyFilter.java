@@ -1,6 +1,8 @@
 package com.flashdrop.catalog.infrastructure.config;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -30,7 +32,10 @@ public class InternalApiKeyFilter extends OncePerRequestFilter {
         if (requiresInternalApiKey(request)) {
             String apiKey = request.getHeader("X-Internal-Api-Key");
 
-            if (!expectedApiKey.equals(apiKey)) {
+            if (expectedApiKey == null || expectedApiKey.isEmpty() || apiKey == null
+                    || !MessageDigest.isEqual(
+                            expectedApiKey.getBytes(StandardCharsets.UTF_8),
+                            apiKey.getBytes(StandardCharsets.UTF_8))) {
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                 response.getWriter().write(

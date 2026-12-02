@@ -333,4 +333,13 @@ class InternalCatalogControllerTest {
                         .header("X-Internal-Api-Key", INTERNAL_API_KEY))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void updateProduct_rejectsCrossRestaurantReassignment() throws Exception {
+        mockMvc.perform(patch("/api/internal/products/1")
+                        .header("X-Internal-Api-Key", INTERNAL_API_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"restaurantId\":2}"))
+                .andExpect(status().isBadRequest());
+    }
 }
