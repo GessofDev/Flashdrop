@@ -48,7 +48,7 @@ describe('Rate Limit Integration Tests', () => {
 
   it('debería permitir solicitudes bajo el límite e inyectar cabeceras informativas', async () => {
     const config: GatewayConfig = {
-      server: { port: 3000, host: '0.0.0.0' },
+      server: { port: 3000, host: '0.0.0.0', bodyLimit: 6 * 1024 * 1024 },
       redis: { url: 'redis://localhost:6379' },
       logging: { level: 'info' },
       metrics: { enabled: false, path: '/metrics', defaultLabels: {} },
@@ -79,7 +79,7 @@ describe('Rate Limit Integration Tests', () => {
 
   it('debería rechazar solicitudes con HTTP 429 cuando se excede el límite', async () => {
     const config: GatewayConfig = {
-      server: { port: 3000, host: '0.0.0.0' },
+      server: { port: 3000, host: '0.0.0.0', bodyLimit: 6 * 1024 * 1024 },
       redis: { url: 'redis://localhost:6379' },
       logging: { level: 'info' },
       metrics: { enabled: false, path: '/metrics', defaultLabels: {} },
@@ -128,7 +128,7 @@ describe('Rate Limit Integration Tests', () => {
 
   it('debería aplicar el override de ruta con prioridad y límites más estrictos', async () => {
     const config: GatewayConfig = {
-      server: { port: 3000, host: '0.0.0.0' },
+      server: { port: 3000, host: '0.0.0.0', bodyLimit: 6 * 1024 * 1024 },
       redis: { url: 'redis://localhost:6379' },
       logging: { level: 'info' },
       metrics: { enabled: false, path: '/metrics', defaultLabels: {} },
@@ -176,9 +176,9 @@ describe('Rate Limit Integration Tests', () => {
     expect(resLog2.statusCode).toBe(429);
   });
 
-  it('debería separar de forma aislada los contadores y límites por IP cliente', async () => {
+  it('no debe crear un bucket nuevo al rotar X-Forwarded-For', async () => {
     const config: GatewayConfig = {
-      server: { port: 3000, host: '0.0.0.0' },
+      server: { port: 3000, host: '0.0.0.0', bodyLimit: 6 * 1024 * 1024 },
       redis: { url: 'redis://localhost:6379' },
       logging: { level: 'info' },
       metrics: { enabled: false, path: '/metrics', defaultLabels: {} },
@@ -195,7 +195,7 @@ describe('Rate Limit Integration Tests', () => {
     const pipeline = new MiddlewarePipeline([rateLimitPlugin]);
     server = buildServer(config, pipeline, logger);
 
-    // IP A - Intento 1 -> OK
+    // Intento 1 -> OK
     const resA1 = await server.inject({
       method: 'GET',
       url: '/api/resource',
@@ -203,7 +203,7 @@ describe('Rate Limit Integration Tests', () => {
     });
     expect(resA1.statusCode).toBe(200);
 
-    // IP A - Intento 2 -> 429
+    // Intento 2 con la MISMA IP -> 429
     const resA2 = await server.inject({
       method: 'GET',
       url: '/api/resource',
@@ -211,11 +211,57 @@ describe('Rate Limit Integration Tests', () => {
     });
     expect(resA2.statusCode).toBe(429);
 
-    // IP B - Intento 1 -> OK (Debe permitirse porque es una IP independiente)
+    // Intento 3 rotando X-Forwarded-For -> 429 igual: la cabecera la elige el
+    // cliente, asi que no puede comprar un bucket nuevo. Sin este control,
+    // cualquiera rotaba el encabezado para evadir el limite por IP.
     const resB1 = await server.inject({
       method: 'GET',
       url: '/api/resource',
       headers: { 'x-forwarded-for': '5.5.5.5' },
+    });
+    expect(resB1.statusCode).toBe(429);
+  });
+
+  it('debería separar los contadores entre clientes realmente distintos', async () => {
+    const config: GatewayConfig = {
+      server: { port: 3000, host: '0.0.0.0', bodyLimit: 6 * 1024 * 1024 },
+      redis: { url: 'redis://localhost:6379' },
+      logging: { level: 'info' },
+      metrics: { enabled: false, path: '/metrics', defaultLabels: {} },
+      routes: [
+        {
+          prefix: '/api',
+          target: `http://127.0.0.1:${backendPort}`,
+          rateLimit: { maxRequests: 1, windowSeconds: 60 }, // Máximo 1 petición
+        },
+      ],
+    };
+
+    const rateLimitPlugin = new RateLimitPlugin(limitStore, logger);
+    const pipeline = new MiddlewarePipeline([rateLimitPlugin]);
+    server = buildServer(config, pipeline, logger);
+
+    // Cliente A - Intento 1 -> OK
+    const resA1 = await server.inject({
+      method: 'GET',
+      url: '/api/resource',
+      remoteAddress: '4.4.4.4',
+    });
+    expect(resA1.statusCode).toBe(200);
+
+    // Cliente A - Intento 2 -> 429
+    const resA2 = await server.inject({
+      method: 'GET',
+      url: '/api/resource',
+      remoteAddress: '4.4.4.4',
+    });
+    expect(resA2.statusCode).toBe(429);
+
+    // Cliente B (otra direccion real) - Intento 1 -> OK: son claves distintas
+    const resB1 = await server.inject({
+      method: 'GET',
+      url: '/api/resource',
+      remoteAddress: '5.5.5.5',
     });
     expect(resB1.statusCode).toBe(200);
   });
