@@ -125,7 +125,7 @@ public class AuthController {
                                    HttpServletRequest http) {
         TokenClaims claims = validateToken.validate(bearer(authorization));
         requestEmailChange.requestChange(new RequestEmailChangeCommand(
-                claims.userId(), req.password(), clientIpReal(http)));
+                claims.userId(), req.password(), req.newEmail(), clientIpReal(http)));
     }
 
     @PostMapping("/email/confirm")
@@ -156,23 +156,10 @@ public class AuthController {
      * con su propio analisis de regresion.
      */
     private static String clientIpReal(HttpServletRequest http) {
-        String realIp = http.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
-            return realIp.trim();
-        }
-        String forwarded = http.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            String[] saltos = forwarded.split(",");
-            return saltos[saltos.length - 1].trim();
-        }
-        return http.getRemoteAddr();
+        return ClientIpResolver.resolve(http);
     }
 
     private static String clientIp(HttpServletRequest http) {
-        String forwarded = http.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return http.getRemoteAddr();
+        return ClientIpResolver.resolve(http);
     }
 }

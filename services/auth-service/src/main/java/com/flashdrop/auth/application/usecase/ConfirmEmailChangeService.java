@@ -7,6 +7,7 @@ import com.flashdrop.auth.domain.exception.EmailAlreadyInUseException;
 import com.flashdrop.auth.domain.exception.InvalidEmailChangeTokenException;
 import com.flashdrop.auth.domain.exception.ResourceAlreadyExistsException;
 import com.flashdrop.auth.domain.exception.UserNotFoundException;
+import com.flashdrop.auth.domain.model.EmailChangeToken;
 import com.flashdrop.auth.domain.model.User;
 import com.flashdrop.auth.domain.valueobject.Email;
 
@@ -72,8 +73,13 @@ public class ConfirmEmailChangeService implements ConfirmEmailChangeUseCase {
 
         try {
             txRunner.run(() -> {
-                Long userId = emailChangeTokens.consume(tokenHash, now)
+                EmailChangeToken consumed = emailChangeTokens.consume(tokenHash, now)
                         .orElseThrow(InvalidEmailChangeTokenException::new);
+
+                Long userId = consumed.userId();
+                if (consumed.targetEmail() == null || !newEmail.value().equals(consumed.targetEmail())) {
+                    throw new InvalidEmailChangeTokenException();
+                }
 
                 if (!credentials.isActive(userId)) {
                     // An account pending deletion must not change its email.
@@ -113,7 +119,7 @@ public class ConfirmEmailChangeService implements ConfirmEmailChangeUseCase {
                 ACTION, String.valueOf(updatedUser.id()), "SUCCESS", command.clientIp()));
 
         try {
-            mailer.sendEmailChangedNotice(newEmail.value(), updatedUser.name());
+            mailer.sendEmailChangedNotice(updatedUser.email().value(), updatedUser.name());
         } catch (RuntimeException ignored) {
             // Informative notice must not fail an already-committed email change.
         }

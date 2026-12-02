@@ -84,7 +84,7 @@ class AuthEmailChangeIT {
         mvc.perform(post("/auth/email/change-request")
                         .header("Authorization", "Bearer " + accessToken)
                         .contentType(APPLICATION_JSON)
-                        .content("{\"password\":\"" + PASSWORD + "\"}"))
+                        .content("{\"password\":\"" + PASSWORD + "\",\"newEmail\":\"new-user@flashdrop.cl\"}"))
                 .andExpect(status().isAccepted());
 
         mvc.perform(post("/auth/email/confirm")
@@ -123,7 +123,7 @@ class AuthEmailChangeIT {
         mvc.perform(post("/auth/email/change-request")
                         .header("Authorization", "Bearer " + accessToken(email))
                         .contentType(APPLICATION_JSON)
-                        .content("{\"password\":\"" + PASSWORD + "\"}"))
+                        .content("{\"password\":\"" + PASSWORD + "\",\"newEmail\":\"replay-nuevo@flashdrop.cl\"}"))
                 .andExpect(status().isAccepted());
 
         String rawToken = tokenDelUltimoEnlace();
@@ -149,7 +149,22 @@ class AuthEmailChangeIT {
         mvc.perform(post("/auth/email/change-request")
                         .header("Authorization", "Bearer " + accessToken(email))
                         .contentType(APPLICATION_JSON)
-                        .content("{\"password\":\"" + PASSWORD + "\"}"))
+                        .content("{\"password\":\"" + PASSWORD + "\",\"newEmail\":\"cliente@demo.cl\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_EXISTS"));
+    }
+
+    /** El token queda atado al email destino pedido: no se puede confirmar
+     *  sustituyendo otro email distinto. */
+    @Test
+    void unTokenNoSePuedeConfirmarConOtroEmailDestino() throws Exception {
+        String email = "ladron-swap@flashdrop.cl";
+        registrar(email);
+
+        mvc.perform(post("/auth/email/change-request")
+                        .header("Authorization", "Bearer " + accessToken(email))
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"password\":\"" + PASSWORD + "\",\"newEmail\":\"propio@flashdrop.cl\"}"))
                 .andExpect(status().isAccepted());
 
         String rawToken = tokenDelUltimoEnlace();
@@ -157,8 +172,8 @@ class AuthEmailChangeIT {
         mvc.perform(post("/auth/email/confirm")
                         .contentType(APPLICATION_JSON)
                         .content("{\"token\":\"" + rawToken + "\",\"newEmail\":\"cliente@demo.cl\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_EXISTS"));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_EMAIL_CHANGE_TOKEN"));
 
         // La cuenta sigue con su email original: no quedo nada a medias.
         mvc.perform(post("/auth/login")

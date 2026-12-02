@@ -47,10 +47,6 @@ public class AccountController {
     }
 
     private static String clientIp(HttpServletRequest http) {
-        String forwarded = http.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return http.getRemoteAddr();
+        return ClientIpResolver.resolve(http);
     }
 }

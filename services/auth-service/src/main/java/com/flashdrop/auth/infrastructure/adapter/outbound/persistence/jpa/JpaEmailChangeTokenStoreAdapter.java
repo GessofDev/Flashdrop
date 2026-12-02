@@ -22,16 +22,19 @@ public class JpaEmailChangeTokenStoreAdapter implements EmailChangeTokenStore {
     @Override
     @Transactional
     public void save(EmailChangeToken token) {
-        tokens.save(new EmailChangeTokenEntity(token.userId(), token.tokenHash(), token.expiresAt()));
+        tokens.save(new EmailChangeTokenEntity(
+                token.userId(), token.tokenHash(), token.targetEmail(), token.expiresAt()));
     }
 
     @Override
     @Transactional
-    public Optional<Long> consume(String tokenHash, Instant now) {
+    public Optional<EmailChangeToken> consume(String tokenHash, Instant now) {
         if (tokens.markUsed(tokenHash, now) == 0) {
             return Optional.empty();
         }
-        return tokens.findByTokenHash(tokenHash).map(EmailChangeTokenEntity::getUserId);
+        return tokens.findByTokenHash(tokenHash)
+                .map(e -> new EmailChangeToken(
+                        e.getUserId(), e.getTokenHash(), e.getTargetEmail(), e.getExpiresAt()));
     }
 
     @Override

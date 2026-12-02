@@ -2,6 +2,7 @@ package com.flashdrop.auth.application;
 
 import com.flashdrop.auth.application.dto.RefreshCommand;
 import com.flashdrop.auth.application.dto.TokenClaims;
+import com.flashdrop.auth.application.port.outbound.CredentialStore;
 import com.flashdrop.auth.application.port.outbound.TokenService;
 import com.flashdrop.auth.application.port.outbound.UserRepository;
 import com.flashdrop.auth.application.usecase.RefreshTokenManager;
@@ -49,9 +50,10 @@ class RefreshTokenServiceTest {
     private final RefreshTokenManager refreshTokens = mock(RefreshTokenManager.class);
     private final UserRepository users = mock(UserRepository.class);
     private final TokenService tokens = mock(TokenService.class);
+    private final CredentialStore credentials = mock(CredentialStore.class);
 
     private final RefreshTokenService service =
-            new RefreshTokenService(refreshTokens, users, tokens);
+            new RefreshTokenService(refreshTokens, users, tokens, credentials);
 
     private static User usuario() {
         return new User(ID_USUARIO, new Email("persona@flashdrop.cl"), null, "Persona", "Demo",
@@ -68,6 +70,7 @@ class RefreshTokenServiceTest {
     void unRefreshTokenValidoProduceUnNuevoAccessJwt() {
         when(refreshTokens.rotate(REFRESH_CRUDO))
                 .thenReturn(new RefreshTokenManager.Rotation(ID_USUARIO, REFRESH_NUEVO));
+        when(credentials.isActive(ID_USUARIO)).thenReturn(true);
         when(users.findById(ID_USUARIO)).thenReturn(Optional.of(usuario()));
         when(tokens.issue(any(TokenClaims.class))).thenReturn(JWT_NUEVO);
         when(tokens.accessTtlSeconds()).thenReturn(TTL);
@@ -91,6 +94,7 @@ class RefreshTokenServiceTest {
     void elJwtSeEmiteConLosClaimsDelUsuarioDeLaRotacion() {
         when(refreshTokens.rotate(REFRESH_CRUDO))
                 .thenReturn(new RefreshTokenManager.Rotation(ID_USUARIO, REFRESH_NUEVO));
+        when(credentials.isActive(ID_USUARIO)).thenReturn(true);
         when(users.findById(ID_USUARIO)).thenReturn(Optional.of(usuario()));
         when(tokens.issue(any(TokenClaims.class))).thenReturn(JWT_NUEVO);
 
@@ -111,6 +115,7 @@ class RefreshTokenServiceTest {
     void siElUsuarioYaNoExisteNoSeEmiteNingunToken() {
         when(refreshTokens.rotate(REFRESH_CRUDO))
                 .thenReturn(new RefreshTokenManager.Rotation(ID_USUARIO, REFRESH_NUEVO));
+        when(credentials.isActive(ID_USUARIO)).thenReturn(true);
         when(users.findById(ID_USUARIO)).thenReturn(Optional.empty());
 
         assertThrows(InvalidTokenException.class,
@@ -131,6 +136,20 @@ class RefreshTokenServiceTest {
                 () -> service.refresh(new RefreshCommand("refresh-invalido")));
 
         verify(users, never()).findById(any());
+        verify(tokens, never()).issue(any());
+    }
+
+    /** Si la cuenta esta inactiva, rechaza el refresh, revoca los tokens y no emite JWT. */
+    @Test
+    void siLaCuentaEstaInactivaNoSeEmiteTokenYSeRevocaElRefresh() {
+        when(refreshTokens.rotate(REFRESH_CRUDO))
+                .thenReturn(new RefreshTokenManager.Rotation(ID_USUARIO, REFRESH_NUEVO));
+        when(credentials.isActive(ID_USUARIO)).thenReturn(false);
+
+        assertThrows(InvalidTokenException.class,
+                () -> service.refresh(new RefreshCommand(REFRESH_CRUDO)));
+
+        verify(refreshTokens).revokeAllForUser(ID_USUARIO);
         verify(tokens, never()).issue(any());
     }
 

@@ -52,5 +52,10 @@ public class RefreshTokenManager {
         store.findByTokenHash(opaque.hash(rawToken)).ifPresent(t -> store.revoke(t.revokedCopy()));
     }
 
+    /** Revoca todos los refresh tokens activos de un usuario. */
+    public void revokeAllForUser(Long userId) {
+        store.revokeAllForUser(userId);
+    }
+
     public record Rotation(Long userId, String newRefreshToken) {}
 }
