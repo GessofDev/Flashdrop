@@ -8,6 +8,7 @@ import com.flashdrop.auth.domain.exception.InvalidEmailChangeTokenException;
 import com.flashdrop.auth.domain.exception.InvalidEmailException;
 import com.flashdrop.auth.domain.exception.RateLimitExceededException;
 import com.flashdrop.auth.domain.exception.ResourceAlreadyExistsException;
+import com.flashdrop.auth.domain.model.EmailChangeToken;
 import com.flashdrop.auth.domain.model.Role;
 import com.flashdrop.auth.domain.model.User;
 import com.flashdrop.auth.domain.valueobject.Email;
@@ -55,11 +56,15 @@ class ConfirmEmailChangeServiceTest {
         when(credentials.isActive(7L)).thenReturn(true);
     }
 
+    private static EmailChangeToken boundToken(String targetEmail) {
+        return new EmailChangeToken(7L, "hashed-token", targetEmail, NOW.plusSeconds(900));
+    }
+
     @Test
     void confirmChange_validTokenAndNewEmail_updatesUsersAndLoginAndRevokesAllRefreshTokens() {
         when(users.existsByEmail(new Email("new@demo.cl"))).thenReturn(false);
         when(credentials.existsByLogin("new@demo.cl")).thenReturn(false);
-        when(emailChangeTokens.consume("hashed-token", NOW)).thenReturn(Optional.of(7L));
+        when(emailChangeTokens.consume("hashed-token", NOW)).thenReturn(Optional.of(boundToken("new@demo.cl")));
         when(users.findById(7L)).thenReturn(Optional.of(existingUser));
 
         service.confirmChange(new ConfirmEmailChangeCommand("raw-token", "  NEW@Demo.cl ", "1.2.3.4"));
@@ -71,8 +76,20 @@ class ConfirmEmailChangeServiceTest {
         order.verify(refreshTokens).revokeAllForUser(7L);
         order.verify(emailChangeTokens).invalidateAllForUser(7L, NOW);
 
-        verify(mailer).sendEmailChangedNotice("new@demo.cl", "Nico");
+        verify(mailer).sendEmailChangedNotice("old@demo.cl", "Nico");
         verify(audit).record(new AuditLogger.AuditEvent("EMAIL_CHANGE_CONFIRM", "7", "SUCCESS", "1.2.3.4"));
+    }
+
+    @Test
+    void confirmChange_mismatchedTargetEmail_throwsInvalidTokenWithoutUpdating() {
+        when(emailChangeTokens.consume("hashed-token", NOW)).thenReturn(Optional.of(boundToken("bound@demo.cl")));
+
+        assertThrows(InvalidEmailChangeTokenException.class,
+                () -> service.confirmChange(new ConfirmEmailChangeCommand("raw-token", "other@demo.cl", "1.2.3.4")));
+
+        verify(users, never()).updateEmail(any(), any());
+        verify(credentials, never()).updateLogin(any(), any());
+        verifyNoInteractions(refreshTokens);
     }
 
     @Test
@@ -102,7 +119,7 @@ class ConfirmEmailChangeServiceTest {
 
     @Test
     void confirmChange_emailCollision_throwsConflictWithoutChangingAnything() {
-        when(emailChangeTokens.consume("hashed-token", NOW)).thenReturn(Optional.of(7L));
+        when(emailChangeTokens.consume("hashed-token", NOW)).thenReturn(Optional.of(boundToken("taken@demo.cl")));
         when(users.existsByEmail(new Email("taken@demo.cl"))).thenReturn(true);
 
         assertThrows(EmailAlreadyInUseException.class,
@@ -117,7 +134,7 @@ class ConfirmEmailChangeServiceTest {
      *  traduce al mismo contrato que una colision detectada antes. */
     @Test
     void confirmChange_uniqueRace_throwsTheSameConflictContract() {
-        when(emailChangeTokens.consume("hashed-token", NOW)).thenReturn(Optional.of(7L));
+        when(emailChangeTokens.consume("hashed-token", NOW)).thenReturn(Optional.of(boundToken("new@demo.cl")));
         when(users.existsByEmail(new Email("new@demo.cl"))).thenReturn(false);
         when(credentials.existsByLogin("new@demo.cl")).thenReturn(false);
         when(users.findById(7L)).thenReturn(Optional.of(existingUser));
@@ -132,7 +149,7 @@ class ConfirmEmailChangeServiceTest {
 
     @Test
     void confirmChange_inactiveAccount_cannotChangeEmail() {
-        when(emailChangeTokens.consume("hashed-token", NOW)).thenReturn(Optional.of(7L));
+        when(emailChangeTokens.consume("hashed-token", NOW)).thenReturn(Optional.of(boundToken("new@demo.cl")));
         when(credentials.isActive(7L)).thenReturn(false);
 
         assertThrows(InvalidEmailChangeTokenException.class,

@@ -409,7 +409,7 @@ class AuthControllerTest {
                         .header("Authorization", "Bearer un-token")
                         .contentType(APPLICATION_JSON)
                         .content("""
-                                {"password":"Secret123"}
+                                {"password":"Secret123","newEmail":"nuevo@flashdrop.cl"}
                                 """))
                 .andExpect(status().isAccepted());
 
@@ -421,7 +421,7 @@ class AuthControllerTest {
         mvc.perform(post("/auth/email/change-request")
                         .contentType(APPLICATION_JSON)
                         .content("""
-                                {"password":"Secret123"}
+                                {"password":"Secret123","newEmail":"nuevo@flashdrop.cl"}
                                 """))
                 .andExpect(status().isUnauthorized());
     }
@@ -435,7 +435,7 @@ class AuthControllerTest {
                         .header("Authorization", "Bearer un-token")
                         .contentType(APPLICATION_JSON)
                         .content("""
-                                {"password":"wrong"}
+                                {"password":"wrong","newEmail":"nuevo@flashdrop.cl"}
                                 """))
                 .andExpect(status().isUnauthorized());
     }
@@ -500,7 +500,7 @@ class AuthControllerTest {
                         .header("Authorization", "Bearer un-token")
                         .contentType(APPLICATION_JSON)
                         .content("""
-                                {"password":"Secret123","newEmail":"nuevo@flashdrop.cl"}
+                                {"password":"Secret123","newEmail":"nuevo@flashdrop.cl","extra":true}
                                 """))
                 .andExpect(status().isBadRequest());
 

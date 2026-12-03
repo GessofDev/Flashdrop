@@ -3,7 +3,9 @@ package com.flashdrop.auth.application;
 import com.flashdrop.auth.application.dto.RequestEmailChangeCommand;
 import com.flashdrop.auth.application.port.outbound.*;
 import com.flashdrop.auth.application.usecase.RequestEmailChangeService;
+import com.flashdrop.auth.domain.exception.EmailAlreadyInUseException;
 import com.flashdrop.auth.domain.exception.InvalidCredentialsException;
+import com.flashdrop.auth.domain.exception.InvalidEmailException;
 import com.flashdrop.auth.domain.exception.RateLimitExceededException;
 import com.flashdrop.auth.domain.model.Credentials;
 import com.flashdrop.auth.domain.model.EmailChangeToken;
@@ -59,10 +61,10 @@ class RequestEmailChangeServiceTest {
     }
 
     @Test
-    void requestChange_validPassword_invalidatesOldTokensSavesHashAndEmailsCurrentAddress() {
+    void requestChange_validPassword_invalidatesOldTokensSavesBoundTokenAndEmailsTargetAddress() {
         when(hasher.matches("Secret123", "bcrypt-hash")).thenReturn(true);
 
-        service.requestChange(new RequestEmailChangeCommand(7L, "Secret123", "1.2.3.4"));
+        service.requestChange(new RequestEmailChangeCommand(7L, "Secret123", "  Nuevo@Demo.cl ", "1.2.3.4"));
 
         verify(emailChangeTokens).invalidateAllForUser(7L, NOW);
 
@@ -70,19 +72,18 @@ class RequestEmailChangeServiceTest {
         verify(emailChangeTokens).save(tokenCaptor.capture());
         assertEquals(7L, tokenCaptor.getValue().userId());
         assertEquals("hashed-token", tokenCaptor.getValue().tokenHash());
+        assertEquals("nuevo@demo.cl", tokenCaptor.getValue().targetEmail());
         assertEquals(NOW.plus(TTL), tokenCaptor.getValue().expiresAt());
 
-        verify(mailer).sendConfirmationLink("actual@demo.cl", "Nico", LINK_BASE + "#token=raw-token", TTL);
+        verify(mailer).sendConfirmationLink("nuevo@demo.cl", "Nico", LINK_BASE + "#token=raw-token", TTL);
         verify(audit).record(new AuditLogger.AuditEvent("EMAIL_CHANGE_REQUEST", "7", "SUCCESS", "1.2.3.4"));
     }
 
-    /** Cada solicitud puede mandar un correo: una peticion valida tambien
-     *  cuenta contra el limite, si no el endpoint es una primitiva de inundacion. */
     @Test
     void requestChange_validPassword_countsAgainstTheRateLimit() {
         when(hasher.matches("Secret123", "bcrypt-hash")).thenReturn(true);
 
-        service.requestChange(new RequestEmailChangeCommand(7L, "Secret123", "1.2.3.4"));
+        service.requestChange(new RequestEmailChangeCommand(7L, "Secret123", "nuevo@demo.cl", "1.2.3.4"));
 
         verify(rateLimiter).recordFailure("email-change-req:7");
         verify(rateLimiter).recordFailure("email-change-ip:1.2.3.4");
@@ -94,7 +95,7 @@ class RequestEmailChangeServiceTest {
         when(hasher.matches("wrong", "bcrypt-hash")).thenReturn(false);
 
         assertThrows(InvalidCredentialsException.class,
-                () -> service.requestChange(new RequestEmailChangeCommand(7L, "wrong", "1.2.3.4")));
+                () -> service.requestChange(new RequestEmailChangeCommand(7L, "wrong", "nuevo@demo.cl", "1.2.3.4")));
 
         verify(audit).record(new AuditLogger.AuditEvent("EMAIL_CHANGE_REQUEST", "7", "FAIL", "1.2.3.4"));
         verifyNoInteractions(emailChangeTokens, mailer);
@@ -105,9 +106,28 @@ class RequestEmailChangeServiceTest {
         doThrow(new RateLimitExceededException()).when(rateLimiter).checkAllowed("email-change-req:7");
 
         assertThrows(RateLimitExceededException.class,
-                () -> service.requestChange(new RequestEmailChangeCommand(7L, "Secret123", "1.2.3.4")));
+                () -> service.requestChange(new RequestEmailChangeCommand(7L, "Secret123", "nuevo@demo.cl", "1.2.3.4")));
 
         verifyNoInteractions(users, credentials, emailChangeTokens, mailer);
+    }
+
+    @Test
+    void requestChange_invalidEmail_throwsWithoutSendingEmail() {
+        assertThrows(InvalidEmailException.class,
+                () -> service.requestChange(new RequestEmailChangeCommand(7L, "Secret123", "not-an-email", "1.2.3.4")));
+
+        verifyNoInteractions(emailChangeTokens, mailer);
+    }
+
+    @Test
+    void requestChange_emailAlreadyInUse_throwsConflictWithoutSavingToken() {
+        when(hasher.matches("Secret123", "bcrypt-hash")).thenReturn(true);
+        when(users.existsByEmail(new Email("taken@demo.cl"))).thenReturn(true);
+
+        assertThrows(EmailAlreadyInUseException.class,
+                () -> service.requestChange(new RequestEmailChangeCommand(7L, "Secret123", "taken@demo.cl", "1.2.3.4")));
+
+        verifyNoInteractions(emailChangeTokens, mailer);
     }
 
     @Test
@@ -117,7 +137,7 @@ class RequestEmailChangeServiceTest {
                 .sendConfirmationLink(any(), any(), any(), any());
 
         assertThrows(IllegalStateException.class,
-                () -> service.requestChange(new RequestEmailChangeCommand(7L, "Secret123", "1.2.3.4")));
+                () -> service.requestChange(new RequestEmailChangeCommand(7L, "Secret123", "nuevo@demo.cl", "1.2.3.4")));
 
         // El enlace nunca salio: el token pendiente no debe quedar vivo.
         verify(emailChangeTokens, times(2)).invalidateAllForUser(eq(7L), any());

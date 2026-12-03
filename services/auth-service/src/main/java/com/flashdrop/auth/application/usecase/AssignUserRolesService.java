@@ -5,6 +5,7 @@ import com.flashdrop.auth.application.dto.AssignUserRolesResult;
 import com.flashdrop.auth.application.dto.InternalRoleResponse;
 import com.flashdrop.auth.application.port.inbound.AssignUserRolesUseCase;
 import com.flashdrop.auth.application.port.outbound.AuditLogger;
+import com.flashdrop.auth.application.port.outbound.RefreshTokenStore;
 import com.flashdrop.auth.application.port.outbound.RoleRepository;
 import com.flashdrop.auth.application.port.outbound.UserRepository;
 import com.flashdrop.auth.domain.exception.InvalidRoleException;
@@ -47,11 +48,14 @@ public class AssignUserRolesService implements AssignUserRolesUseCase {
 
     private final UserRepository users;
     private final RoleRepository roles;
+    private final RefreshTokenStore refreshTokens;
     private final AuditLogger audit;
 
-    public AssignUserRolesService(UserRepository users, RoleRepository roles, AuditLogger audit) {
+    public AssignUserRolesService(UserRepository users, RoleRepository roles,
+                                  RefreshTokenStore refreshTokens, AuditLogger audit) {
         this.users = users;
         this.roles = roles;
+        this.refreshTokens = refreshTokens;
         this.audit = audit;
     }
 
@@ -100,6 +104,7 @@ public class AssignUserRolesService implements AssignUserRolesUseCase {
         // transaccion: comprobarlo aca abriria una ventana en la que un
         // borrado concurrente dejaria el INSERT pegando contra la FK.
         users.assignRoles(userId, resueltos);
+        refreshTokens.revokeAllForUser(userId);
 
         audit.record(new AuditLogger.AuditEvent(
                 ACTION, actor, "SUCCESS", command.clientIp(), String.valueOf(userId)));

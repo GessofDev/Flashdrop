@@ -42,8 +42,8 @@ public class UseCaseConfiguration {
 
     @Bean
     RefreshTokenService refreshTokenService(RefreshTokenManager refreshTokens, UserRepository users,
-                                            TokenService tokens) {
-        return new RefreshTokenService(refreshTokens, users, tokens);
+                                            TokenService tokens, CredentialStore credentials) {
+        return new RefreshTokenService(refreshTokens, users, tokens, credentials);
     }
 
     @Bean
@@ -69,8 +69,8 @@ public class UseCaseConfiguration {
 
     @Bean
     AssignUserRolesUseCase assignUserRolesUseCase(UserRepository users, RoleRepository roles,
-                                                  AuditLogger audit) {
-        return new AssignUserRolesService(users, roles, audit);
+                                                  RefreshTokenStore refreshTokens, AuditLogger audit) {
+        return new AssignUserRolesService(users, roles, refreshTokens, audit);
     }
 
     @Bean

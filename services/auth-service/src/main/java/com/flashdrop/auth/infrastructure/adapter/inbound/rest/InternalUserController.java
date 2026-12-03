@@ -84,10 +84,6 @@ public class InternalUserController {
      * remoto es el del proxy, asi que primero se mira X-Forwarded-For.
      */
     private static String clientIp(HttpServletRequest http) {
-        String forwarded = http.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return http.getRemoteAddr();
+        return ClientIpResolver.resolve(http);
     }
 }

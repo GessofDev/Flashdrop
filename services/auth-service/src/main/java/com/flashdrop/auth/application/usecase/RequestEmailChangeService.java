@@ -3,11 +3,13 @@ package com.flashdrop.auth.application.usecase;
 import com.flashdrop.auth.application.dto.RequestEmailChangeCommand;
 import com.flashdrop.auth.application.port.inbound.RequestEmailChangeUseCase;
 import com.flashdrop.auth.application.port.outbound.*;
+import com.flashdrop.auth.domain.exception.EmailAlreadyInUseException;
 import com.flashdrop.auth.domain.exception.InvalidCredentialsException;
 import com.flashdrop.auth.domain.exception.UserNotFoundException;
 import com.flashdrop.auth.domain.model.Credentials;
 import com.flashdrop.auth.domain.model.EmailChangeToken;
 import com.flashdrop.auth.domain.model.User;
+import com.flashdrop.auth.domain.valueobject.Email;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -70,6 +72,8 @@ public class RequestEmailChangeService implements RequestEmailChangeUseCase {
         rateLimiter.recordFailure(limitKey);
         rateLimiter.recordFailure(ipKey);
 
+        Email targetEmail = new Email(command.newEmail());
+
         User user = users.findById(command.userId())
                 .orElseThrow(() -> new UserNotFoundException("User not found with id: " + command.userId()));
 
@@ -84,15 +88,21 @@ public class RequestEmailChangeService implements RequestEmailChangeUseCase {
             throw new InvalidCredentialsException();
         }
 
+        if (users.existsByEmail(targetEmail) || credentials.existsByLogin(targetEmail.value())) {
+            audit.record(new AuditLogger.AuditEvent(ACTION, userKey, "FAIL", command.clientIp()));
+            throw new EmailAlreadyInUseException();
+        }
+
         Instant now = clock.instant();
         emailChangeTokens.invalidateAllForUser(user.id(), now);
 
         String rawToken = opaque.generate();
-        emailChangeTokens.save(new EmailChangeToken(user.id(), opaque.hash(rawToken), now.plus(tokenTtl)));
+        emailChangeTokens.save(new EmailChangeToken(
+                user.id(), opaque.hash(rawToken), targetEmail.value(), now.plus(tokenTtl)));
 
         try {
             mailer.sendConfirmationLink(
-                    user.email().value(),
+                    targetEmail.value(),
                     user.name(),
                     linkBaseUrl + "#token=" + rawToken,
                     tokenTtl);

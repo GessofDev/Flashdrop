@@ -176,14 +176,14 @@ class ApplicationStartupTest {
 
         mvc.perform(post("/auth/email/change-request").header("Authorization", "Bearer " + jwt)
                         .contentType(APPLICATION_JSON)
-                        .content("{\"password\":\"Secret123\"}"))
+                        .content("{\"password\":\"Secret123\",\"newEmail\":\"nuevo@demo.cl\"}"))
                 .andExpect(status().isAccepted());
     }
 
     @Test
     void solicitarCambioDeEmailSinTokenDevuelve401YNo403() throws Exception {
         mvc.perform(post("/auth/email/change-request").contentType(APPLICATION_JSON)
-                        .content("{\"password\":\"Secret123\"}"))
+                        .content("{\"password\":\"Secret123\",\"newEmail\":\"nuevo@demo.cl\"}"))
                 .andExpect(status().isUnauthorized());
     }
 

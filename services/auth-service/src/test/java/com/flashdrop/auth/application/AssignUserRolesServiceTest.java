@@ -2,6 +2,7 @@ package com.flashdrop.auth.application;
 
 import com.flashdrop.auth.application.dto.AssignUserRolesCommand;
 import com.flashdrop.auth.application.port.outbound.AuditLogger;
+import com.flashdrop.auth.application.port.outbound.RefreshTokenStore;
 import com.flashdrop.auth.application.port.outbound.RoleRepository;
 import com.flashdrop.auth.application.port.outbound.UserRepository;
 import com.flashdrop.auth.application.usecase.AssignUserRolesService;
@@ -45,13 +46,14 @@ class AssignUserRolesServiceTest {
 
     private final UserRepository users = mock(UserRepository.class);
     private final RoleRepository roles = mock(RoleRepository.class);
+    private final RefreshTokenStore refreshTokens = mock(RefreshTokenStore.class);
     private final AuditLogger audit = mock(AuditLogger.class);
 
     private AssignUserRolesService service;
 
     @BeforeEach
     void setUp() {
-        service = new AssignUserRolesService(users, roles, audit);
+        service = new AssignUserRolesService(users, roles, refreshTokens, audit);
         when(roles.findAll()).thenReturn(List.of(ROL_CLIENTE, ROL_RESTAURANTE, ROL_REPARTIDOR));
     }
 
@@ -184,6 +186,13 @@ class AssignUserRolesServiceTest {
         verify(audit).record(argThat(e -> "ASSIGN_ROLES".equals(e.action())
                 && "FAIL".equals(e.result())
                 && "42".equals(e.target())));
+    }
+
+    @Test
+    void alAsignarRolesSeRevocanLosRefreshTokensDelUsuario() {
+        service.assign(command(List.of("Cliente")));
+
+        verify(refreshTokens).revokeAllForUser(42L);
     }
 
     /** El comando es inmutable: no puede quedar mutado por quien lo armo. */

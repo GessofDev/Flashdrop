@@ -230,8 +230,8 @@ class InternalUserControllerTest {
         verify(assignUseCase).assign(comando.capture());
         assertEquals(4L, comando.getValue().userId());
         assertEquals(List.of("Repartidor", "Cliente"), comando.getValue().roleNames());
-        // El origen de la peticion viaja al caso de uso para la auditoria.
-        assertEquals("203.0.113.9", comando.getValue().clientIp());
+        // El origen de la peticion viaja al caso de uso para la auditoria (ultimo salto fiable).
+        assertEquals("10.0.0.1", comando.getValue().clientIp());
     }
 
     @Test

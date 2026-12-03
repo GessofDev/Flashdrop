@@ -3,7 +3,7 @@ package com.flashdrop.auth.infrastructure.adapter.inbound.rest.dto;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import jakarta.validation.constraints.NotBlank;
 
-public record RequestEmailChangeRequest(@NotBlank String password) {
+public record RequestEmailChangeRequest(@NotBlank String password, @NotBlank String newEmail) {
 
     /**
      * Spring Boot desactiva globalmente {@code FAIL_ON_UNKNOWN_PROPERTIES}, asi

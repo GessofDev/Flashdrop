@@ -19,6 +19,9 @@ public class EmailChangeTokenEntity {
     @Column(name = "token_hash", nullable = false, unique = true)
     private String tokenHash;
 
+    @Column(name = "target_email")
+    private String targetEmail;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
@@ -27,11 +30,18 @@ public class EmailChangeTokenEntity {
 
     protected EmailChangeTokenEntity() { }
 
-    public EmailChangeTokenEntity(Long userId, String tokenHash, Instant expiresAt) {
+    public EmailChangeTokenEntity(Long userId, String tokenHash, String targetEmail, Instant expiresAt) {
         this.userId = userId;
         this.tokenHash = tokenHash;
+        this.targetEmail = targetEmail;
         this.expiresAt = expiresAt;
     }
 
     public Long getUserId() { return userId; }
+
+    public String getTokenHash() { return tokenHash; }
+
+    public String getTargetEmail() { return targetEmail; }
+
+    public Instant getExpiresAt() { return expiresAt; }
 }
