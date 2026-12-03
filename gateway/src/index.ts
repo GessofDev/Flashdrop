@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import { FastifyInstance } from 'fastify';
 import { loadConfig } from './config/loader.js';
+import { redactUrlCredentials } from './config/redact.js';
 import { createLogger } from './logger/setup.js';
 import { RedisRateLimitStore } from './middleware/rate-limit/store.js';
 import { RateLimitPlugin } from './middleware/rate-limit/plugin.js';
@@ -39,7 +40,7 @@ async function bootstrap(): Promise<void> {
 
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        logger.info(`Conectando a Redis en ${redisUrl} (Intento ${attempt}/3)...`);
+        logger.info(`Conectando a Redis en ${redactUrlCredentials(redisUrl)} (Intento ${attempt}/3)...`);
 
         // Crear instancia de ioredis configurada con timeouts cortos para fallar rápido en el startup
         const tempRedis = new Redis(redisUrl, {

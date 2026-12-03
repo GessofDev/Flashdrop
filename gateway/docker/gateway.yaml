@@ -3,7 +3,11 @@ server:
   host: 0.0.0.0
 
 redis:
-  url: redis://redis-cache:6379
+  # La URL viene del entorno (compose la arma con la password de Redis).
+  # El loader solo interpola las variables que el archivo declara de forma
+  # explicita, asi que una URL literal aqui ignoraria la variable y el
+  # gateway conectaria sin credenciales contra un Redis que las exige.
+  url: "${REDIS_URL}"
   onFailure: open
 
 logging:
