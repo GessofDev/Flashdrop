@@ -35,10 +35,14 @@ public class UpdateProductUseCase {
         Product currentProduct = productRepositoryPort.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + productId));
 
+        if (request.restaurantId() != null && !request.restaurantId().equals(currentProduct.getRestaurantId())) {
+            throw new IllegalArgumentException("Cannot reassign product to a different restaurant");
+        }
+
         Product productToUpdate = new Product(
                 currentProduct.getId(),
                 request.categoryId() == null ? currentProduct.getCategoryId() : request.categoryId(),
-                request.restaurantId() == null ? currentProduct.getRestaurantId() : request.restaurantId(),
+                currentProduct.getRestaurantId(),
                 request.name() == null ? currentProduct.getName() : request.name(),
                 request.description() == null ? currentProduct.getDescription() : request.description(),
                 request.price() == null ? currentProduct.getPrice() : new Money(request.price()),

@@ -36,10 +36,11 @@ public class SecurityConfig {
                 // resuelve la identidad real desde el token (CurrentUserResolver),
                 // ignorando el deliveryPersonId del body para efectos de autorización.
                 // El aviso de la pasarela no lleva JWT: se autentica con la firma del propio aviso.
-                .requestMatchers("/api/payments/webhook").permitAll()
+                .requestMatchers("/health", "/actuator/health", "/api/payments/webhook", "/api/internal/**")
+                        .permitAll()
                 .requestMatchers("/api/orders/**", "/api/delivery/**", "/api/admin/**", "/api/payments/**")
                         .authenticated()
-                .anyRequest().permitAll()
+                .anyRequest().denyAll()
             )
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((req, res, e) ->

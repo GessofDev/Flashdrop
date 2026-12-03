@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 /**
  * Filtro de autenticación interna.
@@ -49,7 +51,9 @@ public class InternalApiKeyFilter extends OncePerRequestFilter {
         // aceptaria una cabecera X-Internal-Api-Key vacia via "".equals("") -- el
         // fail-closed que se busca se volveria un bypass. Mismo criterio que auth
         // (InternalApiKeyFilter.expectedKey.length == 0).
-        if (apiKey.isEmpty() || provided == null || !provided.equals(apiKey)) {
+        if (apiKey.isEmpty() || provided == null || !MessageDigest.isEqual(
+                apiKey.getBytes(StandardCharsets.UTF_8),
+                provided.getBytes(StandardCharsets.UTF_8))) {
             log.warn("Acceso denegado a {} - X-Internal-Api-Key invalida o ausente", path);
             ErrorResponseWriter.write(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN", "Invalid internal API key");
             return;
