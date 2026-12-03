@@ -109,6 +109,16 @@ describe('Route Matcher & Registry', () => {
     expect(match?.effectiveRateLimit?.maxRequests).toBe(5);
   });
 
+  it('debería normalizar trailing slashes en overrides exactos', () => {
+    const match = registry.match('/api/login/');
+
+    expect(match).not.toBeNull();
+    expect(match?.route.prefix).toBe('/api');
+    expect(match?.override).not.toBeNull();
+    expect(match?.override?.path).toBe('/api/login');
+    expect(match?.effectiveRateLimit?.maxRequests).toBe(5);
+  });
+
   it('debería aplicar el override incluso si se encuentra dentro de un prefijo específico', () => {
     const match = registry.match('/api/v2/special');
 

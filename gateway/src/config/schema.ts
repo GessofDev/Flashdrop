@@ -17,6 +17,7 @@ export const ServerConfigSchema = z.object({
     .int()
     .positive('El bodyLimit debe ser un entero positivo en bytes')
     .default(6 * 1024 * 1024),
+  trustProxy: z.union([z.boolean(), z.string(), z.array(z.string()), z.number()]).optional(),
 });
 
 // Esquema para Redis

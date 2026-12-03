@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildRequestBody } from '../../../src/proxy/engine.js';
-import { computeContentLength } from '../../../src/proxy/headers.js';
+import { computeContentLength, buildProxyRequestHeaders } from '../../../src/proxy/headers.js';
 
 /**
  * Tests for the body-dispatch helper used by ProxyEngine.forward().
@@ -191,5 +191,44 @@ describe('computeContentLength (outgoing content-length helper)', () => {
       expect(pretty.length).toBeGreaterThan(compact.length);
       expect(computeContentLength(compact)).toBe(compact.length);
     });
+  });
+});
+
+describe('buildProxyRequestHeaders (hop-by-hop stripping)', () => {
+  it('strips hop-by-hop headers and host while preserving application and forwarding headers', () => {
+    const headers = buildProxyRequestHeaders(
+      {
+        host: 'gateway.local',
+        'transfer-encoding': 'chunked',
+        connection: 'keep-alive, x-custom-hop',
+        'keep-alive': 'timeout=5',
+        'proxy-connection': 'keep-alive',
+        upgrade: 'websocket',
+        te: 'trailers',
+        trailers: 'X-Checksum',
+        'x-custom-hop': 'drop-me',
+        'content-type': 'application/json',
+        authorization: 'Bearer token-123',
+      },
+      {
+        'x-forwarded-for': '10.0.0.1',
+        'x-forwarded-proto': 'https',
+        'x-forwarded-host': 'gateway.local',
+        'x-real-ip': '10.0.0.1',
+      },
+    );
+
+    expect(headers['host']).toBeUndefined();
+    expect(headers['transfer-encoding']).toBeUndefined();
+    expect(headers['connection']).toBeUndefined();
+    expect(headers['keep-alive']).toBeUndefined();
+    expect(headers['proxy-connection']).toBeUndefined();
+    expect(headers['upgrade']).toBeUndefined();
+    expect(headers['te']).toBeUndefined();
+    expect(headers['trailers']).toBeUndefined();
+    expect(headers['x-custom-hop']).toBeUndefined();
+    expect(headers['content-type']).toBe('application/json');
+    expect(headers['authorization']).toBe('Bearer token-123');
+    expect(headers['x-forwarded-for']).toBe('10.0.0.1');
   });
 });
