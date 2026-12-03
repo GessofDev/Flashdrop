@@ -24,7 +24,14 @@ describe('Gateway config desplegado (docker/gateway.yaml)', () => {
     process.env['CORS_ORIGINS'] = '["http://localhost:3000"]';
     process.env['AUTH_SERVICE_JWKS_URI'] =
       'http://auth-service:8081/auth/.well-known/jwks.json';
+    process.env['REDIS_URL'] = 'redis://:redis-password@redis-cache:6379';
     config = loadConfig(path.resolve('docker/gateway.yaml')) as GatewayConfig;
+  });
+
+  it('toma la URL de Redis del entorno y no del archivo', () => {
+    // Una URL literal en el YAML ignoraria la variable y el gateway
+    // conectaria sin credenciales contra un Redis que las exige.
+    expect(config.redis.url).toBe('redis://:redis-password@redis-cache:6379');
   });
 
   it('declara /api/payments/fake contra orders-service conservando el prefijo', () => {
