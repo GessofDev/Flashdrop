@@ -66,7 +66,57 @@ service_config() {
 
 # compose <args...> — runs docker compose against the stack file.
 compose() {
+  # The stack declares some values as required. Compose interpolates the whole
+  # file before it does anything, so ONE missing value takes down the deploy
+  # of every service, not only the ones that use it.
+  ensure_stack_secrets
   docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
+}
+
+# env_file_value <NAME> — prints the value of <NAME> in the server-side .env.
+env_file_value() {
+  local name="$1"
+  [ -f "$ENV_FILE" ] || return 0
+  sed -n "s/^${name}=//p" "$ENV_FILE" | head -n 1
+}
+
+# ensure_env_secret <NAME> — makes sure the server-side .env declares a value
+# for <NAME>, generating one the first time it is missing.
+#
+# The value is written to the .env, which the deploy preserves across versions
+# (the file is ignored by git and `git checkout --force` leaves it alone), so it
+# is generated once and stays stable: the running containers keep talking to
+# the same Redis with the same password.
+#
+# Only the NAME is logged. The value never reaches the deploy log.
+ensure_env_secret() {
+  local name="$1" value
+  value="$(env_file_value "$name")"
+  if [ -n "$value" ]; then
+    return 0
+  fi
+  [ -f "$ENV_FILE" ] || fail "the server-side .env does not exist: $ENV_FILE"
+  # 32 random bytes, hex encoded. /dev/urandom with od and tr is used
+  # instead of openssl so the deploy does not depend on a tool that may not be
+  # installed on the server.
+  value="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  printf '%s=%s\n' "$name" "$value" >> "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+  log "generated the secret $name in the server-side .env"
+}
+
+# ensure_stack_secrets — ensures the values the stack requires and that the
+# deploy owns exist in the server-side .env.
+#
+# The passwords of the two Redis instances are internal to the stack: nothing
+# else stores them, nothing else consumes them and they have no counterpart
+# in the database, so the deploy can own them. The database passwords are NOT
+# listed here on purpose: they are credentials of a database that already
+# exists, and a generated value would simply be wrong. Those live in the
+# server-side .env and are provisioned by whoever owns the database.
+ensure_stack_secrets() {
+  ensure_env_secret REDIS_PASSWORD
+  ensure_env_secret DELIVERY_REDIS_PASSWORD
 }
 
 # service_env_dump — prints the environment the service runs with.

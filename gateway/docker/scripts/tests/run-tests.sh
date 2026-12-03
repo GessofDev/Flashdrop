@@ -25,6 +25,9 @@ LOG="$WORK_DIR/calls.log"
 GIT_STATE="$WORK_DIR/git-head"
 STATE_DIR="$WORK_DIR/state"
 OUT="$WORK_DIR/output.log"
+# The server-side .env of the deploy. It is a temporary file so the tests
+# never write into the developer's real one.
+ENV_FILE="$WORK_DIR/.env"
 mkdir -p "$STATE_DIR"
 
 ORDERS_SHA="1111111111111111111111111111111111111111"
@@ -216,6 +219,7 @@ run_deploy() {
     FAKE_COMPOSE_RC="$FAKE_COMPOSE_RC" \
     DEPLOY_SERVICES_CONF="${DEPLOY_SERVICES_CONF:-$CONF_FILE}" \
     DEPLOY_STATE_DIR="$STATE_DIR" \
+    ENV_FILE="$ENV_FILE" \
     HEALTH_ATTEMPTS="${HEALTH_ATTEMPTS:-1}" \
     HEALTH_INTERVAL=0 \
     bash "$SCRIPTS_DIR/deploy-service.sh" "$@" > "$OUT" 2>&1
@@ -232,10 +236,18 @@ run_migrate() {
     FAKE_PSQL_OUT="$FAKE_PSQL_OUT" \
     FAKE_PSQL_RC="${FAKE_PSQL_RC:-0}" \
     DEPLOY_STATE_DIR="$STATE_DIR" \
+    ENV_FILE="$ENV_FILE" \
     bash "$SCRIPTS_DIR/migrate.sh" "$@" > "$OUT" 2>&1
 }
 
 write_fakes
+
+# The server-side .env starts with the values the stack already had.
+write_env_file() {
+  printf 'INTERNAL_API_KEY=shared-secret\nAUTH_DB_PASSWORD=db-secret\n' > "$ENV_FILE"
+}
+
+write_env_file
 
 echo "deploy: a healthy service is deployed, pinned to the tested SHA"
 FAKE_PSQL_OUT="$ALL_MIGRATIONS"; FAKE_CURL_RC=0; FAKE_FLYWAY_RC=0; FAKE_COMPOSE_RC=0
@@ -321,6 +333,47 @@ assert_contains "the log of the container is printed" "$OUT" "the last lines of 
 echo "deploy: every infrastructure dependency of the stack is declared in the configuration"
 assert_equals "no dependency of the stack is missing from deploy-services.conf" \
   "" "$(missing_infrastructure_dependencies)"
+
+echo "deploy: the stack secrets that the deploy owns are generated when they are missing"
+write_env_file
+FAKE_PSQL_OUT="$ALL_MIGRATIONS"; FAKE_CURL_RC=0; FAKE_FLYWAY_RC=0; FAKE_COMPOSE_RC=0
+printf '%s\n' "$PREVIOUS_SHA" > "$GIT_STATE"
+rm -f "$STATE_DIR/orders.sha"
+run_deploy --service orders --compose-service orders-service \
+  --health-url http://127.0.0.1:8083/actuator/health --sha "$ORDERS_SHA"
+assert_equals "the deploy succeeds" "0" "$?"
+assert_contains "the Redis password is generated" "$ENV_FILE" "REDIS_PASSWORD="
+assert_contains "the delivery Redis password is generated" "$ENV_FILE" "DELIVERY_REDIS_PASSWORD="
+generated="$(sed -n 's/^REDIS_PASSWORD=//p' "$ENV_FILE" | head -n 1)"
+assert_equals "the generated password has the expected length" "64" "${#generated}"
+assert_not_contains "the generated value never reaches the deploy log" "$OUT" "$generated"
+assert_contains "the generation is reported" "$OUT" "generated the secret REDIS_PASSWORD"
+
+echo "deploy: a stack secret that already exists is never overwritten"
+write_env_file
+printf 'REDIS_PASSWORD=ya-existe\n' >> "$ENV_FILE"
+FAKE_PSQL_OUT="$ALL_MIGRATIONS"; FAKE_CURL_RC=0; FAKE_FLYWAY_RC=0; FAKE_COMPOSE_RC=0
+printf '%s\n' "$PREVIOUS_SHA" > "$GIT_STATE"
+rm -f "$STATE_DIR/orders.sha"
+run_deploy --service orders --compose-service orders-service \
+  --health-url http://127.0.0.1:8083/actuator/health --sha "$ORDERS_SHA"
+assert_equals "the deploy succeeds" "0" "$?"
+assert_equals "the existing value is kept" "ya-existe" \
+  "$(sed -n 's/^REDIS_PASSWORD=//p' "$ENV_FILE" | head -n 1)"
+
+echo "deploy: the generated stack secret is stable across deploys"
+write_env_file
+FAKE_PSQL_OUT="$ALL_MIGRATIONS"; FAKE_CURL_RC=0; FAKE_FLYWAY_RC=0; FAKE_COMPOSE_RC=0
+printf '%s\n' "$PREVIOUS_SHA" > "$GIT_STATE"
+rm -f "$STATE_DIR/orders.sha"
+run_deploy --service orders --compose-service orders-service \
+  --health-url http://127.0.0.1:8083/actuator/health --sha "$ORDERS_SHA"
+first="$(sed -n 's/^REDIS_PASSWORD=//p' "$ENV_FILE" | head -n 1)"
+rm -f "$STATE_DIR/orders.sha"
+run_deploy --service orders --compose-service orders-service \
+  --health-url http://127.0.0.1:8083/actuator/health --sha "$ORDERS_SHA"
+assert_equals "the password is not regenerated" "$first" \
+  "$(sed -n 's/^REDIS_PASSWORD=//p' "$ENV_FILE" | head -n 1)"
 
 echo "migrate: verify accepts a database that has every migration"
 FAKE_PSQL_OUT="$ALL_MIGRATIONS"
