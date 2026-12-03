@@ -10,7 +10,7 @@ spring:
     url: >-
       jdbc:postgresql://${REVIEWS_DB_HOST:localhost}:${REVIEWS_DB_PORT:5432}/${REVIEWS_DB_NAME:reviews_db}
     username: ${REVIEWS_DB_USER:reviews_svc}
-    password: ${REVIEWS_DB_PASSWORD:reviews_svc_password}
+    password: ${REVIEWS_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:

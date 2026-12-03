@@ -55,6 +55,8 @@ ENV CONFIG_PATH=/app/config/gateway.yaml
 # Exponer el puerto del Gateway
 EXPOSE 3000
 
+USER node
+
 # Healthcheck de red utilizando netcat (nc) disponible en Alpine
 # Comprueba atómicamente si el puerto TCP de Fastify responde
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
