@@ -184,6 +184,35 @@ step accepts any host key.
 Si el VPS se reinstala y cambia la host key, hay que actualizar el secret con
 el fingerprint nuevo; si no, el deploy falla en el paso de SSH.
 
+### El `.env` del servidor y los secretos que genera el deploy
+
+Además de los secrets de GitHub, el deploy usa un archivo `.env` en el
+servidor (`gateway/docker/.env`, ignorado por git y preservado entre
+deploys). Ahí viven las credenciales que no son de GitHub: las de las bases,
+la clave compartida entre servicios y el par RSA de los JWT.
+
+Dos reglas que conviene tener claras:
+
+- **Compose interpola el archivo entero antes de hacer nada.** Si falta un
+  valor marcado como requerido, `docker compose` falla al interpolar, y eso
+  tumba el deploy de **todos** los servicios, no solo el que usa ese valor.
+  Por eso los valores requeridos se marcan con `:?` y el mensaje dice cuál
+  falta.
+- **Los secretos que el deploy puede generar, los genera él.** Las passwords
+  de las dos instancias de Redis son internas al stack: no tienen contraparte
+  en ninguna base ni en ningun secret de GitHub. El deploy las genera la
+  primera vez, las guarda en el `.env` del servidor y no las vuelve a
+  generar: el valor es estable entre deploys y los contenedores siguen
+  hablando con Redis con la misma password. El log del deploy reporta el
+  **nombre** del secreto generado, nunca su valor.
+
+Las passwords de las bases **no** se generan: son credenciales de una base que
+ya existe, y un valor inventado seria simplemente incorrecto. Esas las
+provee quien es dueno de la base y llegan al `.env` del servidor por el
+procedimiento de cada servicio. Hoy `reviews/db-password` sigue pendiente
+(ver `infra/floci/INFRASTRUCTURE.md`, seccion Secrets): mientras tanto el
+compose le pasa el valor del entorno, vacio, que es lo que la base acepta.
+
 ---
 
 ## 3. El environment `dev` de GitHub

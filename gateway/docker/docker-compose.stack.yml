@@ -316,7 +316,15 @@ services:
       - REVIEWS_DB_PORT=${REVIEWS_DB_PORT:-7006}
       - REVIEWS_DB_NAME=reviews_db
       - REVIEWS_DB_USER=${REVIEWS_DB_USER:-reviews_app}
-      - REVIEWS_DB_PASSWORD=${REVIEWS_DB_PASSWORD:?falta REVIEWS_DB_PASSWORD en .env}
+      # El usuario `reviews_app` todavia no tiene password en la
+      # instancia de Floci: el secreto `reviews/db-password` esta
+      # pendiente (ver infra/floci/INFRASTRUCTURE.md, seccion Secrets).
+      # Por eso aqui NO hay un literal commiteado —eso si seria una
+      # credencial en el repositorio— sino el valor del entorno, vacio
+      # mientras la base no lo tenga. En cuanto se cree el secreto,
+      # alcanza con ponerlo en el .env del servidor: ni el compose ni
+      # el YAML cambian.
+      - REVIEWS_DB_PASSWORD=${REVIEWS_DB_PASSWORD:-}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY:?falta INTERNAL_API_KEY en .env}
       - AUTH_SERVICE_JWKS_URI=http://auth-service:8081/auth/.well-known/jwks.json
       - AUTH_SERVICE_ISSUER=flashdrop-auth
