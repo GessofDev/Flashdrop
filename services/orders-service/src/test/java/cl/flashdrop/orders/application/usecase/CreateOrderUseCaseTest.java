@@ -3,6 +3,7 @@ package cl.flashdrop.orders.application.usecase;
 import cl.flashdrop.orders.application.command.CreateOrderCommand;
 import cl.flashdrop.orders.application.dto.CreatedOrderResult;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
+import cl.flashdrop.orders.domain.exception.DuplicateOrderRequestException;
 import cl.flashdrop.orders.application.service.DeliveryFeeCalculator;
 import cl.flashdrop.orders.application.service.OrderPolicyResolver;
 import cl.flashdrop.orders.domain.model.DeliveryQuote;
@@ -27,6 +28,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -60,6 +63,8 @@ class CreateOrderUseCaseTest {
     private PaymentGatewayPort paymentGateway;
     @Mock
     private OrderPolicyResolver policyResolver;
+    @Mock
+    private PlatformTransactionManager transactionManager;
 
     private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-11-19T12:00:00Z");
 
@@ -69,7 +74,8 @@ class CreateOrderUseCaseTest {
     void setUp() {
         createOrderUseCase = new CreateOrderUseCase(orderRepository, catalogPort, clientPort, deliveryCodePort,
                 deliveryFeeCalculator, paymentRepository, paymentGateway, policyResolver,
-                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC), transactionManager);
+        lenient().when(transactionManager.getTransaction(any())).thenAnswer(i -> new SimpleTransactionStatus());
         ReflectionTestUtils.setField(createOrderUseCase, "defaultDistanceKm", BigDecimal.valueOf(3.2));
         ReflectionTestUtils.setField(createOrderUseCase, "defaultEstimatedMinutes", 20);
         lenient().when(deliveryCodePort.isSecureModeAvailable()).thenReturn(true);
@@ -445,6 +451,82 @@ class CreateOrderUseCaseTest {
         assertEquals("fake://flashdrop-pay/tx-9", result.paymentUrl());
         verify(orderRepository, never()).save(any());
         verify(paymentGateway, never()).createSession(any(), any(), any());
+    }
+
+    @Test
+    void execute_concurrentIdempotencyConflict_rollsBackBeforeReplayingSameClientOrder() {
+        UUID user = UUID.randomUUID(), product = UUID.randomUUID(), client = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        stubCatalogAndClient(user, product, UUID.randomUUID(), client);
+        Order existing = Order.builder().id(orderId).status(OrderStatus.PENDIENTE_PAGO)
+                .total(BigDecimal.valueOf(3500)).receptionMode(ReceptionMode.SEGURO).build();
+        when(orderRepository.findByClientIdAndIdempotencyKey(client, "race"))
+                .thenReturn(Optional.empty(), Optional.of(existing));
+        when(orderRepository.save(any())).thenThrow(new DuplicateOrderRequestException(new RuntimeException()));
+        when(paymentRepository.findByOrderId(orderId)).thenReturn(List.of(
+                Payment.open(orderId, "FAKE", "winner-tx", BigDecimal.valueOf(3500), NOW)));
+        when(paymentGateway.paymentUrlFor("winner-tx")).thenReturn("fake://flashdrop-pay/winner-tx");
+
+        CreatedOrderResult result = createOrderUseCase.execute(commandWithPayment(user, product, "Tarjeta", " race "));
+
+        assertEquals(orderId, result.id());
+        assertEquals("fake://flashdrop-pay/winner-tx", result.paymentUrl());
+        var sequence = inOrder(transactionManager, orderRepository);
+        sequence.verify(transactionManager).getTransaction(any());
+        sequence.verify(orderRepository).findByClientIdAndIdempotencyKey(client, "race");
+        sequence.verify(orderRepository).save(any());
+        sequence.verify(transactionManager).rollback(any());
+        sequence.verify(transactionManager).getTransaction(any());
+        sequence.verify(orderRepository).findByClientIdAndIdempotencyKey(client, "race");
+        sequence.verify(transactionManager).commit(any());
+        verify(transactionManager, times(2)).getTransaction(argThat(definition ->
+                definition.getPropagationBehavior() == org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW));
+        verify(paymentGateway, never()).createSession(any(), any(), any());
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void execute_conflictWithoutPersistedOrder_propagatesInsteadOfCreatingAnother() {
+        UUID user = UUID.randomUUID(), product = UUID.randomUUID(), client = UUID.randomUUID();
+        stubCatalogAndClient(user, product, UUID.randomUUID(), client);
+        var conflict = new DuplicateOrderRequestException(new RuntimeException());
+        when(orderRepository.save(any())).thenThrow(conflict);
+
+        assertSame(conflict, assertThrows(DuplicateOrderRequestException.class,
+                () -> createOrderUseCase.execute(commandWithPayment(user, product, "Tarjeta", "race"))));
+
+        verify(orderRepository, times(1)).save(any());
+        verify(transactionManager, times(2)).rollback(any());
+        verifyNoInteractions(paymentGateway, paymentRepository);
+    }
+
+    @Test
+    void execute_unrelatedIntegrityFailure_isNotRetried() {
+        UUID user = UUID.randomUUID(), product = UUID.randomUUID(), client = UUID.randomUUID();
+        stubCatalogAndClient(user, product, UUID.randomUUID(), client);
+        var failure = new org.springframework.dao.DataIntegrityViolationException("different constraint");
+        when(orderRepository.save(any())).thenThrow(failure);
+
+        assertSame(failure, assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> createOrderUseCase.execute(commandWithPayment(user, product, "Tarjeta", "race"))));
+
+        verify(transactionManager, times(1)).getTransaction(any());
+        verify(transactionManager, times(1)).rollback(any());
+        verifyNoInteractions(paymentGateway, paymentRepository);
+    }
+
+    @Test
+    void execute_conflictWithoutKey_isNotRetried() {
+        UUID user = UUID.randomUUID(), product = UUID.randomUUID(), client = UUID.randomUUID();
+        stubCatalogAndClient(user, product, UUID.randomUUID(), client);
+        var failure = new DuplicateOrderRequestException(new RuntimeException());
+        when(orderRepository.save(any())).thenThrow(failure);
+
+        assertSame(failure, assertThrows(DuplicateOrderRequestException.class,
+                () -> createOrderUseCase.execute(commandWithPayment(user, product, "Tarjeta", null))));
+
+        verify(transactionManager, times(1)).getTransaction(any());
+        verifyNoInteractions(paymentGateway, paymentRepository);
     }
 
     @Test

@@ -4,6 +4,7 @@ import cl.flashdrop.orders.application.command.CreateOrderCommand;
 import cl.flashdrop.orders.application.dto.CreatedOrderResult;
 import cl.flashdrop.orders.application.service.DeliveryFeeCalculator;
 import cl.flashdrop.orders.application.service.OrderPolicyResolver;
+import cl.flashdrop.orders.domain.exception.DuplicateOrderRequestException;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.*;
 import cl.flashdrop.orders.domain.port.CatalogPort;
@@ -16,7 +17,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -51,6 +54,7 @@ public class CreateOrderUseCase {
     private final PaymentGatewayPort paymentGateway;
     private final OrderPolicyResolver policyResolver;
     private final Clock clock;
+    private final PlatformTransactionManager transactionManager;
 
     @Value("${orders.default-distance-km:3.2}")
     private BigDecimal defaultDistanceKm;
@@ -58,8 +62,25 @@ public class CreateOrderUseCase {
     @Value("${orders.default-estimated-minutes:20}")
     private int defaultEstimatedMinutes;
 
-    @Transactional
     public CreatedOrderResult execute(CreateOrderCommand command) {
+        String idempotencyKey = normalizeIdempotencyKey(command.getIdempotencyKey());
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            return transaction.execute(status -> create(command, idempotencyKey));
+        } catch (DuplicateOrderRequestException conflict) {
+            if (idempotencyKey == null) throw conflict;
+            // PostgreSQL aborts the losing transaction. Replay only after its rollback, in a fresh one.
+            return transaction.execute(status -> {
+                Order existing = clientPort.findClientIdByUserId(command.getUserId())
+                        .flatMap(clientId -> orderRepository.findByClientIdAndIdempotencyKey(clientId, idempotencyKey))
+                        .orElseThrow(() -> conflict);
+                return replay(existing);
+            });
+        }
+    }
+
+    private CreatedOrderResult create(CreateOrderCommand command, String idempotencyKey) {
         log.info("Creando pedido para userId={}, {} ítems", command.getUserId(), command.getItems().size());
 
         if (command.getReceptionMode() != ReceptionMode.SEGURO) {
@@ -68,8 +89,6 @@ public class CreateOrderUseCase {
 
         // Solo se cobra con Tarjeta: Efectivo y Transferencia se rechazan antes de tocar nada.
         PaymentMethod paymentMethod = PaymentMethod.fromRequest(command.getPaymentMethod());
-
-        String idempotencyKey = normalizeIdempotencyKey(command.getIdempotencyKey());
 
         // 0. El modo SEGURO necesita la clave del código: si falta se rechaza ANTES de guardar
         // nada, con un 4xx (un 5xx dejaría una ruta huérfana en Delivery y el gateway abre el

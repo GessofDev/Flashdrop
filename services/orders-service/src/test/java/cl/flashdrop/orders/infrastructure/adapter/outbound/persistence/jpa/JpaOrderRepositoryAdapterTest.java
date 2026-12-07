@@ -442,7 +442,7 @@ class JpaOrderRepositoryAdapterTest extends PostgresIntegrationTestSupport {
     void save_shouldRejectASecondOrderWithTheSameClientAndKey() {
         adapter.save(baseOrder().idempotencyKey("dup").items(List.of()).build());
 
-        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () -> {
+        assertThrows(cl.flashdrop.orders.domain.exception.DuplicateOrderRequestException.class, () -> {
             adapter.save(baseOrder().idempotencyKey("dup").items(List.of()).build());
             orderRepository.flush();
         });
