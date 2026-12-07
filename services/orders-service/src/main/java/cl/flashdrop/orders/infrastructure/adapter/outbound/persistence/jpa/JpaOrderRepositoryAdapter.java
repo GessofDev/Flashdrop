@@ -1,5 +1,6 @@
 package cl.flashdrop.orders.infrastructure.adapter.outbound.persistence.jpa;
 
+import cl.flashdrop.orders.domain.exception.DuplicateOrderRequestException;
 import cl.flashdrop.orders.domain.model.CancellationReason;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderItem;
@@ -16,6 +17,8 @@ import cl.flashdrop.orders.infrastructure.adapter.outbound.persistence.jpa.repos
 import cl.flashdrop.orders.infrastructure.adapter.outbound.persistence.jpa.repository.SpringDataOrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
@@ -30,6 +33,8 @@ import java.util.stream.Collectors;
 @Profile({"postgres", "default"})
 @RequiredArgsConstructor
 public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
+
+    private static final String IDEMPOTENCY_CONSTRAINT = "uq_orders_client_idempotency";
 
     private final SpringDataOrderRepository orderRepository;
     private final SpringDataOrderItemRepository orderItemRepository;
@@ -70,7 +75,19 @@ public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
                 .cancelledAt(order.getCancelledAt())
                 .build();
 
-        OrderEntity savedOrder = orderRepository.save(orderEntity);
+        OrderEntity savedOrder;
+        try {
+            savedOrder = orderRepository.save(orderEntity);
+        } catch (DataIntegrityViolationException ex) {
+            for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+                if (order.getId() == null && cause instanceof ConstraintViolationException violation
+                        && IDEMPOTENCY_CONSTRAINT.equals(violation.getConstraintName())
+                        && "23505".equals(violation.getSQLState())) {
+                    throw new DuplicateOrderRequestException(ex);
+                }
+            }
+            throw ex;
+        }
         Long orderId = savedOrder.getId();
 
         // Las lineas se escriben una sola vez, al crear el pedido. Guardar de nuevo un pedido existente

@@ -126,7 +126,8 @@ class OrdersE2ESimulatedTest {
                 new cl.flashdrop.orders.application.service.DeliveryFeeCalculator(
                         tariffRepository, new cl.flashdrop.orders.infrastructure.adapter.outbound.geo.HaversineDistanceCalculator(),
                         BigDecimal.valueOf(2500), 1),
-                paymentRepository, paymentGateway, policyResolver, java.time.Clock.systemUTC());
+                paymentRepository, paymentGateway, policyResolver, java.time.Clock.systemUTC(),
+                mock(org.springframework.transaction.PlatformTransactionManager.class));
         ReflectionTestUtils.setField(createOrderUseCase, "defaultDistanceKm", BigDecimal.valueOf(3.2));
         ReflectionTestUtils.setField(createOrderUseCase, "defaultEstimatedMinutes", 20);
 

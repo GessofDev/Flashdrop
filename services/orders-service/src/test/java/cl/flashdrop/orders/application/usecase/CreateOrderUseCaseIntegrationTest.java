@@ -85,7 +85,8 @@ class CreateOrderUseCaseIntegrationTest {
                 new cl.flashdrop.orders.application.service.DeliveryFeeCalculator(
                         tariffRepository, new cl.flashdrop.orders.infrastructure.adapter.outbound.geo.HaversineDistanceCalculator(),
                         BigDecimal.valueOf(2500), 1),
-                paymentRepository, paymentGateway, policyResolver, java.time.Clock.systemUTC());
+                paymentRepository, paymentGateway, policyResolver, java.time.Clock.systemUTC(),
+                mock(org.springframework.transaction.PlatformTransactionManager.class));
 
         // Inject @Value fields via reflection (not available outside Spring context)
         setField(useCase, "defaultDistanceKm", BigDecimal.valueOf(3.2));
