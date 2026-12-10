@@ -25,6 +25,8 @@ import cl.flashdrop.orders.domain.port.OrderRepositoryPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -204,14 +206,13 @@ class CreateOrderUseCaseTest {
                 .items(List.of())
                 .build();
 
-        when(catalogPort.findProductsByIds(List.of())).thenReturn(List.of());
-
         OrderDomainException ex = assertThrows(OrderDomainException.class,
                 () -> createOrderUseCase.execute(command));
 
         assertEquals("El pedido debe contener al menos un producto", ex.getMessage());
         verify(orderRepository, never()).save(any());
         verify(clientPort, never()).findClientIdByUserId(any());
+        verifyNoInteractions(catalogPort, transactionManager);
     }
 
     // ----------------- Perfil de cliente en la primera compra (acuerdo con Auth) -----------------
@@ -559,5 +560,60 @@ class CreateOrderUseCaseTest {
         CreateOrderCommand command = CreateOrderCommand.builder().userId(UUID.randomUUID()).build();
 
         assertEquals(ReceptionMode.SEGURO, command.getReceptionMode());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
+    void execute_nonPositiveQuantity_rejectsBeforeAnySideEffects(int quantity) {
+        CreateOrderCommand command = CreateOrderCommand.builder().userId(UUID.randomUUID())
+                .items(List.of(CreateOrderCommand.ItemRequest.builder()
+                        .productId(UUID.randomUUID()).quantity(quantity).build())).build();
+
+        OrderDomainException failure = assertThrows(OrderDomainException.class,
+                () -> createOrderUseCase.execute(command));
+
+        assertEquals("La cantidad debe ser mayor a 0", failure.getMessage());
+        verifyNoCreationSideEffects();
+    }
+
+    @Test
+    void execute_invalidQuantityInBatch_rejectsBeforeSavingAnyItem() {
+        CreateOrderCommand command = CreateOrderCommand.builder().userId(UUID.randomUUID())
+                .items(List.of(CreateOrderCommand.ItemRequest.builder().productId(UUID.randomUUID()).quantity(2).build(),
+                        CreateOrderCommand.ItemRequest.builder().productId(UUID.randomUUID()).quantity(0).build()))
+                .build();
+
+        assertThrows(OrderDomainException.class, () -> createOrderUseCase.execute(command));
+        verifyNoCreationSideEffects();
+    }
+
+    @Test
+    void execute_nullItem_rejectsBeforeAnySideEffects() {
+        CreateOrderCommand command = CreateOrderCommand.builder().userId(UUID.randomUUID())
+                .items(java.util.Collections.singletonList(null)).build();
+
+        assertThrows(OrderDomainException.class, () -> createOrderUseCase.execute(command));
+        verifyNoCreationSideEffects();
+    }
+
+    @Test
+    void execute_missingProductId_rejectsBeforeAnySideEffects() {
+        CreateOrderCommand command = CreateOrderCommand.builder().userId(UUID.randomUUID())
+                .items(List.of(CreateOrderCommand.ItemRequest.builder().quantity(1).build())).build();
+
+        assertThrows(OrderDomainException.class, () -> createOrderUseCase.execute(command));
+        verifyNoCreationSideEffects();
+    }
+
+    @Test
+    void execute_missingItems_rejectsBeforeAnySideEffects() {
+        assertThrows(OrderDomainException.class,
+                () -> createOrderUseCase.execute(CreateOrderCommand.builder().userId(UUID.randomUUID()).build()));
+        verifyNoCreationSideEffects();
+    }
+
+    private void verifyNoCreationSideEffects() {
+        verifyNoInteractions(transactionManager, catalogPort, clientPort, orderRepository,
+                paymentGateway, paymentRepository, deliveryCodePort, deliveryFeeCalculator, policyResolver);
     }
 }

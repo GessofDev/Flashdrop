@@ -63,6 +63,7 @@ public class CreateOrderUseCase {
     private int defaultEstimatedMinutes;
 
     public CreatedOrderResult execute(CreateOrderCommand command) {
+        validateItems(command.getItems());
         String idempotencyKey = normalizeIdempotencyKey(command.getIdempotencyKey());
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -77,6 +78,20 @@ public class CreateOrderUseCase {
                         .orElseThrow(() -> conflict);
                 return replay(existing);
             });
+        }
+    }
+
+    private static void validateItems(List<CreateOrderCommand.ItemRequest> items) {
+        if (items == null || items.isEmpty()) {
+            throw new OrderDomainException("El pedido debe contener al menos un producto");
+        }
+        for (CreateOrderCommand.ItemRequest item : items) {
+            if (item == null || item.getProductId() == null) {
+                throw new OrderDomainException("El ID de producto es obligatorio");
+            }
+            if (item.getQuantity() <= 0) {
+                throw new OrderDomainException("La cantidad debe ser mayor a 0");
+            }
         }
     }
 
@@ -134,7 +149,7 @@ public class CreateOrderUseCase {
         // 4. Construir ítems con precio del catálogo
         List<OrderItem> items = command.getItems().stream().map(req -> {
             ProductInfo product = productById.get(req.getProductId());
-            int qty = Math.max(1, req.getQuantity());
+            int qty = req.getQuantity();
             BigDecimal lineTotal = OrderItem.calculateLineTotal(product.getPrice(), qty);
             return OrderItem.builder()
                     .productId(product.getId())
