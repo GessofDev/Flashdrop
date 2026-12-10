@@ -12,6 +12,8 @@ import cl.flashdrop.orders.infrastructure.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -28,6 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -212,5 +215,63 @@ class CreateOrderControllerTest {
         assertEquals(IdConverter.toUuid(7L), items.get(0).getProductId(),
                 "productId legacy 7 (Long) se convirtio a UUID");
         assertEquals(1, items.get(0).getQuantity());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
+    void create_itemsWithNonPositiveQuantity_returns400BeforeCallingUseCase(int quantity) throws Exception {
+        assertInvalidBody("""
+                {"address":"Synthetic address","items":[{"product_id":5,"quantity":%d}]}
+                """.formatted(quantity));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
+    void create_legacyNonPositiveQuantity_returns400BeforeCallingUseCase(int quantity) throws Exception {
+        assertInvalidBody("""
+                {"address":"Synthetic address","product_id":5,"quantity":%d}
+                """.formatted(quantity));
+    }
+
+    @Test
+    void create_invalidQuantityInSecondItem_rejectsWholeBatch() throws Exception {
+        assertInvalidBody("""
+                {"address":"Synthetic address","items":[
+                    {"product_id":5,"quantity":2},{"product_id":6,"quantity":0}]}
+                """);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "{\"product_id\":5,\"quantity\":null}", "{\"quantity\":1}"})
+    void create_invalidItem_returns400InsteadOfCreatingOrThrowing500(String item) throws Exception {
+        assertInvalidBody("""
+                {"address":"Synthetic address","items":[%s]}
+                """.formatted(item));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"items\":[{\"product_id\":5}]", "\"product_id\":5"})
+    void create_quantityOmitted_preservesDefaultOfOneInBothFormats(String products) throws Exception {
+        when(currentUserResolver.requireCurrentUserId()).thenReturn(IdConverter.toUuid(1L));
+        when(createOrderUseCase.execute(any()))
+                .thenReturn(new CreatedOrderResult(IdConverter.toUuid(501L), new BigDecimal("3500")));
+
+        mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"address\":\"Synthetic address\"," + products + "}"))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<CreateOrderCommand> command = ArgumentCaptor.forClass(CreateOrderCommand.class);
+        verify(createOrderUseCase).execute(command.capture());
+        assertEquals(1, command.getValue().getItems().size());
+        assertEquals(1, command.getValue().getItems().get(0).getQuantity());
+        assertEquals(IdConverter.toUuid(5L), command.getValue().getItems().get(0).getProductId());
+    }
+
+    private void assertInvalidBody(String body) throws Exception {
+        mockMvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("BAD_REQUEST"));
+        verifyNoInteractions(createOrderUseCase, currentUserResolver);
     }
 }

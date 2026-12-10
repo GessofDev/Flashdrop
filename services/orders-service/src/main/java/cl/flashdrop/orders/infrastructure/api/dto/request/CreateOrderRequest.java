@@ -1,10 +1,11 @@
 package cl.flashdrop.orders.infrastructure.api.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -87,13 +88,15 @@ public class CreateOrderRequest {
     private String receptionMode;
 
     /** Lista de ítems (formato nuevo) */
-    private List<ItemRequest> items;
+    @Valid
+    private List<@NotNull(message = "Los items no pueden ser nulos") ItemRequest> items;
 
     /** ID del producto en formato legacy (1 solo producto) */
     @JsonAlias("product_id")
     private Long productId;
 
     /** Cantidad en formato legacy */
+    @Positive(message = "La cantidad debe ser mayor a 0")
     private Integer quantity;
 
     @Getter

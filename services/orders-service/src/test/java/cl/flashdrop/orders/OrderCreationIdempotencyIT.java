@@ -16,6 +16,8 @@ import cl.flashdrop.orders.infrastructure.adapter.outbound.persistence.jpa.JpaOr
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -76,6 +78,28 @@ class OrderCreationIdempotencyIT {
     @Autowired private ClientPort clients;
     @Autowired private CreateOrderUseCase createOrder;
     @Autowired private JdbcTemplate jdbc;
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void createOrder_invalidQuantity_doesNotPersistOrderItemsOrPayment(int quantity) {
+        long orderCount = jdbc.queryForObject("SELECT count(*) FROM orders", Long.class);
+        long itemCount = jdbc.queryForObject("SELECT count(*) FROM order_items", Long.class);
+        long paymentCount = jdbc.queryForObject("SELECT count(*) FROM payments", Long.class);
+        clearInvocations(orders, gateway, catalog, delivery, events);
+        CreateOrderCommand invalid = CreateOrderCommand.builder().userId(IdConverter.toUuid(8002L))
+                .clientProfileAllowed(true).address("Synthetic address").paymentMethod("Tarjeta")
+                .items(List.of(CreateOrderCommand.ItemRequest.builder()
+                        .productId(IdConverter.toUuid(5L)).quantity(quantity).build())).build();
+
+        var failure = assertThrows(cl.flashdrop.orders.domain.exception.OrderDomainException.class,
+                () -> createOrder.execute(invalid));
+
+        assertEquals("La cantidad debe ser mayor a 0", failure.getMessage());
+        assertEquals(orderCount, jdbc.queryForObject("SELECT count(*) FROM orders", Long.class));
+        assertEquals(itemCount, jdbc.queryForObject("SELECT count(*) FROM order_items", Long.class));
+        assertEquals(paymentCount, jdbc.queryForObject("SELECT count(*) FROM payments", Long.class));
+        verifyNoInteractions(orders, gateway, catalog, delivery, events);
+    }
 
     @Test
     void createOrder_concurrentIdenticalKey_returnsOneOrderAndPayment() throws Exception {
