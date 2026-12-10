@@ -125,6 +125,10 @@ public class JpaRouteRepositoryAdapter implements RouteRepository {
                 .orElseThrow(() -> new RouteNotPrecreatedException(orderId));
 
         if (entity.getDeliveryPersonId() != null) {
+            if (entity.getDeliveryPersonId().equals(deliveryPersonId)
+                    && RouteStatus.fromDbValue(entity.getStatus()) == RouteStatus.ASSIGNED) {
+                return toDomain(entity);
+            }
             log.warn("Claim collision: orderId={} already assigned to deliveryPersonId={}; "
                             + "rejecting claim for deliveryPersonId={}",
                     orderId, entity.getDeliveryPersonId(), deliveryPersonId);

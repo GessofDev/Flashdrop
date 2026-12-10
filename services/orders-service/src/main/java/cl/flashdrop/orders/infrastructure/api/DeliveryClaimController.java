@@ -23,14 +23,10 @@ import java.util.stream.Collectors;
  * {@link cl.flashdrop.orders.config.InternalApiKeyFilter} (cubre todo el prefijo
  * {@code /api/internal/}; no requiere configuración adicional).</p>
  *
- * <p>Recibe el {@code userId} crudo del repartidor (subject del JWT que Delivery ya
- * validó) y reutiliza el flujo canónico existente ({@link ClaimDeliveryOrdersUseCase#execute})
- * para resolverlo a {@code delivery.id} vía {@code findDeliveryIdByUserId} — el mismo
- * mecanismo que ya usa {@link DeliveryController} (endpoint público legacy
- * {@code POST /api/delivery/claim}, sin cambios). La única diferencia entre ambos
- * controllers es de dónde sale el {@code userId}: acá del body (Delivery ya autenticó
- * al repartidor de su lado); en el legacy, del propio body sin autenticar (ver ORD-F2,
- * fuera de alcance de este cambio).</p>
+ * <p>Uses the courier already resolved by Delivery to avoid calling back into
+ * Delivery while it holds route locks. Legacy internal callers without a
+ * resolved ID retain the userId lookup. Never expose this trusted DTO through
+ * the public claim endpoint.</p>
  */
 @Slf4j
 @RestController
@@ -42,15 +38,19 @@ public class DeliveryClaimController {
 
     @PostMapping("/claim")
     public ApiResponse<Void> claim(@Valid @RequestBody InternalClaimRequest request) {
-        log.debug("POST /api/internal/orders/claim userId={} orderIds={}",
-                request.userId(), request.orderIds());
+        log.debug("POST /api/internal/orders/claim userId={} deliveryPersonId={} orderIds={}",
+                request.userId(), request.deliveryPersonId(), request.orderIds());
 
         UUID userId = IdConverter.toUuid(request.userId());
         List<UUID> orderIds = request.orderIds().stream()
                 .map(IdConverter::toUuid)
                 .collect(Collectors.toList());
 
-        claimDeliveryOrdersUseCase.execute(userId, orderIds);
+        if (request.deliveryPersonId() == null) {
+            claimDeliveryOrdersUseCase.execute(userId, orderIds);
+        } else {
+            claimDeliveryOrdersUseCase.executeForDelivery(IdConverter.toUuid(request.deliveryPersonId()), orderIds);
+        }
         return ApiResponse.success("Pedido reclamado");
     }
 }

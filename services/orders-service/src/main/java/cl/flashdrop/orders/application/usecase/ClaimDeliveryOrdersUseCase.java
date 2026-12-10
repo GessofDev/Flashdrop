@@ -2,6 +2,7 @@ package cl.flashdrop.orders.application.usecase;
 
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.Order;
+import cl.flashdrop.orders.domain.model.OrderStatus;
 import cl.flashdrop.orders.domain.port.DeliveryPort;
 import cl.flashdrop.orders.domain.port.OrderRepositoryPort;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,12 @@ public class ClaimDeliveryOrdersUseCase {
         claimForDelivery(deliveryId, orderIds);
     }
 
+    /** Internal caller has already resolved the courier; do not call Delivery under its route locks. */
+    @Transactional
+    public void executeForDelivery(UUID deliveryId, List<UUID> orderIds) {
+        claimForDelivery(deliveryId, orderIds);
+    }
+
     private void claimForDelivery(UUID deliveryId, List<UUID> orderIds) {
         // 1. Validar cantidad de pedidos
         List<UUID> uniqueOrderIds = orderIds.stream().distinct().collect(Collectors.toList());
@@ -67,13 +74,18 @@ public class ClaimDeliveryOrdersUseCase {
 
         // 2. Verificar que el repartidor no tiene pedidos activos en ruta
         int activeOrders = orderRepository.countActiveOrdersByDelivery(deliveryId);
+        List<Order> orders = orderRepository.findByIdsForClaim(uniqueOrderIds);
         if (activeOrders > 0) {
+            // A response can be lost after Orders commits. Replay only the complete,
+            // still-uncollected batch owned by this courier, never an extra route.
+            if (activeOrders == uniqueOrderIds.size() && isReplay(orders, uniqueOrderIds, deliveryId)) {
+                return;
+            }
             throw new OrderDomainException(
                     "Ya tienes pedidos en ruta. Termina tu ruta antes de tomar mas pedidos");
         }
 
         // 3. Verificar que todos los pedidos existen y pueden ser tomados
-        List<Order> orders = orderRepository.findByIdsForClaim(uniqueOrderIds);
         if (orders.size() != uniqueOrderIds.size()) {
             throw new OrderDomainException("Uno o mas pedidos ya no estan disponibles");
         }
@@ -101,5 +113,12 @@ public class ClaimDeliveryOrdersUseCase {
 
 
         log.info("Repartidor {} tomó {} pedidos: {}", deliveryId, uniqueOrderIds.size(), uniqueOrderIds);
+    }
+
+    private boolean isReplay(List<Order> orders, List<UUID> orderIds, UUID deliveryId) {
+        return orders.size() == orderIds.size()
+                && orders.stream().allMatch(order -> deliveryId.equals(order.getDeliveryId())
+                        && order.getStatus() == OrderStatus.LISTO_PARA_RETIRO)
+                && orders.stream().map(Order::getRestaurantId).distinct().count() == 1;
     }
 }

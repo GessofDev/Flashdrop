@@ -125,6 +125,23 @@ class ClaimDeliveryOrdersUseCaseImplTest {
     class Execute {
 
         @Test
+        void claim_reversedBatch_acquiresRouteLocksInOrderIdOrder() {
+            when(deliveryPersonRepository.findByUserId("42"))
+                    .thenReturn(java.util.Optional.of(personForUserId("42")));
+            when(orderServicePort.getOrdersByIds(List.of(102L, 101L)))
+                    .thenReturn(List.of(orderInfo(102L, 10L), orderInfo(101L, 10L)));
+            when(orderServicePort.areOrdersFromSameRestaurant(List.of(102L, 101L))).thenReturn(true);
+            when(routeRepository.assignDeliveryPerson(anyLong(), eq(5L)))
+                    .thenAnswer(call -> assignedRoute(call.getArgument(0), 5L));
+
+            useCase.execute(42L, new ClaimDeliveryRequest(List.of(102L, 101L)));
+
+            var lockOrder = org.mockito.Mockito.inOrder(routeRepository);
+            lockOrder.verify(routeRepository).assignDeliveryPerson(101L, 5L);
+            lockOrder.verify(routeRepository).assignDeliveryPerson(102L, 5L);
+        }
+
+        @Test
         @DisplayName("TC1: valid claim with userId from JWT — resolves via findByUserId(String)")
         void validClaim_resolvesByUserIdNotById() {
             long userId = 42L;
@@ -381,7 +398,7 @@ class ClaimDeliveryOrdersUseCaseImplTest {
             // Orders client was called once with the courier's userId and the orderIds.
             ArgumentCaptor<Long> userIdCaptor = ArgumentCaptor.forClass(Long.class);
             ArgumentCaptor<List<Long>> orderIdsCaptor = ArgumentCaptor.forClass(List.class);
-            verify(internalOrdersClient).claimOrders(userIdCaptor.capture(), orderIdsCaptor.capture());
+            verify(internalOrdersClient).claimOrders(userIdCaptor.capture(), eq(5L), orderIdsCaptor.capture());
             assertThat(userIdCaptor.getValue()).isEqualTo(userId);
             assertThat(orderIdsCaptor.getValue()).containsExactly(101L, 102L);
         }
@@ -409,7 +426,7 @@ class ClaimDeliveryOrdersUseCaseImplTest {
                     new OrderClaimFailedException(org.springframework.http.HttpStatus.CONFLICT,
                             "Order already claimed");
             doThrow(upstreamFailure).when(internalOrdersClient)
-                    .claimOrders(eq(userId), eq(List.of(orderId)));
+                    .claimOrders(eq(userId), eq(5L), eq(List.of(orderId)));
 
             ClaimDeliveryOrdersUseCaseImpl useCaseFlagOn = newUseCase(true);
 
@@ -445,7 +462,7 @@ class ClaimDeliveryOrdersUseCaseImplTest {
             useCaseFlagOn.execute(userId, request);
 
             ArgumentCaptor<List<Long>> orderIdsCaptor = ArgumentCaptor.forClass(List.class);
-            verify(internalOrdersClient).claimOrders(eq(userId), orderIdsCaptor.capture());
+            verify(internalOrdersClient).claimOrders(eq(userId), eq(5L), orderIdsCaptor.capture());
             assertThat(orderIdsCaptor.getValue())
                     .containsExactly(101L, 102L, 103L);
         }
@@ -472,7 +489,7 @@ class ClaimDeliveryOrdersUseCaseImplTest {
             // Even if the orders client is configured to throw, with the flag OFF it is
             // never reached — this is the production safety property.
             doThrow(new RuntimeException("would-have-thrown"))
-                    .when(internalOrdersClient).claimOrders(any(), any());
+                    .when(internalOrdersClient).claimOrders(any(), any(), any());
 
             ClaimDeliveryOrdersUseCaseImpl useCaseFlagOff = newUseCase(false);
             useCaseFlagOff.execute(userId, request);

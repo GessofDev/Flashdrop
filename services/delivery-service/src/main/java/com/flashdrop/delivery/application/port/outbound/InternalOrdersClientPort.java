@@ -11,13 +11,12 @@ import java.util.List;
  * {@code delivery.claim.delegate-to-orders.enabled=true}. The implementation
  * hits {@code POST /api/internal/orders/claim} behind {@code X-Internal-Api-Key}
  * with the wire shape
- * {@code {"userId": <long>, "orderIds": [<long>, ...]}} (plan D5, D7).
+ * {@code {"userId": <long>, "deliveryPersonId": <long>, "orderIds": [<long>, ...]}}.
  *
  * <p>The {@code userId} is the courier's {@code user_id} (Long from JWT subject),
- * NOT {@code delivery.id}. Orders resolves {@code userId} → {@code delivery.id}
- * via its own canonical {@code DeliveryPort.findDeliveryIdByUserId(Long)} lookup
- * against delivery's {@code GET /api/internal/delivery-persons?userId=...}
- * (migration plan §3.4).
+ * NOT {@code delivery.id}. Delivery supplies both identities after resolving
+ * the courier from the JWT, so Orders need not call back into Delivery while
+ * the route transaction holds its connection and row locks.
  */
 public interface InternalOrdersClientPort {
 
@@ -26,5 +25,5 @@ public interface InternalOrdersClientPort {
      * claimed the given {@code orderIds}. Throws {@link OrderClaimFailedException}
      * on every non-2xx response or network failure.
      */
-    void claimOrders(Long userId, List<Long> orderIds) throws OrderClaimFailedException;
+    void claimOrders(Long userId, Long deliveryPersonId, List<Long> orderIds) throws OrderClaimFailedException;
 }

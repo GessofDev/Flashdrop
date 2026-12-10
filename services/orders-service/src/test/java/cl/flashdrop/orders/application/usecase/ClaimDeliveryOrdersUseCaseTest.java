@@ -273,4 +273,44 @@ class ClaimDeliveryOrdersUseCaseTest {
         assertEquals("Alguien tomo uno de estos pedidos antes que tu. Actualiza la lista", ex.getMessage());
         verify(deliveryPort, never()).updateRouteStatus(anyList(), any());
     }
+
+    @Test
+    void claim_sameCourierRetriesAfterLostResponse_returnsWithoutAnotherAssignment() {
+        UUID id = UUID.randomUUID();
+        resolveDeliveryFor(USER_ID);
+        when(orderRepository.countActiveOrdersByDelivery(DELIVERY_ID)).thenReturn(1);
+        when(orderRepository.findByIdsForClaim(List.of(id))).thenReturn(List.of(Order.builder()
+                .id(id).restaurantId(RESTAURANT_ID).deliveryId(DELIVERY_ID)
+                .status(OrderStatus.LISTO_PARA_RETIRO).build()));
+
+        useCase.execute(USER_ID, List.of(id));
+
+        verify(orderRepository, never()).claimOrders(anyList(), any());
+    }
+
+    @Test
+    void claim_retrySubsetOfActiveBatch_isRejected() {
+        UUID id = UUID.randomUUID();
+        resolveDeliveryFor(USER_ID);
+        when(orderRepository.countActiveOrdersByDelivery(DELIVERY_ID)).thenReturn(2);
+        when(orderRepository.findByIdsForClaim(List.of(id))).thenReturn(List.of(Order.builder()
+                .id(id).restaurantId(RESTAURANT_ID).deliveryId(DELIVERY_ID)
+                .status(OrderStatus.LISTO_PARA_RETIRO).build()));
+
+        assertThrows(OrderDomainException.class, () -> useCase.execute(USER_ID, List.of(id)));
+        verify(orderRepository, never()).claimOrders(anyList(), any());
+    }
+
+    @Test
+    void claim_retryAfterPickup_isRejectedWithoutChangingState() {
+        UUID id = UUID.randomUUID();
+        resolveDeliveryFor(USER_ID);
+        when(orderRepository.countActiveOrdersByDelivery(DELIVERY_ID)).thenReturn(1);
+        when(orderRepository.findByIdsForClaim(List.of(id))).thenReturn(List.of(Order.builder()
+                .id(id).restaurantId(RESTAURANT_ID).deliveryId(DELIVERY_ID)
+                .status(OrderStatus.RETIRADO).build()));
+
+        assertThrows(OrderDomainException.class, () -> useCase.execute(USER_ID, List.of(id)));
+        verify(orderRepository, never()).claimOrders(anyList(), any());
+    }
 }

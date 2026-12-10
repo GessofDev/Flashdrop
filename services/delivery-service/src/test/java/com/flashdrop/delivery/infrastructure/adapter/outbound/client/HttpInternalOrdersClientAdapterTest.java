@@ -33,7 +33,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
  * <ul>
  *   <li>Path: {@code POST /api/internal/orders/claim} on {@code orders-service:8083}</li>
  *   <li>Auth header: {@code X-Internal-Api-Key}</li>
- *   <li>Body: {@code {"userId": <long>, "orderIds": [<long>, ...]}}</li>
+ *   <li>Body includes userId, the resolved deliveryPersonId and orderIds.</li>
  *   <li>2xx → success (no exception)</li>
  *   <li>409 → {@link OrderClaimFailedException} with {@code CONFLICT} status</li>
  *   <li>5xx / network failure → {@link OrderClaimFailedException} with {@code SERVICE_UNAVAILABLE} status</li>
@@ -62,7 +62,7 @@ class HttpInternalOrdersClientAdapterTest {
                     .defaultHeader("X-Internal-Api-Key", API_KEY);
             MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
-            String expectedBody = "{\"userId\":42,\"orderIds\":[101,102]}";
+            String expectedBody = "{\"userId\":42,\"deliveryPersonId\":5,\"orderIds\":[101,102]}";
             server.expect(requestTo(ENDPOINT))
                     .andExpect(method(HttpMethod.POST))
                     .andExpect(header("X-Internal-Api-Key", API_KEY))
@@ -72,7 +72,7 @@ class HttpInternalOrdersClientAdapterTest {
 
             HttpInternalOrdersClientAdapter adapter = new HttpInternalOrdersClientAdapter(builder.build());
 
-            adapter.claimOrders(42L, List.of(101L, 102L));
+            adapter.claimOrders(42L, 5L, List.of(101L, 102L));
 
             server.verify();
         }
@@ -91,7 +91,7 @@ class HttpInternalOrdersClientAdapterTest {
 
             HttpInternalOrdersClientAdapter adapter = new HttpInternalOrdersClientAdapter(builder.build());
 
-            adapter.claimOrders(1L, List.of(10L));
+            adapter.claimOrders(1L, 5L, List.of(10L));
 
             server.verify();
         }
@@ -118,7 +118,7 @@ class HttpInternalOrdersClientAdapterTest {
 
             HttpInternalOrdersClientAdapter adapter = new HttpInternalOrdersClientAdapter(builder.build());
 
-            assertThatThrownBy(() -> adapter.claimOrders(42L, List.of(101L)))
+            assertThatThrownBy(() -> adapter.claimOrders(42L, 5L, List.of(101L)))
                     .isInstanceOf(OrderClaimFailedException.class)
                     .hasMessageContaining("Order already claimed")
                     .extracting(e -> ((OrderClaimFailedException) e).getStatus())
@@ -141,7 +141,7 @@ class HttpInternalOrdersClientAdapterTest {
 
             HttpInternalOrdersClientAdapter adapter = new HttpInternalOrdersClientAdapter(builder.build());
 
-            assertThatThrownBy(() -> adapter.claimOrders(42L, List.of(101L)))
+            assertThatThrownBy(() -> adapter.claimOrders(42L, 5L, List.of(101L)))
                     .isInstanceOf(OrderClaimFailedException.class)
                     .extracting(e -> ((OrderClaimFailedException) e).getStatus())
                     .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
@@ -163,7 +163,7 @@ class HttpInternalOrdersClientAdapterTest {
 
             HttpInternalOrdersClientAdapter adapter = new HttpInternalOrdersClientAdapter(builder.build());
 
-            assertThatThrownBy(() -> adapter.claimOrders(42L, List.of(101L)))
+            assertThatThrownBy(() -> adapter.claimOrders(42L, 5L, List.of(101L)))
                     .isInstanceOf(OrderClaimFailedException.class)
                     .extracting(e -> ((OrderClaimFailedException) e).getStatus())
                     .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
@@ -185,7 +185,7 @@ class HttpInternalOrdersClientAdapterTest {
 
             HttpInternalOrdersClientAdapter adapter = new HttpInternalOrdersClientAdapter(builder.build());
 
-            assertThatThrownBy(() -> adapter.claimOrders(42L, List.of(101L)))
+            assertThatThrownBy(() -> adapter.claimOrders(42L, 5L, List.of(101L)))
                     .isInstanceOf(OrderClaimFailedException.class)
                     .extracting(e -> ((OrderClaimFailedException) e).getStatus())
                     .isEqualTo(HttpStatus.BAD_REQUEST);
@@ -213,7 +213,7 @@ class HttpInternalOrdersClientAdapterTest {
 
             HttpInternalOrdersClientAdapter adapter = new HttpInternalOrdersClientAdapter(builder.build());
 
-            assertThatThrownBy(() -> adapter.claimOrders(42L, List.of(101L)))
+            assertThatThrownBy(() -> adapter.claimOrders(42L, 5L, List.of(101L)))
                     .isInstanceOf(OrderClaimFailedException.class)
                     .hasCauseInstanceOf(ResourceAccessException.class)
                     .extracting(e -> ((OrderClaimFailedException) e).getStatus())
@@ -239,6 +239,7 @@ class HttpInternalOrdersClientAdapterTest {
                         String body = request.getBody().toString();
                         JsonNode parsed = MAPPER.readTree(body);
                         assertThat(parsed.get("userId").asLong()).isEqualTo(99L);
+                        assertThat(parsed.get("deliveryPersonId").asLong()).isEqualTo(5L);
                         assertThat(parsed.get("orderIds").isArray()).isTrue();
                         assertThat(parsed.get("orderIds").size()).isEqualTo(2);
                         assertThat(parsed.get("orderIds").get(0).asLong()).isEqualTo(7L);
@@ -248,7 +249,7 @@ class HttpInternalOrdersClientAdapterTest {
 
             HttpInternalOrdersClientAdapter adapter = new HttpInternalOrdersClientAdapter(builder.build());
 
-            adapter.claimOrders(99L, List.of(7L, 8L));
+            adapter.claimOrders(99L, 5L, List.of(7L, 8L));
 
             server.verify();
         }
@@ -274,7 +275,7 @@ class HttpInternalOrdersClientAdapterTest {
 
             HttpInternalOrdersClientAdapter adapter = new HttpInternalOrdersClientAdapter(builder.build());
 
-            adapter.claimOrders(99L, List.of());
+            adapter.claimOrders(99L, 5L, List.of());
 
             server.verify();
         }
