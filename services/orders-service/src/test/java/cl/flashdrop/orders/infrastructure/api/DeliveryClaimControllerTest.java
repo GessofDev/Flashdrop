@@ -2,6 +2,10 @@ package cl.flashdrop.orders.infrastructure.api;
 
 import cl.flashdrop.orders.application.usecase.ClaimDeliveryOrdersUseCase;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
+import cl.flashdrop.orders.domain.model.Order;
+import cl.flashdrop.orders.domain.model.OrderStatus;
+import cl.flashdrop.orders.domain.port.DeliveryPort;
+import cl.flashdrop.orders.domain.port.OrderRepositoryPort;
 import cl.flashdrop.orders.infrastructure.adapter.outbound.IdConverter;
 import cl.flashdrop.orders.infrastructure.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.UUID;
@@ -22,6 +27,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -184,5 +192,42 @@ class DeliveryClaimControllerTest {
                 .andExpect(jsonPath("$.error").value("CONFLICT"))
                 .andExpect(jsonPath("$.message")
                         .value("Ya tienes pedidos en ruta. Termina tu ruta antes de tomar mas pedidos"));
+    }
+
+    @Test
+    void claim_resolvedCourier_doesNotCallBackIntoDelivery() throws Exception {
+        OrderRepositoryPort orders = mock(OrderRepositoryPort.class);
+        DeliveryPort delivery = mock(DeliveryPort.class);
+        ClaimDeliveryOrdersUseCase useCase = new ClaimDeliveryOrdersUseCase(orders, delivery);
+        ReflectionTestUtils.setField(useCase, "maxClaimPerRoute", 3);
+        UUID orderId = IdConverter.toUuid(501L);
+        UUID courierId = IdConverter.toUuid(5L);
+        when(orders.findByIdsForClaim(List.of(orderId))).thenReturn(List.of(Order.builder()
+                .id(orderId).restaurantId(IdConverter.toUuid(2L))
+                .status(OrderStatus.LISTO_PARA_RETIRO).build()));
+        when(orders.claimOrders(List.of(orderId), courierId)).thenReturn(1);
+        MockMvc realUseCaseMvc = MockMvcBuilders.standaloneSetup(new DeliveryClaimController(useCase))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
+
+        realUseCaseMvc.perform(post("/api/internal/orders/claim")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userId":42,"deliveryPersonId":5,"orderIds":[501]}
+                                """))
+                .andExpect(status().isOk());
+
+        verifyNoInteractions(delivery);
+        verify(orders).claimOrders(List.of(orderId), courierId);
+    }
+
+    @Test
+    void claim_invalidResolvedCourier_returnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/internal/orders/claim")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userId":42,"deliveryPersonId":0,"orderIds":[501]}
+                                """))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(claimDeliveryOrdersUseCase);
     }
 }

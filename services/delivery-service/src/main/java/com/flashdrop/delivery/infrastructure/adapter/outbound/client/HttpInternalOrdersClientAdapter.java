@@ -22,7 +22,7 @@ import java.util.Map;
  * {@code X-Internal-Api-Key} (default header on the injected
  * {@link RestClient} bean — see
  * {@link com.flashdrop.delivery.infrastructure.config.InternalOrdersRestClientConfig}).
- * Wire body (plan D5): {@code {"userId": <long>, "orderIds": [<long>, ...]}}.
+ * Wire body: {@code {"userId": <long>, "deliveryPersonId": <long>, "orderIds": [<long>, ...]}}.
  *
  * <p><b>PR-B invariant</b>: throws {@link OrderClaimFailedException} on EVERY
  * non-2xx response. We do NOT replicate the swallow-4xx/5xx anti-pattern from
@@ -49,12 +49,10 @@ public class HttpInternalOrdersClientAdapter implements InternalOrdersClientPort
     }
 
     @Override
-    public void claimOrders(Long userId, List<Long> orderIds) {
-        // LinkedHashMap locks the field order to {userId, orderIds} for a stable wire
-        // contract — Map.of() does not guarantee insertion order on JVMs with hash-randomized
-        // maps, which would make contract tests flaky.
+    public void claimOrders(Long userId, Long deliveryPersonId, List<Long> orderIds) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("userId", userId);
+        body.put("deliveryPersonId", deliveryPersonId);
         body.put("orderIds", orderIds);
 
         try {

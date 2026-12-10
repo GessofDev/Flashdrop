@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -69,7 +70,8 @@ public class ClaimDeliveryOrdersUseCaseImpl implements ClaimDeliveryOrdersUseCas
         }
 
         List<DeliveryRoute> claimedRoutes = new ArrayList<>(orders.size());
-        for (OrderServicePort.OrderInfo order : orders) {
+        for (OrderServicePort.OrderInfo order : orders.stream()
+                .sorted(Comparator.comparing(OrderServicePort.OrderInfo::id)).toList()) {
             // Throws RouteNotPrecreatedException (Orders hasn't published the
             // route yet) or RouteAlreadyAssignedException (another courier
             // won the race). Both extend RuntimeException — Spring's default
@@ -80,33 +82,14 @@ public class ClaimDeliveryOrdersUseCaseImpl implements ClaimDeliveryOrdersUseCas
             claimedRoutes.add(claimed);
         }
 
-        // -------------------------------------------------------------------
-        // PR-B: post-save hook — delegate to orders-service so it can update
-        // orders.delivery_id / orders.status. Feature-flagged (D8: defaults
-        // OFF, production behavior unchanged until the flag is flipped).
-        //
-        // Wire contract (D5):
-        //   POST {orders.service.url}/api/internal/orders/claim
-        //   Headers: X-Internal-Api-Key: ${internal.api.key}
-        //   Body:    { "userId": <long>, "orderIds": [<long>, ...] }
-        //
-        // Orphan-route semantics: the routes above are already mutated by
-        // the time we get here (UPDATE, not INSERT — they're already owned
-        // by Orders). If the orders call fails, those updates are NOT
-        // orphan — delivery's row is internally consistent. What is missing
-        // is the orders-side state: orders doesn't know who claimed what.
-        // A future reconciliation job will close the gap (plan §Out of scope).
-        //
-        // The OrderClaimFailedException is intentionally re-thrown: the global
-        // exception handler maps it to a structured 5xx response so the
-        // courier knows the claim partially failed. Because we are inside a
-        // @Transactional method, the runtime exception causes Spring to roll
-        // back the route assignments too.
-        // -------------------------------------------------------------------
+        // Send the already resolved courier: an Orders -> Delivery callback here
+        // can exhaust the pool while concurrent claims hold route locks. A
+        // timeout rolls back local assignments, but cannot roll back remote
+        // work; an idempotent retry repairs a late Orders commit.
         if (delegateToOrdersEnabled) {
             List<Long> uniqueOrderIds = request.orderIds().stream().distinct().toList();
             try {
-                internalOrdersClient.claimOrders(userId, uniqueOrderIds);
+                internalOrdersClient.claimOrders(userId, deliveryPerson.getId(), uniqueOrderIds);
             } catch (OrderClaimFailedException ex) {
                 log.error("Orders claim delegation failed for userId={}, orderIds={}, upstreamStatus={}: {}",
                         userId, uniqueOrderIds, ex.getStatus(), ex.getMessage(), ex);

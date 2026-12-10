@@ -272,6 +272,30 @@ class JpaRouteRepositoryAdapterTest {
     class AssignDeliveryPerson {
 
         @Test
+        void assign_sameCourierRetriesAssignedRoute_returnsWithoutWritingAgain() {
+            DeliveryRouteJpaEntity existing = new DeliveryRouteJpaEntity(1L, 605L, 7L,
+                    "Pickup", "Delivery", java.math.BigDecimal.ONE, 20, "Asignado", Instant.now());
+            when(jpaRepository.findByOrderIdForUpdate(605L)).thenReturn(Optional.of(existing));
+
+            DeliveryRoute result = new JpaRouteRepositoryAdapter(jpaRepository).assignDeliveryPerson(605L, 7L);
+
+            assertThat(result.getDeliveryPersonId()).isEqualTo(7L);
+            verify(jpaRepository, never()).save(any());
+        }
+
+        @Test
+        void assign_sameCourierRetriesTerminalRoute_doesNotReopenIt() {
+            DeliveryRouteJpaEntity existing = new DeliveryRouteJpaEntity(1L, 606L, 7L,
+                    "Pickup", "Delivery", java.math.BigDecimal.ONE, 20, "Entregado", Instant.now());
+            when(jpaRepository.findByOrderIdForUpdate(606L)).thenReturn(Optional.of(existing));
+
+            org.assertj.core.api.Assertions.assertThatThrownBy(
+                    () -> new JpaRouteRepositoryAdapter(jpaRepository).assignDeliveryPerson(606L, 7L))
+                    .isInstanceOf(RouteAlreadyAssignedException.class);
+            verify(jpaRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("TC12: row not pre-created → RouteNotPrecreatedException")
         void notPreCreated_throwsRouteNotPrecreated() {
             when(jpaRepository.findByOrderIdForUpdate(601L)).thenReturn(Optional.empty());
