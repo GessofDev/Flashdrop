@@ -92,6 +92,20 @@ function paymentStatusTone(status: string | null): BadgeVariant {
   return PAYMENT_STATUS_TONES[status.trim().toUpperCase()] ?? 'info';
 }
 
+/** How often the panel checks whether the payment window closed, in milliseconds. */
+const EXPIRY_CHECK_MS = 15_000;
+
+/** Whether the payment window already closed at `now`. An unreadable date never expires. */
+function isPastDeadline(expiresAt: string | null, now: number): boolean {
+  if (expiresAt === null) {
+    return false;
+  }
+
+  const deadline = Date.parse(expiresAt);
+
+  return Number.isFinite(deadline) && deadline <= now;
+}
+
 /** Whether the order is still waiting for its payment. */
 function isPendingPaymentOrder(orderStatus: string): boolean {
   return orderStatus.trim().toLowerCase() === PENDING_PAYMENT_ORDER_STATUS;
@@ -191,6 +205,13 @@ export function OrderPaymentPanel({ orderId, onPaymentResolved }: OrderPaymentPa
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<ApiError | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), EXPIRY_CHECK_MS);
+
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -265,8 +286,18 @@ export function OrderPaymentPanel({ orderId, onPaymentResolved }: OrderPaymentPa
         onPaymentResolved?.();
       })
       .catch((cause: unknown) => {
+        const failure = asApiError(cause);
+
         setResolving(false);
-        setResolveError(asApiError(cause));
+        setResolveError(failure);
+
+        // A 400 means the backend refused the outcome — the window closed or the
+        // order changed — so the screen reads the order again instead of leaving
+        // buttons that no longer work.
+        if (failure.status === 400) {
+          setReloadKey((key) => key + 1);
+          onPaymentResolved?.();
+        }
       });
   };
 
@@ -283,7 +314,10 @@ export function OrderPaymentPanel({ orderId, onPaymentResolved }: OrderPaymentPa
     typeof statusName === 'string' && statusName.trim().toUpperCase() === 'PENDIENTE';
 
   const canRetry = isPendingPaymentOrder(orderStatus) && !paymentOpen && !state.retrying;
-  const canSimulate = paymentOpen && transactionId !== null;
+  // The backend closes an unpaid order a little after its deadline; until then the
+  // simulated payment would be refused, so the panel stops offering it.
+  const expired = paymentOpen && isPastDeadline(expiresAt, now);
+  const canSimulate = paymentOpen && !expired && transactionId !== null;
 
   return (
     <section
@@ -305,6 +339,12 @@ export function OrderPaymentPanel({ orderId, onPaymentResolved }: OrderPaymentPa
             paymentId={paymentId}
             expiresAt={expiresAt}
           />
+
+          {expired ? (
+            <p role="status" className="text-sm font-semibold text-destructive">
+              El plazo para pagar venció.
+            </p>
+          ) : null}
 
           {canSimulate ? (
             <div
@@ -337,7 +377,7 @@ export function OrderPaymentPanel({ orderId, onPaymentResolved }: OrderPaymentPa
                 </Button>
               </div>
             </div>
-          ) : (
+          ) : expired ? null : (
             <p className="text-sm text-foreground-secondary">
               El estado y el plazo del pago los informa el servidor.
             </p>
