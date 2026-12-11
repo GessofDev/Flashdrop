@@ -90,6 +90,13 @@ export function OrderConfirmation({ order }: OrderConfirmationProps) {
       ) : null}
 
       <Link
+        to={`${routePaths.orders}/${order.id}`}
+        className="text-sm font-semibold text-primary transition-colors hover:text-primary-hover"
+      >
+        Ir a pagar mi pedido
+      </Link>
+
+      <Link
         to={routePaths.orders}
         className="text-sm font-semibold text-primary transition-colors hover:text-primary-hover"
       >

@@ -52,16 +52,21 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
  * internal name of the field, so it is replaced by its label (or dropped).
  */
 function friendlyMessage(message: string): string {
-  const match = /^([a-z][A-Za-z0-9_.]*):\s+(\S[\s\S]*)$/.exec(message);
+  return message
+    .split(/;\s+/)
+    .map((part) => {
+      const match = /^([a-z][A-Za-z0-9_.]*):\s+(\S[\s\S]*)$/.exec(part);
 
-  if (match === null) {
-    return message;
-  }
+      if (match === null) {
+        return part;
+      }
 
-  const label = FIELD_LABELS[match[1] ?? ''];
-  const rest = match[2] ?? message;
+      const label = FIELD_LABELS[match[1] ?? ''];
+      const rest = match[2] ?? part;
 
-  return label !== undefined ? `${label}: ${rest}` : rest;
+      return label !== undefined ? `${label}: ${rest}` : rest;
+    })
+    .join('; ');
 }
 
 /**

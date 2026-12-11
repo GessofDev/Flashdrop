@@ -58,6 +58,12 @@ describe('friendly error messages (W16)', () => {
     );
   });
 
+  it('fixes every field of a message with several', () => {
+    expect(readErrorMessage({ message: 'price: debe ser mayor a 0; categoryId: no puede ser nulo' })).toBe(
+      'Precio: debe ser mayor a 0; Categoría: no puede ser nulo',
+    );
+  });
+
   it('drops an unknown internal prefix and leaves normal messages alone', () => {
     expect(readErrorMessage({ message: 'unitCode: Valor no válido' })).toBe('Valor no válido');
     expect(readErrorMessage({ message: 'Medio de pago no disponible: solo Tarjeta' })).toBe(

@@ -122,7 +122,7 @@ export function KitchenOrderCard({
         </p>
       ) : null}
 
-      <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <div className="flex flex-col gap-0.5">
           <span className="label-code text-xs text-foreground-muted">Total</span>
           <span className="nums-tabular font-display text-base font-bold text-foreground">
@@ -130,7 +130,7 @@ export function KitchenOrderCard({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"

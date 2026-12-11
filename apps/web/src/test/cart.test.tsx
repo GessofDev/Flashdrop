@@ -260,6 +260,10 @@ describe('cart and checkout', () => {
     await userEvent.click(within(cart).getByRole('button', { name: 'Confirmar pedido' }));
 
     await waitFor(() => expect(within(cart).getByText('#FD-42')).toBeInTheDocument());
+    expect(within(cart).getByRole('link', { name: 'Ir a pagar mi pedido' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/pedidos\/.+/),
+    );
     expect(within(cart).getByRole('link', { name: 'Ver mis pedidos' })).toHaveAttribute(
       'href',
       '/pedidos',

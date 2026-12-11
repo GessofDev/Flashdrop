@@ -49,7 +49,7 @@ export function CatalogTable({
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table aria-label="Catálogo de productos" className="w-full text-left text-sm">
         <thead className="border-b border-border text-xs uppercase tracking-label text-foreground-muted">
           <tr>
