@@ -38,7 +38,9 @@ public class SecurityConfig {
                 // El aviso de la pasarela no lleva JWT: se autentica con la firma del propio aviso.
                 .requestMatchers("/health", "/actuator/health", "/api/payments/webhook", "/api/internal/**")
                         .permitAll()
-                .requestMatchers("/api/orders/**", "/api/delivery/**", "/api/admin/**", "/api/payments/**")
+                // Incidencias de soporte desde la app: mismo JWT que los pedidos.
+                .requestMatchers("/api/orders/**", "/api/delivery/**", "/api/admin/**", "/api/payments/**",
+                        "/api/support/**")
                         .authenticated()
                 .anyRequest().denyAll()
             )

@@ -38,6 +38,8 @@ tags:
     description: Gestión de pedidos
   - name: Delivery
     description: Rutas y reclamo de delivery
+  - name: Support
+    description: Incidencias reportadas desde la app y atendidas por el portal de soporte
   - name: Internal
     description: Endpoints internos (/api/internal/**) — uso entre servicios
   - name: Health
@@ -1121,6 +1123,242 @@ paths:
         '503':
           description: Delivery no respondio; se puede reintentar
 
+  # ===================================================================
+  # Soporte: incidencias desde la app (diseño 2026-12-10)
+  # ===================================================================
+  /api/support/tickets:
+    post:
+      tags: [Support]
+      summary: Reportar una incidencia
+      description: |
+        El usuario y sus roles salen del JWT. Si la cuenta tiene más de un rol de reporte (por ejemplo,
+        el admin), `as` indica con cuál reporta. Quien reporta debe participar del pedido: cliente dueño,
+        miembro del local o repartidor asignado (o que lo soltó o se lo anularon en las últimas 24 h).
+        Header opcional `Idempotency-Key` (máx. 64): la misma llave devuelve el mismo ticket.
+      operationId: createSupportTicket
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSupportTicketRequest'
+      responses:
+        '201':
+          description: Ticket creado (o el mismo ticket si se repitió la Idempotency-Key)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/SupportTicket' }
+        '400':
+          description: Categoría inválida o no permitida para el rol, falta el pedido, o descripción fuera de 10 a 1000 caracteres o con `<` `>`
+        '401':
+          description: Sin JWT
+        '404':
+          description: El pedido no existe o el usuario no participa de él
+        '409':
+          description: Ya hay un ticket activo igual; `existingTicketId` indica cuál
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketConflict'
+        '429':
+          description: Más de 5 tickets en la última hora
+    get:
+      tags: [Support]
+      summary: Mis reportes
+      operationId: listMySupportTickets
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Tickets del usuario, del más nuevo al más viejo (sin mensajes)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SupportTicket' }
+
+  /api/support/tickets/{id}:
+    get:
+      tags: [Support]
+      summary: Detalle de un reporte propio, con la conversación
+      operationId: getMySupportTicket
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Ticket con mensajes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SupportTicket' }
+        '404':
+          description: No existe o es de otro usuario
+
+  /api/support/tickets/{id}/messages:
+    post:
+      tags: [Support]
+      summary: Responder en un reporte propio
+      description: |
+        Si soporte esperaba la respuesta, el ticket vuelve a atención. Si estaba resuelto hace 7 días o
+        menos, se reabre. Un ticket cerrado, o resuelto hace más tiempo, responde 409.
+      operationId: replyMySupportTicket
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupportMessageRequest' }
+      responses:
+        '201': { description: Mensaje agregado; devuelve el ticket con la conversación }
+        '404': { description: No existe o es de otro usuario }
+        '409': { description: Ticket cerrado o fuera de la ventana de reapertura }
+        '429': { description: Más de 20 mensajes por hora en el ticket }
+
+  /api/internal/support/tickets:
+    get:
+      tags: [Internal]
+      summary: Sincronización del portal de soporte
+      description: |
+        Tickets con `(updatedAt, id)` mayor que `(since, afterId)`, en ese orden. El portal guarda
+        `nextSince` y `nextAfterId` y los manda en la siguiente consulta: no pierde ni repite tickets.
+      operationId: syncSupportTickets
+      security:
+        - internalApiKey: []
+      parameters:
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: afterId, in: query, schema: { type: integer, format: int64 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        '200':
+          description: Página de tickets y el cursor siguiente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tickets:
+                    type: array
+                    items: { $ref: '#/components/schemas/InternalSupportTicket' }
+                  nextSince: { type: string, format: date-time }
+                  nextAfterId: { type: integer, format: int64 }
+        '400': { description: since no es ISO-8601 }
+        '403': { description: Sin X-Internal-Api-Key válida }
+
+  /api/internal/support/tickets/{id}:
+    get:
+      tags: [Internal]
+      summary: Ticket completo para el portal
+      operationId: getSupportTicketInternal
+      security:
+        - internalApiKey: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Ticket con todos sus mensajes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalSupportTicket' }
+        '404': { description: No existe }
+    patch:
+      tags: [Internal]
+      summary: Cambiar estado, prioridad o agente
+      description: |
+        `version` es la que el agente vio; si otro cambió el ticket entre medio, 409. Pasar a `RESUELTO`
+        exige `resolutionSummary`. Transiciones: ABIERTO → EN_ATENCION ↔ ESPERANDO_USUARIO → RESUELTO → CERRADO
+        (y RESUELTO → EN_ATENCION para reabrir).
+      operationId: updateSupportTicketInternal
+      security:
+        - internalApiKey: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: X-Support-Actor, in: header, required: true, schema: { type: string, format: email } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSupportTicketRequest' }
+      responses:
+        '200':
+          description: Ticket actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalSupportTicket' }
+        '400': { description: Falta X-Support-Actor, estado o prioridad inválidos, o falta el resumen }
+        '409': { description: Versión desactualizada o transición no permitida }
+
+  /api/internal/support/tickets/{id}/messages:
+    post:
+      tags: [Internal]
+      summary: Respuesta del agente
+      description: El ticket queda `ESPERANDO_USUARIO`. No se responde un ticket resuelto o cerrado (409).
+      operationId: replySupportTicketInternal
+      security:
+        - internalApiKey: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: X-Support-Actor, in: header, required: true, schema: { type: string, format: email } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupportMessageRequest' }
+      responses:
+        '201':
+          description: Mensaje agregado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalSupportTicket' }
+        '400': { description: Falta X-Support-Actor o el mensaje es inválido }
+        '409': { description: Ticket resuelto o cerrado }
+
+  /api/internal/support/orders/{orderId}:
+    get:
+      tags: [Internal]
+      summary: Detalle del pedido para el agente
+      description: Pedido con local, cliente, líneas, bitácora de reparto y reembolsos. Nunca incluye el código de entrega.
+      operationId: getSupportOrderDetail
+      security:
+        - internalApiKey: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            oneOf:
+              - { type: integer, format: int64 }
+              - { type: string, format: uuid }
+      responses:
+        '200': { description: Detalle del pedido }
+        '404': { description: Pedido no encontrado }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1140,6 +1378,117 @@ components:
         El valor debe ser idéntico al usado por auth/catalog/delivery.
 
   schemas:
+    CreateSupportTicketRequest:
+      type: object
+      required: [category, description]
+      properties:
+        orderId:
+          type: string
+          description: Id numérico del pedido (o UUID). Obligatorio según la categoría.
+          example: "124"
+        as:
+          type: string
+          enum: [CLIENTE, REPARTIDOR, RESTAURANTE]
+          description: Rol con que se reporta. Solo si la cuenta tiene más de uno.
+        category:
+          type: string
+          enum: [DEMORA, PEDIDO_NO_LLEGA, PEDIDO_INCORRECTO, COBRO, PIN_NO_FUNCIONA, CLIENTE_AUSENTE,
+                 LOCAL_NO_ENTREGA, SIN_REPARTIDOR, ACCESO_CUENTA, SEGURIDAD, OTRO]
+        description:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: Sin `<` ni `>`. Se recorta antes de validar.
+
+    SupportMessageRequest:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 2, maxLength: 1000 }
+
+    UpdateSupportTicketRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, format: int64, minimum: 0 }
+        status: { type: string, enum: [ABIERTO, EN_ATENCION, ESPERANDO_USUARIO, RESUELTO, CERRADO] }
+        priority: { type: string, enum: [ALTA, MEDIA, BAJA] }
+        assignedTo: { type: string, description: 'Correo del agente; vacío lo desasigna' }
+        resolutionSummary: { type: string, minLength: 10, maxLength: 1000 }
+
+    SupportTicket:
+      type: object
+      description: Ticket como lo ve la app. Sin el agente asignado ni datos internos.
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string, example: SOP-57 }
+        orderId: { type: integer, format: int64 }
+        orderCode: { type: string, example: FD-124 }
+        orderStatus: { type: string }
+        category: { type: string }
+        status: { type: string, enum: [ABIERTO, EN_ATENCION, ESPERANDO_USUARIO, RESUELTO, CERRADO] }
+        description: { type: string }
+        resolutionSummary: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        lastSupportMessageAt:
+          type: string
+          format: date-time
+          description: La app la compara con lo último que vio para avisar "Soporte respondió"
+        messages:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer, format: int64 }
+              fromSupport: { type: boolean }
+              body: { type: string }
+              createdAt: { type: string, format: date-time }
+
+    InternalSupportTicket:
+      type: object
+      description: Ticket completo para el portal de soporte.
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string }
+        orderId: { type: integer, format: int64 }
+        orderCode: { type: string }
+        orderStatus: { type: string }
+        reporterUserId: { type: integer, format: int64 }
+        reporterRole: { type: string, enum: [CLIENTE, REPARTIDOR, RESTAURANTE] }
+        category: { type: string }
+        status: { type: string }
+        priority: { type: string, enum: [ALTA, MEDIA, BAJA] }
+        immediateRisk: { type: boolean }
+        assignedTo: { type: string }
+        description: { type: string }
+        resolutionSummary: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        lastUserMessageAt: { type: string, format: date-time }
+        lastSupportMessageAt: { type: string, format: date-time }
+        resolvedAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time }
+        version: { type: integer, format: int64 }
+        messages:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer, format: int64 }
+              authorType: { type: string, enum: [USUARIO, SOPORTE] }
+              author: { type: string, description: 'userId (usuario) o correo del agente' }
+              body: { type: string }
+              createdAt: { type: string, format: date-time }
+
+    TicketConflict:
+      type: object
+      properties:
+        status: { type: integer, example: 409 }
+        error: { type: string, example: CONFLICT }
+        message: { type: string }
+        existingTicketId: { type: integer, format: int64 }
+
     CreateOrderRequest:
       type: object
       required: [address, items]

@@ -55,7 +55,7 @@ class InternalUserDataControllerTest {
 
     @Test
     void erase_returnsWhatWasAnonymized() throws Exception {
-        when(erase.execute(IdConverter.toUuid(42L))).thenReturn(new EraseUserDataUseCase.Result(3, 3, 1, true));
+        when(erase.execute(IdConverter.toUuid(42L))).thenReturn(new EraseUserDataUseCase.Result(3, 3, 1, true, 2));
 
         mvc.perform(post("/api/internal/users/42/erase"))
                 .andExpect(status().isOk())
