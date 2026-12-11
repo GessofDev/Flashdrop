@@ -1,38 +1,60 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { asApiError, ordersApi } from '@/api';
 import type { ApiError, OrderListItem } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { OrderStatusBadge } from '@/components/orders/OrderStatusBadge';
-import { Skeleton } from '@/components/ui';
+import { Button, Skeleton } from '@/components/ui';
 import { formatClp, formatOrderDate } from '@/lib/format';
-import { isClosedOrderStatus } from '@/lib/orderStatus';
+import { CLOSED_ORDER_STATUSES, isClosedOrderStatus } from '@/lib/orderStatus';
 
 import { useStoreContext } from './StoreContext';
+
+/** Orders the history asks for each time: small enough to answer fast. */
+const PAGE_SIZE = 30;
 
 /**
  * Dispatch history of the store.
  *
  * It lists the orders of the local that are already closed — delivered,
- * cancelled or rejected — from the same listing the kitchen reads.
+ * cancelled or rejected — one page at a time: a store with a long history
+ * would otherwise wait for every order it ever received. A page shorter than
+ * `PAGE_SIZE` is the last one, because the backend sends no total.
  */
 export function StoreDispatchHistoryPage() {
   const { selectedStoreId } = useStoreContext();
   const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextPage, setNextPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
 
     setLoading(true);
     setError(null);
+    setOrders([]);
+    setNextPage(0);
+    setHasMore(false);
 
     ordersApi
-      .listOrders('restaurant')
+      .listOrders('restaurant', { statuses: CLOSED_ORDER_STATUSES, page: 0, size: PAGE_SIZE })
       .then((list) => {
         if (active) {
           setOrders(list);
+          setNextPage(1);
+          setHasMore(list.length >= PAGE_SIZE);
           setLoading(false);
         }
       })
@@ -47,6 +69,34 @@ export function StoreDispatchHistoryPage() {
       active = false;
     };
   }, [selectedStoreId]);
+
+  const loadMore = () => {
+    setLoadingMore(true);
+    setError(null);
+
+    ordersApi
+      .listOrders('restaurant', { statuses: CLOSED_ORDER_STATUSES, page: nextPage, size: PAGE_SIZE })
+      .then((list) => {
+        if (!mounted.current) {
+          return;
+        }
+
+        setOrders((current) => {
+          const known = new Set(current.map((order) => order.id));
+
+          return [...current, ...list.filter((order) => !known.has(order.id))];
+        });
+        setNextPage((current) => current + 1);
+        setHasMore(list.length >= PAGE_SIZE);
+        setLoadingMore(false);
+      })
+      .catch((cause: unknown) => {
+        if (mounted.current) {
+          setError(asApiError(cause));
+          setLoadingMore(false);
+        }
+      });
+  };
 
   const closed = useMemo(
     () =>
@@ -106,6 +156,14 @@ export function StoreDispatchHistoryPage() {
           ))}
         </ul>
       )}
+
+      {!loading && hasMore ? (
+        <div className="mt-4 flex justify-center">
+          <Button variant="secondary" disabled={loadingMore} onClick={loadMore}>
+            {loadingMore ? 'Cargando…' : 'Cargar más'}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
