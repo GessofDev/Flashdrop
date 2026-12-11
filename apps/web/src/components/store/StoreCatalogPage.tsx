@@ -178,7 +178,9 @@ export function StoreCatalogPage() {
   };
 
   const handleDelete = async (product: ProductResponse): Promise<void> => {
-    const confirmed = window.confirm(`¿Eliminar “${product.name}” del catálogo?`);
+    const confirmed = window.confirm(
+      `¿Quitar “${product.name}” del menú? Los clientes dejarán de verlo. Puedes volver a activarlo cuando quieras.`,
+    );
 
     if (!confirmed) {
       return;
@@ -189,7 +191,7 @@ export function StoreCatalogPage() {
 
     try {
       await storeCatalogApi.deleteProduct(product.id);
-      setNotice(`Producto eliminado: ${product.name}`);
+      setNotice(`Producto quitado del menú: ${product.name}`);
       reload();
     } catch (cause: unknown) {
       setActionError(asApiError(cause));

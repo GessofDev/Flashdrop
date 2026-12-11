@@ -138,10 +138,10 @@ export function CatalogTable({
                   <Button
                     variant="destructive"
                     size="sm"
-                    aria-label={`Eliminar ${product.name}`}
+                    aria-label={`Quitar ${product.name} del menú`}
                     onClick={() => onDelete(product)}
                   >
-                    Eliminar
+                    Quitar del menú
                   </Button>
                 </div>
               </td>
