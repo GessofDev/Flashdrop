@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+
+<html lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "primary-container": "#ca8a04", "on-tertiary-fixed-variant": "#003ea8", "on-surface": "#0b1c30", "surface-container-high": "#dce9ff", "surface-variant": "#d3e4fe", "on-secondary-container": "#5c647a", "surface-dim": "#cbdbf5", "surface-container-low": "#eff4ff", "secondary": "#565e74", "error": "#ba1a1a", "on-secondary": "#ffffff", "on-error-container": "#93000a", "inverse-surface": "#213145", "on-primary-fixed-variant": "#614000", "on-secondary-fixed": "#131b2e", "on-error": "#ffffff", "error-container": "#ffdad6", "on-tertiary-container": "#002874", "on-primary-container": "#422a00", "tertiary-fixed": "#dbe1ff", "on-primary": "#ffffff", "on-secondary-fixed-variant": "#3f465c", "surface-bright": "#f8f9ff", "primary-fixed-dim": "#ffba46", "on-tertiary": "#ffffff", "on-primary-fixed": "#281800", "tertiary-fixed-dim": "#b4c5ff", "tertiary-container": "#6b91ff", "surface-container-highest": "#d3e4fe", "tertiary": "#0053db", "surface-container": "#e5eeff", "secondary-fixed": "#dae2fd", "surface-tint": "#805600", "primary": "#805600", "surface": "#f8f9ff", "on-background": "#0b1c30", "on-surface-variant": "#514535", "inverse-on-surface": "#eaf1ff", "surface-container-lowest": "#ffffff", "inverse-primary": "#ffba46", "outline-variant": "#d5c4ae", "background": "#f8f9ff", "secondary-fixed-dim": "#bec6e0", "outline": "#837562", "on-tertiary-fixed": "#00174b", "primary-fixed": "#ffddb0", "secondary-container": "#dae2fd" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-lg": "1rem", "space-xs": "0.25rem", "gutter-lg": "1.5rem", "space-xl": "1.5rem", "space-md": "0.75rem", "margin": "1rem", "gutter": "1rem", "margin-lg": "2rem", "space-sm": "0.5rem" }, "fontFamily": { "body-sm": [ "Inter" ], "headline-md": [ "Hanken Grotesk" ], "data-mono-sm": [ "JetBrains Mono" ], "label-sm": [ "Inter" ], "headline-xl": [ "Hanken Grotesk" ], "headline-sm": [ "Hanken Grotesk" ], "label-md": [ "Inter" ], "data-mono-md": [ "JetBrains Mono" ], "headline-lg": [ "Hanken Grotesk" ], "body-md": [ "Inter" ], "body-lg": [ "Inter" ] }, "fontSize": { "body-sm": [ "12px", { "lineHeight": "16px", "fontWeight": "400" } ], "headline-md": [ "20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" } ], "data-mono-sm": [ "11px", { "lineHeight": "14px", "fontWeight": "500" } ], "label-sm": [ "11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" } ], "headline-xl": [ "32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" } ], "headline-sm": [ "16px", { "lineHeight": "24px", "fontWeight": "600" } ], "label-md": [ "13px", { "lineHeight": "16px", "fontWeight": "500" } ], "data-mono-md": [ "13px", { "lineHeight": "18px", "fontWeight": "500" } ], "headline-lg": [ "24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" } ], "body-md": [ "14px", { "lineHeight": "20px", "fontWeight": "400" } ], "body-lg": [ "16px", { "lineHeight": "24px", "fontWeight": "400" } ] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between border-r border-surface-container-high/60"><div class="flex flex-col"><div class="h-16 px-gutter flex items-center gap-space-sm border-b border-surface-container-high/40"><img alt="FlashDrop Admin Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1XfrJW_usBPEuL2G1GHiGlVoC_4hoO9VHGLx5QZ3gn_HMXGo7TELm8YeptybN613_JqffQs3jHQAoXI5Ivw2njS0ul41lnhYvsd4GAEkAA4icgTU_bXcV-VAmrTE0jyMPeVRgoOHF9mgG5zjaVes7riIWtJc5oXyI8EW7-HgYdzq1REV98ta_aKLgCovSVSR0vbw3uz3Jp1NLfgH4R8DwylGgrDJPt-y6kcUWslFzlzzQ"/><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">FlashDrop</span><span class="font-data-mono-sm text-data-mono-sm text-primary font-semibold tracking-wider uppercase mt-0.5">Control Hub</span></div></div><div class="px-gutter pt-space-md pb-space-xs"><div class="px-space-sm py-1 rounded bg-surface-container-low flex items-center justify-between"><span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Centro Logístico</span><span class="h-2 w-2 rounded-full bg-primary-container animate-pulse"></span></div></div><nav class="flex-1 px-space-sm py-space-sm flex flex-col gap-1" data-active-classes="bg-primary-container text-on-primary font-semibold shadow-sm rounded-lg"><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="resumen" href="#"><span class="material-symbols-outlined text-[20px]">grid_view</span><span>Resumen de la Operación</span></a><a aria-current="page" class="flex items-center gap-space-md px-space-md py-space-sm transition-all bg-primary-container text-on-primary font-semibold shadow-sm rounded-lg" data-path="pedidos" href="#"><span class="material-symbols-outlined text-[20px]">local_shipping</span><span>Pedidos</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="incidentes" href="#"><span class="material-symbols-outlined text-[20px]">warning</span><span>Incidentes</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="participantes" href="#"><span class="material-symbols-outlined text-[20px]">groups</span><span>Comercios y Repartidores</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="metricas" href="#"><span class="material-symbols-outlined text-[20px]">payments</span><span>Métricas y Dinero</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="personal" href="#"><span class="material-symbols-outlined text-[20px]">badge</span><span>Personal y Permisos</span></a></nav></div><div class="p-space-md border-t border-surface-container-high/40 bg-surface-container-lowest"><div class="bg-surface-container-low rounded-lg p-space-sm flex items-center justify-between"><div class="flex flex-col"><span class="font-label-sm text-label-sm text-secondary font-medium">Red SLA RM</span><span class="font-data-mono-sm text-data-mono-sm font-semibold text-on-surface">99.4% a tiempo</span></div><span class="font-data-mono-sm text-data-mono-sm text-primary font-bold px-1.5 py-0.5 rounded bg-surface-container-highest">CLP</span></div></div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/95 backdrop-blur-md z-40 border-b border-surface-container-high/60 shadow-[0_1px_8px_rgba(0,0,0,0.02)] px-gutter-lg flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs"><img alt="FlashDrop Admin Logo" class="h-7 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1XfrJW_usBPEuL2G1GHiGlVoC_4hoO9VHGLx5QZ3gn_HMXGo7TELm8YeptybN613_JqffQs3jHQAoXI5Ivw2njS0ul41lnhYvsd4GAEkAA4icgTU_bXcV-VAmrTE0jyMPeVRgoOHF9mgG5zjaVes7riIWtJc5oXyI8EW7-HgYdzq1REV98ta_aKLgCovSVSR0vbw3uz3Jp1NLfgH4R8DwylGgrDJPt-y6kcUWslFzlzzQ"/><span class="font-headline-sm text-headline-sm font-bold text-on-surface tracking-tight">FlashDrop Admin</span></div><div class="flex items-center gap-1.5 px-space-sm py-1 rounded bg-surface-container-low text-secondary font-label-sm text-label-sm border border-surface-container-high/40"><span class="material-symbols-outlined text-[15px] text-primary">location_on</span><span>Operación Santiago, CL</span></div></div><div class="flex items-center gap-space-lg"><div class="hidden xl:flex items-center gap-space-xs bg-surface-container-low p-1 rounded-xl"><span class="font-label-sm text-label-sm text-secondary px-space-xs">Perfil activo:</span><div class="flex items-center gap-0.5"><button class="px-space-sm py-1 rounded-lg font-label-sm text-label-sm bg-surface-container-lowest text-on-surface font-semibold shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] border border-surface-container-high/60 transition-all" type="button">Soporte operativo</button><button class="px-space-sm py-1 rounded-lg font-label-sm text-label-sm text-secondary hover:text-on-surface transition-colors" type="button">Análisis del negocio</button><button class="px-space-sm py-1 rounded-lg font-label-sm text-label-sm text-secondary hover:text-on-surface transition-colors" type="button">Responsable de administración</button></div></div><div class="flex items-center gap-space-xs px-space-sm py-1 rounded bg-surface-container-lowest text-secondary font-label-sm text-label-sm border border-surface-container-high/50 shadow-[0_1px_2px_0_rgba(15,23,42,0.05)]"><span class="material-symbols-outlined text-[16px] text-primary-container animate-spin">sync</span><span class="font-data-mono-sm text-data-mono-sm text-on-surface-variant">Última actualización: hace 42s</span></div><div class="h-6 w-[1px] bg-surface-container-high"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="flex flex-col text-right"><span class="font-label-md text-label-md font-semibold text-on-surface leading-tight">Valentina Morales</span><div class="flex items-center justify-end gap-1"><span class="font-label-sm text-label-sm text-secondary leading-tight">Jefa de Operaciones</span><span class="px-1.5 py-0.2 rounded-full font-label-sm text-[10px] bg-primary-container/20 text-on-primary-container font-semibold uppercase tracking-wider">Admin</span></div></div><div class="relative"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-2 ring-primary-container/30" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBuHzfNTYN5OMO9kAklFeo7jFqaMX4lc0oj9T90DTqHxq7pc33ZJXkkMXHharifn0KXP0PSgqigLeWyCPf35lGyLGk02G39nOpgEHXK2iCs-iicB7CNZmPlvnj9XDh9DSuVlZrmcojjIltmUSily-zfh5dcgLtz0ajI8IkWF89l4yOb7cKSRezn_I2xTwuy_c-4jdOdIwBVe0XYrItYk-Ek0BYSjr8q33DQPFxAXQsd"/><span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-primary-container border-2 border-surface-container-lowest"></span></div></div></div></header><main class="relative pt-16 bg-surface flex-1 w-full px-gutter-lg pb-margin-lg"><div class="flex flex-col w-full">
+<div class="flex flex-col gap-space-lg">
+<!-- Header Context & Quick Actions -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs text-secondary font-label-sm text-label-sm">
+<span>OPERACIONES SANTIAGO</span>
+<span>/</span>
+<span class="text-on-surface font-semibold">DESPACHO Y RUTAS RM</span>
+</div>
+<div class="flex items-center gap-space-md mt-0.5">
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Monitoreo de Pedidos en Vivo</h1>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container/15 text-primary font-data-mono-sm text-data-mono-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container animate-ping"></span>
+            342 Activos ahora
+          </span>
+</div>
+</div>
+<!-- Tabs and Export Controls -->
+<div class="flex items-center gap-space-sm flex-wrap">
+<div class="bg-surface-container p-1 rounded-xl flex items-center shadow-sm">
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-md text-label-md font-semibold shadow-sm flex items-center gap-1.5 transition-all" type="button">
+<span class="material-symbols-outlined text-[18px] text-primary-container">alt_route</span>
+<span>Pedidos Activos (342)</span>
+</button>
+<button class="px-space-md py-1.5 rounded-lg text-secondary hover:text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[18px]">history</span>
+<span>Historial de Pedidos</span>
+</button>
+</div>
+<div class="h-6 w-[1px] bg-surface-container-high hidden md:block"></div>
+<button class="h-9 px-space-md rounded-lg bg-surface-container-lowest text-on-surface font-label-md text-label-md flex items-center gap-1.5 shadow-sm hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px] text-secondary">tune</span>
+<span>Vistas personalizadas</span>
+</button>
+</div>
+</div>
+<!-- Live Telemetry KPI Micro-Bar -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-space-md">
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-secondary">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">En Tránsito (Zona Oriente)</span>
+<span class="material-symbols-outlined text-[18px] text-tertiary">two_wheeler</span>
+</div>
+<div class="mt-2 flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-on-surface">184</span>
+<span class="font-label-sm text-label-sm text-primary font-medium">53.8% flota</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-secondary">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Demoras Críticas (&gt;15m)</span>
+<span class="material-symbols-outlined text-[18px] text-error">fmd_bad</span>
+</div>
+<div class="mt-2 flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-error font-bold">14</span>
+<span class="font-label-sm text-label-sm text-error font-medium">Requieren soporte</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-secondary">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Listo en Comercio</span>
+<span class="material-symbols-outlined text-[18px] text-primary-container">store</span>
+</div>
+<div class="mt-2 flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-on-surface">62</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">Asignación promedio 1.4m</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-secondary">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Volumen Transaccionado</span>
+<span class="material-symbols-outlined text-[18px] text-secondary">payments</span>
+</div>
+<div class="mt-2 flex items-baseline gap-1">
+<span class="font-headline-xl text-headline-xl text-on-surface">$11.48M</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">CLP hoy</span>
+</div>
+</div>
+</div>
+<!-- Operational Filter Strip -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-space-sm">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-space-sm">
+<!-- Filter 1: Fecha -->
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Fecha operativa</label>
+<div class="h-9 bg-surface-container-low rounded-lg px-space-sm flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-1.5 font-label-md text-label-md">
+<span class="material-symbols-outlined text-[18px] text-primary-container">calendar_today</span>
+<span class="font-medium">Hoy, 24 Oct</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-secondary">arrow_drop_down</span>
+</div>
+</div>
+<!-- Filter 2: Estado -->
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Estado del pedido</label>
+<div class="h-9 bg-surface-container-low rounded-lg px-space-sm flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-1.5 font-label-md text-label-md truncate">
+<span class="material-symbols-outlined text-[18px] text-error">warning</span>
+<span class="font-medium truncate">Con Demora (+ Alertas)</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-secondary">arrow_drop_down</span>
+</div>
+</div>
+<!-- Filter 3: Comercio -->
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Comercio aliado</label>
+<div class="h-9 bg-surface-container-low rounded-lg px-space-sm flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-1.5 font-label-md text-label-md truncate">
+<span class="material-symbols-outlined text-[18px] text-secondary">restaurant</span>
+<span class="font-medium truncate">Burger Bistro Providencia</span>
+</div>
+<span class="material-symbols-outlined text-[16px] text-secondary">close</span>
+</div>
+</div>
+<!-- Filter 4: Repartidor -->
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Repartidor asignado</label>
+<div class="h-9 bg-surface-container-low rounded-lg px-space-sm flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-1.5 font-label-md text-label-md truncate">
+<span class="material-symbols-outlined text-[18px] text-secondary">person_search</span>
+<span class="font-medium truncate">Matías Silva</span>
+</div>
+<span class="material-symbols-outlined text-[16px] text-secondary">close</span>
+</div>
+</div>
+<!-- Filter 5: Zona -->
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Zona de cobertura</label>
+<div class="h-9 bg-surface-container-low rounded-lg px-space-sm flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-1.5 font-label-md text-label-md truncate">
+<span class="material-symbols-outlined text-[18px] text-primary-container">near_me</span>
+<span class="font-medium truncate">Providencia / Las Condes</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-secondary">arrow_drop_down</span>
+</div>
+</div>
+</div>
+<!-- Quick pill chips -->
+<div class="flex items-center justify-between pt-1 text-label-sm font-label-sm text-secondary flex-wrap gap-2">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="text-on-surface-variant font-medium">Filtros activos:</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface flex items-center gap-1">
+            Zona: Providencia &amp; Las Condes
+            <span class="material-symbols-outlined text-[14px] cursor-pointer">close</span>
+</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface flex items-center gap-1">
+            Solo con desvío o tráfico
+            <span class="material-symbols-outlined text-[14px] cursor-pointer">close</span>
+</span>
+<button class="text-primary hover:underline font-medium ml-1" type="button">Limpiar todo</button>
+</div>
+<div class="flex items-center gap-2 font-data-mono-sm text-data-mono-sm">
+<span>Mostrando 38 resultados filtrados</span>
+</div>
+</div>
+</div>
+<!-- Main Workspace Split: Table (Left/Center) + Drawer Modal (Right) -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+<!-- Orders Stream Table (xl:col-span-7) -->
+<div class="xl:col-span-7 flex flex-col bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+<div class="px-space-md py-space-sm bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface">Flujo de Despacho Activo</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-secondary font-data-mono-sm text-data-mono-sm">Buffer RM-CENTRO</span>
+</div>
+<div class="flex items-center gap-1 text-secondary">
+<button class="p-1 rounded hover:bg-surface-container transition-colors" title="Descargar CSV" type="button">
+<span class="material-symbols-outlined text-[18px]">download</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-container transition-colors" title="Pantalla completa" type="button">
+<span class="material-symbols-outlined text-[18px]">open_in_full</span>
+</button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low/70 text-secondary font-label-sm text-label-sm uppercase tracking-wider">
+<th class="py-2.5 px-3">Pedido</th>
+<th class="py-2.5 px-3">Hora</th>
+<th class="py-2.5 px-3">Comercio</th>
+<th class="py-2.5 px-3">Repartidor</th>
+<th class="py-2.5 px-3">Zona</th>
+<th class="py-2.5 px-3">Estado</th>
+<th class="py-2.5 px-3 text-right">Monto CLP</th>
+</tr>
+</thead>
+<tbody class="divide-y-0 text-on-surface font-body-md text-body-md">
+<!-- Highlighted Selected Row: FD-8941 -->
+<tr class="bg-primary-container/10 hover:bg-primary-container/15 transition-colors cursor-pointer group shadow-[inset_3px_0_0_0_#ca8a04]">
+<td class="py-2.5 px-3 whitespace-nowrap">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-error animate-ping"></span>
+<span class="font-data-mono-md text-data-mono-md font-bold text-on-surface">#FD-8941</span>
+</div>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-data-mono-sm text-data-mono-sm text-secondary">13:40</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-medium text-on-surface">Burger Bistro Prov.</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-primary">sports_motorsports</span>
+<span>Matías Silva</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-label-md text-label-md text-secondary">Providencia</td>
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-error-container text-on-error-container font-semibold">
+<span class="material-symbols-outlined text-[13px]">schedule</span>
+                    Demora (+22 min)
+                  </span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-right font-data-mono-md text-data-mono-md font-bold text-on-surface">
+                  $33.680 CLP
+                </td>
+</tr>
+<!-- Regular Row 2 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="font-data-mono-md text-data-mono-md font-medium text-on-surface">#FD-8940</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-data-mono-sm text-data-mono-sm text-secondary">14:02</td>
+<td class="py-2.5 px-3 whitespace-nowrap">Sushi Hana El Golf</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-secondary flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-tertiary">electric_moped</span>
+<span>Ignacio Castro</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-label-md text-label-md text-secondary">Las Condes</td>
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-tertiary-fixed text-on-tertiary-fixed font-semibold">
+<span class="material-symbols-outlined text-[13px]">near_me</span>
+                    En Ruta
+                  </span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-right font-data-mono-md text-data-mono-md text-secondary">
+                  $21.400 CLP
+                </td>
+</tr>
+<!-- Regular Row 3 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="font-data-mono-md text-data-mono-md font-medium text-on-surface">#FD-8939</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-data-mono-sm text-data-mono-sm text-secondary">14:08</td>
+<td class="py-2.5 px-3 whitespace-nowrap">Pizzería Da Marco</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-secondary flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-secondary">pedal_bike</span>
+<span>Claudio Reyes</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-label-md text-label-md text-secondary">Providencia</td>
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-tertiary-fixed text-on-tertiary-fixed font-semibold">
+<span class="material-symbols-outlined text-[13px]">near_me</span>
+                    En Ruta
+                  </span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-right font-data-mono-md text-data-mono-md text-secondary">
+                  $18.900 CLP
+                </td>
+</tr>
+<!-- Regular Row 4 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="font-data-mono-md text-data-mono-md font-medium text-on-surface">#FD-8938</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-data-mono-sm text-data-mono-sm text-secondary">13:30</td>
+<td class="py-2.5 px-3 whitespace-nowrap">Wok Express Suecia</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-secondary flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-secondary">sports_motorsports</span>
+<span>Andrés Palma</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-label-md text-label-md text-secondary">Providencia</td>
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container-high text-secondary font-semibold">
+<span class="material-symbols-outlined text-[13px]">check_circle</span>
+                    Entregado
+                  </span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-right font-data-mono-md text-data-mono-md text-secondary">
+                  $15.200 CLP
+                </td>
+</tr>
+<!-- Regular Row 5 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="font-data-mono-md text-data-mono-md font-medium text-on-surface">#FD-8937</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-data-mono-sm text-data-mono-sm text-secondary">14:15</td>
+<td class="py-2.5 px-3 whitespace-nowrap">Dulce Secreto Bakery</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-secondary flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-secondary">timer</span>
+<span class="italic text-secondary">Asignando...</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-label-md text-label-md text-secondary">Las Condes</td>
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-secondary-fixed text-on-secondary-fixed font-semibold">
+<span class="material-symbols-outlined text-[13px]">storefront</span>
+                    En Cocina
+                  </span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-right font-data-mono-md text-data-mono-md text-secondary">
+                  $9.450 CLP
+                </td>
+</tr>
+<!-- Regular Row 6 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="font-data-mono-md text-data-mono-md font-medium text-on-surface">#FD-8936</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-data-mono-sm text-data-mono-sm text-secondary">13:22</td>
+<td class="py-2.5 px-3 whitespace-nowrap">La Sandwichería Tobalaba</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-secondary flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-secondary">sports_motorsports</span>
+<span>Felipe Miranda</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-label-md text-label-md text-secondary">Providencia</td>
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container-high text-secondary font-semibold">
+<span class="material-symbols-outlined text-[13px]">check_circle</span>
+                    Entregado
+                  </span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-right font-data-mono-md text-data-mono-md text-secondary">
+                  $14.800 CLP
+                </td>
+</tr>
+<!-- Regular Row 7 -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="font-data-mono-md text-data-mono-md font-medium text-on-surface">#FD-8935</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-data-mono-sm text-data-mono-sm text-secondary">14:19</td>
+<td class="py-2.5 px-3 whitespace-nowrap">Taco Real Isidora</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-secondary flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-tertiary">two_wheeler</span>
+<span>Jorge Albornoz</span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap font-label-md text-label-md text-secondary">Las Condes</td>
+<td class="py-2.5 px-3 whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-tertiary-fixed text-on-tertiary-fixed font-semibold">
+<span class="material-symbols-outlined text-[13px]">near_me</span>
+                    En Ruta
+                  </span>
+</td>
+<td class="py-2.5 px-3 whitespace-nowrap text-right font-data-mono-md text-data-mono-md text-secondary">
+                  $24.600 CLP
+                </td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="p-space-sm bg-surface-container-low/50 flex items-center justify-between text-secondary font-label-sm text-label-sm">
+<span>Actualización en tiempo real vía WebSocket (Hub Santiago)</span>
+<div class="flex items-center gap-1">
+<button class="px-2 py-1 rounded bg-surface-container-lowest text-on-surface font-semibold shadow-sm" type="button">1</button>
+<button class="px-2 py-1 rounded hover:bg-surface-container transition-colors" type="button">2</button>
+<button class="px-2 py-1 rounded hover:bg-surface-container transition-colors" type="button">3</button>
+<span class="px-1">...</span>
+<button class="px-2 py-1 rounded hover:bg-surface-container transition-colors" type="button">18</button>
+</div>
+</div>
+<!-- Embedded Mini Dispatch Map of Region for Context -->
+<div class="p-space-md bg-surface-container-low flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm font-semibold text-secondary uppercase">Geolocalización activa del pedido en foco</span>
+<span class="font-data-mono-sm text-data-mono-sm text-primary font-bold">GPS: -33.4215, -70.6012</span>
+</div>
+<div class="w-full h-36 rounded-lg bg-surface-container-high relative overflow-hidden shadow-inner" data-location="Av. Tobalaba 1420, Providencia, Santiago, Chile" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuA09bWtfZ9AasIV5oad5Xaz3KzGnoiNJDCDvXMU4VLts-jDqbL3rgWzCMrCtyOTaAKPwy-C8ME_5koZByVHHOLRu80inszcb31tujP1L0_Ox9DzDOJy1ai_10d2YkY2gcspHXEfwp-BBE-YH0jHpmBNlMs3zkL33U8wO5kWB5ptvhXYcFhsklPH_geZ1vr8XWixdmVtb0YYvVn8qDopyLNsFCFY5YXWui0xdY_bg0Rk')">
+<div class="absolute inset-0 bg-gradient-to-t from-surface-dim/80 via-transparent to-transparent flex items-end p-2.5 justify-between">
+<div class="bg-surface-container-lowest/90 backdrop-blur-sm px-2 py-1 rounded text-on-surface font-label-sm text-label-sm flex items-center gap-1.5 shadow-sm">
+<span class="material-symbols-outlined text-[16px] text-error">navigation</span>
+<span>Ruta retenida: Av. Tobalaba con Eliodoro Yáñez</span>
+</div>
+<span class="bg-primary text-on-primary font-data-mono-sm text-data-mono-sm px-2 py-0.5 rounded shadow">ETA: +22 min</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Drawer / Modal Lateral: Detailed Inspection FD-8941 (xl:col-span-5) -->
+<div class="xl:col-span-5 flex flex-col bg-surface-container-lowest rounded-xl shadow-md overflow-hidden">
+<!-- Drawer Header with Primary Incident Action -->
+<div class="p-space-md bg-surface-container-low flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-0.5 rounded bg-surface-container-highest font-data-mono-md text-data-mono-md font-bold text-on-surface">#FD-8941</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-error-container text-on-error-container font-bold">
+<span class="material-symbols-outlined text-[14px]">warning</span>
+                Demora (+22 min)
+              </span>
+</div>
+<button class="p-1 rounded-lg text-secondary hover:bg-surface-container-high transition-colors" title="Cerrar panel lateral" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5 text-on-surface font-headline-sm text-headline-sm">
+<span>Burger Bistro Providencia</span>
+<span class="material-symbols-outlined text-[18px] text-secondary">arrow_forward</span>
+<span class="truncate">Av. Tobalaba 1420</span>
+</div>
+<span class="text-secondary font-label-sm text-label-sm">Entrega: Dpto 804 (Dirección con restricción de perímetro)</span>
+</div>
+<!-- Highlight Action: Button 'Registrar incidente' -->
+<div class="pt-1 flex flex-col gap-1.5">
+<button class="w-full h-10 px-space-md rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.99]" type="button">
+<span class="material-symbols-outlined text-[20px]">report_problem</span>
+<span>Registrar incidente en despacho</span>
+</button>
+<div class="flex items-center justify-center gap-1 text-center font-label-sm text-label-sm text-error font-medium px-2 py-1 rounded bg-error-container/40">
+<span class="material-symbols-outlined text-[14px]">lock</span>
+<span>No se permiten cancelaciones ni reembolsos manuales</span>
+</div>
+</div>
+</div>
+<div class="p-space-md flex flex-col gap-space-lg">
+<!-- Privacy, Payment & Validation Safeguards -->
+<div class="bg-surface-container-low/70 p-space-md rounded-xl flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm font-semibold uppercase text-secondary tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-primary">security</span>
+                Privacidad y Protocolo de Entrega
+              </span>
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px] uppercase font-bold">Cumplimiento PII</span>
+</div>
+<!-- Customer phone & support route -->
+<div class="flex items-center justify-between p-space-sm rounded-lg bg-surface-container-lowest">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-secondary">Teléfono del cliente</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">+56 9 **** 4812</span>
+</div>
+<button class="h-8 px- space-sm px-3 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-sm text-label-sm font-medium flex items-center gap-1.5 transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-tertiary">support_agent</span>
+<span>Consultar por soporte</span>
+</button>
+</div>
+<!-- Card masked details -->
+<div class="flex items-center justify-between p-space-sm rounded-lg bg-surface-container-lowest">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-secondary">Forma de pago registrada</span>
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px] text-secondary">credit_card</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">**** **** **** 3912</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container-high px-2 py-0.5 rounded">Transbank / Débito (Sin CVV)</span>
+</div>
+<!-- Delivery Pin Check -->
+<div class="p-space-sm rounded-lg bg-surface-container text-on-surface flex items-start gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-primary-container shrink-0 mt-0.5">pin</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-bold text-on-surface">Validación de entrega segura</span>
+<p class="font-body-sm text-body-sm text-secondary">
+                  Confirmación mediante código pin habilitada: Requerida en entrega (código protegido en dispositivo del cliente).
+                </p>
+</div>
+</div>
+</div>
+<!-- Participants Card (Comercio & Repartidor) -->
+<div class="flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm font-semibold uppercase text-secondary tracking-wider">Participantes del Envío</span>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
+<!-- Merchant Box -->
+<div class="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-1">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm font-semibold text-secondary">Comercio</span>
+<span class="material-symbols-outlined text-[16px] text-primary">storefront</span>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface leading-tight">Burger Bistro Providencia</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary mt-0.5">Contacto soporte:</span>
+<span class="font-data-mono-sm text-data-mono-sm font-semibold text-on-surface">+56 2 **** 9910</span>
+</div>
+<!-- Rider Box -->
+<div class="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-1">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm font-semibold text-secondary">Repartidor</span>
+<span class="material-symbols-outlined text-[16px] text-tertiary">two_wheeler</span>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface leading-tight">Matías Silva</span>
+<span class="font-body-sm text-body-sm text-secondary">Moto - Honda CB190</span>
+<span class="font-data-mono-sm text-data-mono-sm font-semibold text-on-surface">+56 9 **** 1120</span>
+</div>
+</div>
+</div>
+<!-- Items & Financial Breakdown (CLP) -->
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm font-semibold uppercase text-secondary tracking-wider">Productos y Desglose Financiero</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">3 Ítems</span>
+</div>
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col gap-space-sm">
+<!-- Food Items List -->
+<div class="flex flex-col gap-2 pb-space-sm border-b-0">
+<div class="flex items-center justify-between font-body-md text-body-md">
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest font-data-mono-sm text-data-mono-sm font-bold text-on-surface">2x</span>
+<span class="font-medium text-on-surface">Doble Burger Trufada</span>
+</div>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">$19.800</span>
+</div>
+<div class="flex items-center justify-between font-body-md text-body-md">
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest font-data-mono-sm text-data-mono-sm font-bold text-on-surface">1x</span>
+<span class="font-medium text-on-surface">Papas Rústicas con Cheddar</span>
+</div>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">$4.990</span>
+</div>
+<div class="flex items-center justify-between font-body-md text-body-md">
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest font-data-mono-sm text-data-mono-sm font-bold text-on-surface">2x</span>
+<span class="font-medium text-on-surface">Bebida 350ml</span>
+</div>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">$3.200</span>
+</div>
+</div>
+<!-- Tariff Breakdown -->
+<div class="bg-surface-container-lowest p-space-sm rounded-lg flex flex-col gap-1.5 font-label-md text-label-md text-secondary">
+<div class="flex justify-between items-center">
+<span>Subtotal comida</span>
+<span class="font-data-mono-md text-data-mono-md text-on-surface font-medium">$27.990</span>
+</div>
+<div class="flex justify-between items-center">
+<span>Costo de envío</span>
+<span class="font-data-mono-md text-data-mono-md text-on-surface font-medium">$2.490</span>
+</div>
+<div class="flex justify-between items-center">
+<span>Tarifa de servicio</span>
+<span class="font-data-mono-md text-data-mono-md text-on-surface font-medium">$1.200</span>
+</div>
+<div class="flex justify-between items-center">
+<span class="text-tertiary font-medium">Propina voluntaria repartidor</span>
+<span class="font-data-mono-md text-data-mono-md text-tertiary font-semibold">$2.000</span>
+</div>
+<div class="pt-2 mt-1 flex justify-between items-baseline bg-surface-container-high/30 -mx-space-sm -mb-space-sm p-space-sm rounded-b-lg">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-bold text-on-surface uppercase">Total cobrado</span>
+<span class="font-label-sm text-[10px] text-secondary leading-none">IVA e impuestos incluidos</span>
+</div>
+<span class="font-headline-md text-headline-md font-bold text-primary font-data-mono-md">$33.680 CLP</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Chronological Timeline with Status Timestamps -->
+<div class="flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm font-semibold uppercase text-secondary tracking-wider">Línea de Tiempo Operativa</span>
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col gap-3">
+<!-- Step 1 -->
+<div class="flex items-start gap-3 relative">
+<div class="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface shrink-0 z-10">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</div>
+<div class="flex flex-col flex-1 pt-0.5">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Aceptado por comercio</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">13:40</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary">Comanda enviada a cocina central Providencia</span>
+</div>
+</div>
+<!-- Step 2 -->
+<div class="flex items-start gap-3 relative">
+<div class="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface shrink-0 z-10">
+<span class="material-symbols-outlined text-[16px]">inventory_2</span>
+</div>
+<div class="flex flex-col flex-1 pt-0.5">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Listo para retiro</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">13:58</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary">Empaque sellado con precinto de seguridad</span>
+</div>
+</div>
+<!-- Step 3 -->
+<div class="flex items-start gap-3 relative">
+<div class="w-7 h-7 rounded-full bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed shrink-0 z-10">
+<span class="material-symbols-outlined text-[16px]">two_wheeler</span>
+</div>
+<div class="flex flex-col flex-1 pt-0.5">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Retirado por repartidor</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">14:05</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary">Retiro confirmado por Matías Silva (en motocicleta)</span>
+</div>
+</div>
+<!-- Step 4: Active Alert Incident -->
+<div class="flex items-start gap-3 relative p-2 rounded-lg bg-error-container/30">
+<div class="w-7 h-7 rounded-full bg-error text-on-error flex items-center justify-center shrink-0 z-10 shadow-sm animate-pulse">
+<span class="material-symbols-outlined text-[16px]">fmd_bad</span>
+</div>
+<div class="flex flex-col flex-1 pt-0.5">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-bold text-on-error-container">Alerta: Demora en ruta</span>
+<span class="font-data-mono-sm text-data-mono-sm text-error font-bold">14:18</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-error-container font-medium">
+                    +22 min retraso en tráfico / incidente de trayecto reportado vía sensor telemático
+                  </span>
+</div>
+</div>
+</div>
+</div>
+<!-- Secondary Operational Actions -->
+<div class="flex items-center gap-space-sm pt-2">
+<button class="flex-1 h-9 px-space-md rounded-lg bg-surface-container-high hover:bg-surface-container text-on-surface font-label-md text-label-md font-medium flex items-center justify-center gap-1.5 transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">chat</span>
+<span>Canal Directo Repartidor</span>
+</button>
+<button class="flex-1 h-9 px-space-md rounded-lg bg-surface-container-high hover:bg-surface-container text-on-surface font-label-md text-label-md font-medium flex items-center justify-center gap-1.5 transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">print</span>
+<span>Comprobante SII</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div></main></div></body></html>

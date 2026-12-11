@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+
+<html lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "primary-container": "#ca8a04", "on-tertiary-fixed-variant": "#003ea8", "on-surface": "#0b1c30", "surface-container-high": "#dce9ff", "surface-variant": "#d3e4fe", "on-secondary-container": "#5c647a", "surface-dim": "#cbdbf5", "surface-container-low": "#eff4ff", "secondary": "#565e74", "error": "#ba1a1a", "on-secondary": "#ffffff", "on-error-container": "#93000a", "inverse-surface": "#213145", "on-primary-fixed-variant": "#614000", "on-secondary-fixed": "#131b2e", "on-error": "#ffffff", "error-container": "#ffdad6", "on-tertiary-container": "#002874", "on-primary-container": "#422a00", "tertiary-fixed": "#dbe1ff", "on-primary": "#ffffff", "on-secondary-fixed-variant": "#3f465c", "surface-bright": "#f8f9ff", "primary-fixed-dim": "#ffba46", "on-tertiary": "#ffffff", "on-primary-fixed": "#281800", "tertiary-fixed-dim": "#b4c5ff", "tertiary-container": "#6b91ff", "surface-container-highest": "#d3e4fe", "tertiary": "#0053db", "surface-container": "#e5eeff", "secondary-fixed": "#dae2fd", "surface-tint": "#805600", "primary": "#805600", "surface": "#f8f9ff", "on-background": "#0b1c30", "on-surface-variant": "#514535", "inverse-on-surface": "#eaf1ff", "surface-container-lowest": "#ffffff", "inverse-primary": "#ffba46", "outline-variant": "#d5c4ae", "background": "#f8f9ff", "secondary-fixed-dim": "#bec6e0", "outline": "#837562", "on-tertiary-fixed": "#00174b", "primary-fixed": "#ffddb0", "secondary-container": "#dae2fd" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-lg": "1rem", "space-xs": "0.25rem", "gutter-lg": "1.5rem", "space-xl": "1.5rem", "space-md": "0.75rem", "margin": "1rem", "gutter": "1rem", "margin-lg": "2rem", "space-sm": "0.5rem" }, "fontFamily": { "body-sm": [ "Inter" ], "headline-md": [ "Hanken Grotesk" ], "data-mono-sm": [ "JetBrains Mono" ], "label-sm": [ "Inter" ], "headline-xl": [ "Hanken Grotesk" ], "headline-sm": [ "Hanken Grotesk" ], "label-md": [ "Inter" ], "data-mono-md": [ "JetBrains Mono" ], "headline-lg": [ "Hanken Grotesk" ], "body-md": [ "Inter" ], "body-lg": [ "Inter" ] }, "fontSize": { "body-sm": [ "12px", { "lineHeight": "16px", "fontWeight": "400" } ], "headline-md": [ "20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" } ], "data-mono-sm": [ "11px", { "lineHeight": "14px", "fontWeight": "500" } ], "label-sm": [ "11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" } ], "headline-xl": [ "32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" } ], "headline-sm": [ "16px", { "lineHeight": "24px", "fontWeight": "600" } ], "label-md": [ "13px", { "lineHeight": "16px", "fontWeight": "500" } ], "data-mono-md": [ "13px", { "lineHeight": "18px", "fontWeight": "500" } ], "headline-lg": [ "24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" } ], "body-md": [ "14px", { "lineHeight": "20px", "fontWeight": "400" } ], "body-lg": [ "16px", { "lineHeight": "24px", "fontWeight": "400" } ] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between border-r border-surface-container-high/60"><div class="flex flex-col"><div class="h-16 px-gutter flex items-center gap-space-sm border-b border-surface-container-high/40"><img alt="FlashDrop Admin Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1XfrJW_usBPEuL2G1GHiGlVoC_4hoO9VHGLx5QZ3gn_HMXGo7TELm8YeptybN613_JqffQs3jHQAoXI5Ivw2njS0ul41lnhYvsd4GAEkAA4icgTU_bXcV-VAmrTE0jyMPeVRgoOHF9mgG5zjaVes7riIWtJc5oXyI8EW7-HgYdzq1REV98ta_aKLgCovSVSR0vbw3uz3Jp1NLfgH4R8DwylGgrDJPt-y6kcUWslFzlzzQ"/><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">FlashDrop</span><span class="font-data-mono-sm text-data-mono-sm text-primary font-semibold tracking-wider uppercase mt-0.5">Control Hub</span></div></div><div class="px-gutter pt-space-md pb-space-xs"><div class="px-space-sm py-1 rounded bg-surface-container-low flex items-center justify-between"><span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Centro Logístico</span><span class="h-2 w-2 rounded-full bg-primary-container animate-pulse"></span></div></div><nav class="flex-1 px-space-sm py-space-sm flex flex-col gap-1" data-active-classes="bg-primary-container text-on-primary font-semibold shadow-sm rounded-lg"><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="resumen" href="#"><span class="material-symbols-outlined text-[20px]">grid_view</span><span>Resumen de la Operación</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="pedidos" href="#"><span class="material-symbols-outlined text-[20px]">local_shipping</span><span>Pedidos</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="incidentes" href="#"><span class="material-symbols-outlined text-[20px]">warning</span><span>Incidentes</span></a><a aria-current="page" class="flex items-center gap-space-md px-space-md py-space-sm transition-all bg-primary-container text-on-primary font-semibold shadow-sm rounded-lg" data-path="participantes" href="#"><span class="material-symbols-outlined text-[20px]">groups</span><span>Comercios y Repartidores</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="metricas" href="#"><span class="material-symbols-outlined text-[20px]">payments</span><span>Métricas y Dinero</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="personal" href="#"><span class="material-symbols-outlined text-[20px]">badge</span><span>Personal y Permisos</span></a></nav></div><div class="p-space-md border-t border-surface-container-high/40 bg-surface-container-lowest"><div class="bg-surface-container-low rounded-lg p-space-sm flex items-center justify-between"><div class="flex flex-col"><span class="font-label-sm text-label-sm text-secondary font-medium">Red SLA RM</span><span class="font-data-mono-sm text-data-mono-sm font-semibold text-on-surface">99.4% a tiempo</span></div><span class="font-data-mono-sm text-data-mono-sm text-primary font-bold px-1.5 py-0.5 rounded bg-surface-container-highest">CLP</span></div></div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/95 backdrop-blur-md z-40 border-b border-surface-container-high/60 shadow-[0_1px_8px_rgba(0,0,0,0.02)] px-gutter-lg flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs"><img alt="FlashDrop Admin Logo" class="h-7 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1XfrJW_usBPEuL2G1GHiGlVoC_4hoO9VHGLx5QZ3gn_HMXGo7TELm8YeptybN613_JqffQs3jHQAoXI5Ivw2njS0ul41lnhYvsd4GAEkAA4icgTU_bXcV-VAmrTE0jyMPeVRgoOHF9mgG5zjaVes7riIWtJc5oXyI8EW7-HgYdzq1REV98ta_aKLgCovSVSR0vbw3uz3Jp1NLfgH4R8DwylGgrDJPt-y6kcUWslFzlzzQ"/><span class="font-headline-sm text-headline-sm font-bold text-on-surface tracking-tight">FlashDrop Admin</span></div><div class="flex items-center gap-1.5 px-space-sm py-1 rounded bg-surface-container-low text-secondary font-label-sm text-label-sm border border-surface-container-high/40"><span class="material-symbols-outlined text-[15px] text-primary">location_on</span><span>Operación Santiago, CL</span></div></div><div class="flex items-center gap-space-lg"><div class="hidden xl:flex items-center gap-space-xs bg-surface-container-low p-1 rounded-xl"><span class="font-label-sm text-label-sm text-secondary px-space-xs">Perfil activo:</span><div class="flex items-center gap-0.5"><button class="px-space-sm py-1 rounded-lg font-label-sm text-label-sm bg-surface-container-lowest text-on-surface font-semibold shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] border border-surface-container-high/60 transition-all" type="button">Soporte operativo</button><button class="px-space-sm py-1 rounded-lg font-label-sm text-label-sm text-secondary hover:text-on-surface transition-colors" type="button">Análisis del negocio</button><button class="px-space-sm py-1 rounded-lg font-label-sm text-label-sm text-secondary hover:text-on-surface transition-colors" type="button">Responsable de administración</button></div></div><div class="flex items-center gap-space-xs px-space-sm py-1 rounded bg-surface-container-lowest text-secondary font-label-sm text-label-sm border border-surface-container-high/50 shadow-[0_1px_2px_0_rgba(15,23,42,0.05)]"><span class="material-symbols-outlined text-[16px] text-primary-container animate-spin">sync</span><span class="font-data-mono-sm text-data-mono-sm text-on-surface-variant">Última actualización: hace 42s</span></div><div class="h-6 w-[1px] bg-surface-container-high"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="flex flex-col text-right"><span class="font-label-md text-label-md font-semibold text-on-surface leading-tight">Valentina Morales</span><div class="flex items-center justify-end gap-1"><span class="font-label-sm text-label-sm text-secondary leading-tight">Jefa de Operaciones</span><span class="px-1.5 py-0.2 rounded-full font-label-sm text-[10px] bg-primary-container/20 text-on-primary-container font-semibold uppercase tracking-wider">Admin</span></div></div><div class="relative"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-2 ring-primary-container/30" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBuHzfNTYN5OMO9kAklFeo7jFqaMX4lc0oj9T90DTqHxq7pc33ZJXkkMXHharifn0KXP0PSgqigLeWyCPf35lGyLGk02G39nOpgEHXK2iCs-iicB7CNZmPlvnj9XDh9DSuVlZrmcojjIltmUSily-zfh5dcgLtz0ajI8IkWF89l4yOb7cKSRezn_I2xTwuy_c-4jdOdIwBVe0XYrItYk-Ek0BYSjr8q33DQPFxAXQsd"/><span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-primary-container border-2 border-surface-container-lowest"></span></div></div></div></header><main class="relative pt-16 bg-surface flex-1 w-full px-gutter-lg pb-margin-lg"><div class="flex flex-col w-full">
+<!-- Operational Context Header (No duplicate shell header, pure workbench stats & contextual banner) -->
+<div class="flex flex-col gap-space-md mb-gutter-lg">
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs text-primary font-label-sm">
+<span class="material-symbols-outlined text-[15px]">verified_user</span>
+<span class="uppercase tracking-wider font-semibold">Directorio Metropolitano RM • Cumplimiento Legal y KYC</span>
+</div>
+<h2 class="font-headline-xl text-headline-xl text-on-surface tracking-tight mt-0.5">Comercios y Repartidores</h2>
+</div>
+<!-- Quick KPI Chips -->
+<div class="flex items-center gap-space-sm">
+<div class="flex items-center gap-space-xs px-space-md py-space-xs rounded-xl bg-surface-container shadow-sm">
+<span class="w-2.5 h-2.5 rounded-full bg-primary-container"></span>
+<span class="font-label-sm text-label-sm text-secondary">Pendientes KYC:</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">9 en fila</span>
+</div>
+<div class="flex items-center gap-space-xs px-space-md py-space-xs rounded-xl bg-surface-container shadow-sm">
+<span class="material-symbols-outlined text-[16px] text-tertiary">speed</span>
+<span class="font-label-sm text-label-sm text-secondary">Tasa de Aprobación RM:</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-tertiary">94.8%</span>
+</div>
+</div>
+</div>
+<!-- Active Profile Guidance Banner -->
+<div class="p-space-md rounded-xl bg-surface-container-low flex flex-wrap items-center justify-between gap-space-md shadow-sm">
+<div class="flex items-center gap-space-md">
+<div class="w-10 h-10 rounded-xl bg-surface-container-highest flex items-center justify-center text-primary font-semibold shadow-inner">
+<span class="material-symbols-outlined text-[22px]">policy</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Matriz de Gobernanza Activa:</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm font-semibold">Perfil Mixto: Soporte Operativo &amp; Admin</span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary mt-0.5">
+            Soporte Operativo audita documentación y gatilla <strong class="text-on-surface font-semibold">«Solicitar Revisión»</strong>. Los botones de decisión ejecutiva (<strong class="text-primary-container font-semibold">«Aprobar Alta»</strong> y <strong class="text-error font-semibold">«Suspender Cuenta»</strong>) están habilitados con firma de auditoría.
+          </p>
+</div>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Privacidad RM:</span>
+<span class="px-2 py-1 rounded bg-surface-container font-data-mono-sm text-data-mono-sm text-on-surface">Máscara telefónica activa (+56 9 ****-**)</span>
+</div>
+</div>
+</div>
+<!-- Main Entity Tabs: Comercios vs Repartidores -->
+<div class="flex flex-col gap-gutter">
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<!-- High contrast pill toggles -->
+<div class="flex items-center p-1 rounded-xl bg-surface-container shadow-sm">
+<button class="flex items-center gap-2 px-space-lg py-space-sm rounded-lg font-label-md text-label-md font-semibold bg-surface-container-lowest text-on-surface shadow-sm transition-all" id="tab-merchants" onclick="switchEntityTab('merchants')">
+<span class="material-symbols-outlined text-[18px] text-primary-container">storefront</span>
+<span>Comercios</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container font-data-mono-sm text-data-mono-sm text-secondary font-medium">128 activos / 4 en revisión</span>
+</button>
+<button class="flex items-center gap-2 px-space-lg py-space-sm rounded-lg font-label-md text-label-md font-medium text-secondary hover:text-on-surface transition-all" id="tab-couriers" onclick="switchEntityTab('couriers')">
+<span class="material-symbols-outlined text-[18px]">two_wheeler</span>
+<span>Repartidores</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container font-data-mono-sm text-data-mono-sm text-secondary font-medium">412 activos / 5 en revisión</span>
+</button>
+</div>
+<!-- Section Sub-filter: Activos vs Pendientes de Incorporación -->
+<div class="flex items-center gap-1 p-1 rounded-xl bg-surface-container-low shadow-inner">
+<button class="px-space-md py-space-xs rounded-lg font-label-sm text-label-sm font-semibold bg-surface-container-lowest text-on-surface shadow-sm transition-all flex items-center gap-1.5" id="subfilter-pending" onclick="switchSubFilter('pending')">
+<span class="w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
+<span>Solicitudes Pendientes (KYC)</span>
+<span class="px-1.5 py-0.2 rounded bg-primary-fixed text-on-primary-fixed font-data-mono-sm text-[10px]">9</span>
+</button>
+<button class="px-space-md py-space-xs rounded-lg font-label-sm text-label-sm text-secondary hover:text-on-surface transition-colors flex items-center gap-1.5" id="subfilter-active" onclick="switchSubFilter('active')">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span>Participantes Activos</span>
+</button>
+<button class="px-space-md py-space-xs rounded-lg font-label-sm text-label-sm text-secondary hover:text-on-surface transition-colors" id="subfilter-all" onclick="switchSubFilter('all')">
+          Todos los Registros
+        </button>
+</div>
+</div>
+<!-- Filter & Search Toolbar -->
+<div class="p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex flex-1 min-w-[280px] max-w-md items-center gap-2 px-space-md py-space-xs rounded-lg bg-surface-container-low">
+<span class="material-symbols-outlined text-[18px] text-secondary">search</span>
+<input class="w-full bg-transparent font-body-sm text-body-sm text-on-surface placeholder:text-secondary focus:outline-none" placeholder="Buscar por Nombre, Razón Social, RUT (ej. 76.543.210-K)..." type="text"/>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm">
+<!-- Zone filter -->
+<div class="flex items-center gap-1.5 px-space-md py-space-xs rounded-lg bg-surface-container-low">
+<span class="material-symbols-outlined text-[16px] text-primary">pin_drop</span>
+<span class="font-label-sm text-label-sm text-secondary">Zona RM:</span>
+<select class="bg-transparent font-label-sm text-label-sm text-on-surface font-semibold focus:outline-none cursor-pointer">
+<option>Todas las zonas</option>
+<option>Las Condes</option>
+<option>Providencia</option>
+<option>Santiago Centro</option>
+<option>Ñuñoa</option>
+</select>
+</div>
+<!-- Document status filter -->
+<div class="flex items-center gap-1.5 px-space-md py-space-xs rounded-lg bg-surface-container-low">
+<span class="material-symbols-outlined text-[16px] text-secondary">rule</span>
+<span class="font-label-sm text-label-sm text-secondary">Documentación:</span>
+<select class="bg-transparent font-label-sm text-label-sm text-on-surface font-semibold focus:outline-none cursor-pointer">
+<option>Todos los estados</option>
+<option>5/5 Completos</option>
+<option>Pendiente Seremi</option>
+<option>Pendiente Antecedentes</option>
+</select>
+</div>
+<button class="px-space-md py-space-xs rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">file_download</span>
+<span>Descargar Nómina</span>
+</button>
+</div>
+</div>
+<!-- Main Dynamic Content Grid / Split View -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter">
+<!-- Entity Cards and Tables List (8 cols on large) -->
+<div class="xl:col-span-8 flex flex-col gap-space-md">
+<!-- SECTION TITLE: SOLICITUDES DE INCORPORACIÓN PENDIENTES -->
+<div class="flex flex-col gap-space-sm" id="section-pending-container">
+<div class="flex items-center justify-between px-space-xs">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-primary-container"></span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Solicitudes de Incorporación Pendientes (KYC RM)</h3>
+</div>
+<span class="font-label-sm text-label-sm text-secondary">Prioridad según orden de llegada Seremi &amp; SII</span>
+</div>
+<!-- PENDING MERCHANT CARD 1 -->
+<div class="merchant-row pending-row p-space-md rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all flex flex-col gap-space-md">
+<div class="flex flex-wrap items-start justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary-container shrink-0 shadow-inner">
+<span class="material-symbols-outlined text-[28px]">restaurant</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">Pizzería La Signora - Providencia</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-container/20 text-on-primary-container font-label-sm text-label-sm font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      En Revisión Documental
+                    </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-space-md gap-y-1 font-body-sm text-body-sm text-secondary mt-1">
+<span class="font-data-mono-sm text-data-mono-sm text-on-surface-variant font-medium">RUT: 77.291.804-5</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-primary">location_on</span>
+                      Zona: <strong class="text-on-surface font-semibold">Providencia</strong> (Av. Pedro de Valdivia 1840)
+                    </span>
+<span class="flex items-center gap-1 font-data-mono-sm text-data-mono-sm">
+<span class="material-symbols-outlined text-[15px] text-secondary">phone_iphone</span>
+                      +56 9 84**-**12
+                    </span>
+</div>
+</div>
+</div>
+<!-- Quick Action Group (Governance conditioned) -->
+<div class="flex items-center gap-space-xs shrink-0">
+<button class="px-space-md py-space-xs rounded bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors font-label-sm text-label-sm font-medium flex items-center gap-1" onclick="openInspector('signora')">
+<span class="material-symbols-outlined text-[16px]">visibility</span>
+<span>Ver Expediente</span>
+</button>
+<button class="px-space-md py-space-xs rounded bg-surface-container-high text-on-surface hover:bg-surface-container-highest transition-colors font-label-sm text-label-sm font-medium flex items-center gap-1" onclick="requestCorrection('Pizzería La Signora')" title="Perfil Soporte Operativo">
+<span class="material-symbols-outlined text-[16px]">assignment_late</span>
+<span>Solicitar Revisión</span>
+</button>
+<button class="px-space-md py-space-xs rounded bg-primary-container text-on-primary hover:bg-primary transition-colors font-label-sm text-label-sm font-semibold flex items-center gap-1 shadow-sm" onclick="approveParticipant('Pizzería La Signora', 'Comercio')" title="Perfil Responsable de Administración">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+<span>Aprobar Alta</span>
+</button>
+</div>
+</div>
+<!-- Chile KYC Document Checklist -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-wrap items-center justify-between gap-space-sm font-label-sm text-label-sm">
+<span class="font-semibold text-secondary uppercase tracking-wider text-[10px]">Auditoría Documental RM:</span>
+<div class="flex flex-wrap items-center gap-space-md">
+<span class="flex items-center gap-1 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check_circle</span>
+                  RUT Comercio (SII)
+                </span>
+<span class="flex items-center gap-1 text-primary-container font-semibold">
+<span class="material-symbols-outlined text-[16px] text-primary-container">pending</span>
+                  Res. Sanitaria Seremi (En Trámite)
+                </span>
+<span class="flex items-center gap-1 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check_circle</span>
+                  Patente Comercial Providencia
+                </span>
+<span class="flex items-center gap-1 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check_circle</span>
+                  Banco Santander (Liquidación CLP)
+                </span>
+</div>
+<span class="font-data-mono-sm text-data-mono-sm font-semibold text-primary">3 de 4 validados</span>
+</div>
+</div>
+<!-- PENDING COURIER CARD 1 -->
+<div class="courier-row pending-row p-space-md rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all flex flex-col gap-space-md">
+<div class="flex flex-wrap items-start justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-xl bg-secondary-container flex items-center justify-center text-on-secondary-fixed shrink-0 shadow-inner">
+<span class="material-symbols-outlined text-[28px]">sports_motorsports</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">Repartidor: Cristian Navarrete</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-container/20 text-on-primary-container font-label-sm text-label-sm font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                      En Revisión Documental
+                    </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-space-md gap-y-1 font-body-sm text-body-sm text-secondary mt-1">
+<span class="font-data-mono-sm text-data-mono-sm text-on-surface-variant font-medium">RUT: 18.940.312-3</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-primary">two_wheeler</span>
+                      Moto Honda CB160 • Patente: <strong class="font-data-mono-sm text-on-surface">JH-482</strong>
+</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-primary">location_on</span>
+                      Zona Preferente: <strong class="text-on-surface font-semibold">Santiago Centro</strong>
+</span>
+<span class="flex items-center gap-1 font-data-mono-sm text-data-mono-sm">
+<span class="material-symbols-outlined text-[15px] text-secondary">phone_iphone</span>
+                      +56 9 73**-**89
+                    </span>
+</div>
+</div>
+</div>
+<!-- Action Group -->
+<div class="flex items-center gap-space-xs shrink-0">
+<button class="px-space-md py-space-xs rounded bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors font-label-sm text-label-sm font-medium flex items-center gap-1" onclick="openInspector('cristian')">
+<span class="material-symbols-outlined text-[16px]">visibility</span>
+<span>Ver Expediente</span>
+</button>
+<button class="px-space-md py-space-xs rounded bg-surface-container-high text-on-surface hover:bg-surface-container-highest transition-colors font-label-sm text-label-sm font-medium flex items-center gap-1" onclick="requestCorrection('Cristian Navarrete')">
+<span class="material-symbols-outlined text-[16px]">assignment_late</span>
+<span>Solicitar Revisión</span>
+</button>
+<button class="px-space-md py-space-xs rounded bg-primary-container text-on-primary hover:bg-primary transition-colors font-label-sm text-label-sm font-semibold flex items-center gap-1 shadow-sm" onclick="approveParticipant('Cristian Navarrete', 'Repartidor')">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+<span>Aprobar Alta</span>
+</button>
+</div>
+</div>
+<!-- Courier Verification Checklist -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-wrap items-center justify-between gap-space-sm font-label-sm text-label-sm">
+<span class="font-semibold text-secondary uppercase tracking-wider text-[10px]">Expediente Repartidor (5 Requisitos):</span>
+<div class="flex flex-wrap items-center gap-space-md">
+<span class="flex items-center gap-1 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check_circle</span>
+                  Cédula Chilena Vigente
+                </span>
+<span class="flex items-center gap-1 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check_circle</span>
+                  Padrón Vehicular (Registro Civil)
+                </span>
+<span class="flex items-center gap-1 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check_circle</span>
+                  Permiso Circulación 2024
+                </span>
+<span class="flex items-center gap-1 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check_circle</span>
+                  Hoja Vida Conductor
+                </span>
+<span class="flex items-center gap-1 text-primary-container font-semibold">
+<span class="material-symbols-outlined text-[16px] text-primary-container">pending</span>
+                  Cuenta Rut (Validación BancoEstado)
+                </span>
+</div>
+<span class="font-data-mono-sm text-data-mono-sm font-semibold text-primary">4 de 5 validados</span>
+</div>
+</div>
+</div>
+<!-- SECTION: PARTICIPANTES ACTIVOS -->
+<div class="flex flex-col gap-space-sm mt-space-md" id="section-active-container">
+<div class="flex items-center justify-between px-space-xs">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary"></span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Participantes Activos Operando en RM</h3>
+</div>
+<span class="font-label-sm text-label-sm text-secondary">Telemetría en tiempo real y cumplimiento de servicio</span>
+</div>
+<!-- ACTIVE MERCHANT CARD 1 -->
+<div class="merchant-row active-row p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-md">
+<div class="flex flex-wrap items-start justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-xl bg-surface-container-low flex items-center justify-center text-primary shrink-0 shadow-inner">
+<span class="material-symbols-outlined text-[28px]">bakery_dining</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Pastelería &amp; Café Mozart - Las Condes</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      Activo
+                    </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-space-md gap-y-1 font-body-sm text-body-sm text-secondary mt-1">
+<span class="font-data-mono-sm text-data-mono-sm text-on-surface-variant font-medium">RUT: 76.812.003-9</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-primary">location_on</span>
+                      Zona: <strong class="text-on-surface font-semibold">Las Condes</strong> (Av. Apoquindo 4501)
+                    </span>
+<span class="flex items-center gap-1 font-data-mono-sm text-data-mono-sm">
+<span class="material-symbols-outlined text-[15px] text-secondary">phone_iphone</span>
+                      +56 9 92**-**44
+                    </span>
+</div>
+</div>
+</div>
+<!-- Admin Decision Controls -->
+<div class="flex items-center gap-space-xs shrink-0">
+<button class="px-space-md py-space-xs rounded bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors font-label-sm text-label-sm font-medium flex items-center gap-1" onclick="openInspector('mozart')">
+<span class="material-symbols-outlined text-[16px]">info</span>
+<span>Ficha Comercio</span>
+</button>
+<button class="px-space-md py-space-xs rounded bg-surface-container-lowest text-error hover:bg-error-container hover:text-on-error-container transition-colors font-label-sm text-label-sm font-semibold flex items-center gap-1" onclick="openSuspendModal('Pastelería &amp; Café Mozart - Las Condes', 'Comercio', '76.812.003-9')" title="Perfil Responsable de Administración">
+<span class="material-symbols-outlined text-[16px]">block</span>
+<span>Suspender Cuenta</span>
+</button>
+</div>
+</div>
+<!-- Sub Row Info: Chilean SLA & Bank settlement -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-space-sm pt-space-xs">
+<div class="p-space-xs rounded bg-surface-container-low flex flex-col">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">Entregas este mes</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">1.248 pedidos</span>
+</div>
+<div class="p-space-xs rounded bg-surface-container-low flex flex-col">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">Calificación Comercios</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">★ 4.92 / 5.0</span>
+</div>
+<div class="p-space-xs rounded bg-surface-container-low flex flex-col">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">Dispersión Semanal</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-tertiary">$8.490.200 CLP</span>
+</div>
+<div class="p-space-xs rounded bg-surface-container-low flex flex-col">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">Resolución Sanitaria</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">Vigente Seremi #1204</span>
+</div>
+</div>
+</div>
+<!-- ACTIVE COURIER CARD 1 -->
+<div class="courier-row active-row p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-md">
+<div class="flex flex-wrap items-start justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-xl bg-surface-container-low flex items-center justify-center text-primary shrink-0 shadow-inner">
+<span class="material-symbols-outlined text-[28px]">electric_scooter</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">Repartidor: Marcela Valenzuela</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      Activo
+                    </span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container font-label-sm text-label-sm text-secondary">
+                      Turno Tarde
+                    </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-space-md gap-y-1 font-body-sm text-body-sm text-secondary mt-1">
+<span class="font-data-mono-sm text-data-mono-sm text-on-surface-variant font-medium">RUT: 19.488.192-0</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-primary">location_on</span>
+                      Zona: <strong class="text-on-surface font-semibold">Ñuñoa</strong>
+</span>
+<span class="flex items-center gap-1 font-data-mono-sm text-data-mono-sm">
+<span class="material-symbols-outlined text-[15px] text-secondary">phone_iphone</span>
+                      +56 9 61**-**30
+                    </span>
+</div>
+</div>
+</div>
+<!-- Action Group -->
+<div class="flex items-center gap-space-xs shrink-0">
+<button class="px-space-md py-space-xs rounded bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors font-label-sm text-label-sm font-medium flex items-center gap-1" onclick="openInspector('marcela')">
+<span class="material-symbols-outlined text-[16px]">badge</span>
+<span>Ver Ficha</span>
+</button>
+<button class="px-space-md py-space-xs rounded bg-surface-container-lowest text-error hover:bg-error-container hover:text-on-error-container transition-colors font-label-sm text-label-sm font-semibold flex items-center gap-1" onclick="openSuspendModal('Marcela Valenzuela', 'Repartidor', '19.488.192-0')">
+<span class="material-symbols-outlined text-[16px]">block</span>
+<span>Suspender Cuenta</span>
+</button>
+</div>
+</div>
+<!-- Courier Performance Micro-metrics -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-space-sm pt-space-xs">
+<div class="p-space-xs rounded bg-surface-container-low flex flex-col">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">Viajes Completados</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">542 carreras</span>
+</div>
+<div class="p-space-xs rounded bg-surface-container-low flex flex-col">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">SLA de Entrega</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-tertiary">99.1% a tiempo</span>
+</div>
+<div class="p-space-xs rounded bg-surface-container-low flex flex-col">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">Vehículo Registrado</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">Scooter Segway E25</span>
+</div>
+<div class="p-space-xs rounded bg-surface-container-low flex flex-col">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">Última Liquidación</span>
+<span class="font-data-mono-md text-data-mono-md font-semibold text-on-surface">$312.400 CLP</span>
+</div>
+</div>
+</div>
+<!-- SUSPENDED CASE FOR DEMONSTRATION -->
+<div class="courier-row merchant-row p-space-md rounded-xl bg-surface-container-low/70 shadow-sm flex flex-col gap-space-sm">
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-10 h-10 rounded-xl bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[22px]">warning</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Repartidor: Rodrigo Araya B.</span>
+<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-semibold">
+                      Suspendido temporal
+                    </span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary">
+                    Motivo: <strong class="text-error font-medium">Revisión técnica vehicular vencida hace 12 días</strong> • Suspendido por Valentina Morales (Admin)
+                  </span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs">
+<button class="px-space-md py-space-xs rounded bg-surface-container-lowest text-tertiary hover:bg-tertiary hover:text-on-tertiary font-label-sm text-label-sm font-semibold transition-colors flex items-center gap-1 shadow-sm" onclick="reactivateAccount('Rodrigo Araya B.')">
+<span class="material-symbols-outlined text-[16px]">lock_open</span>
+<span>Activar Cuenta</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Inspector Panel (Right 4 cols): Rich Consultive Merchant / Courier Sheet -->
+<div class="xl:col-span-4 flex flex-col gap-space-md">
+<!-- Ficha de Consulta de Comercio (Solo Lectura) -->
+<div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-md sticky top-20" id="merchant-inspector-card">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5 text-primary font-label-sm uppercase tracking-wider font-semibold">
+<span class="material-symbols-outlined text-[16px]">store</span>
+<span>Ficha de Consulta de Comercio</span>
+</div>
+<h4 class="font-headline-md text-headline-md text-on-surface font-bold mt-1" id="inspector-name">Pizzería La Signora</h4>
+<span class="font-body-sm text-body-sm text-secondary" id="inspector-address">Av. Pedro de Valdivia 1840, Providencia, RM</span>
+</div>
+<span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-secondary font-medium">Solo Lectura</span>
+</div>
+<!-- Merchant Photo / Atmosphere placeholder -->
+<div class="w-full h-40 rounded-xl overflow-hidden relative shadow-inner">
+<img class="w-full h-full object-cover" data-alt="Warm artisanal Italian pizzeria counter in Providencia Santiago, with copper-clad woodfired pizza oven in the background, slate counters, warm industrial amber lighting, authentic hospitality aesthetic, high resolution commercial photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDaCUWsfU6Cs1L82GHzr59xcsocAQSXXVJayF8wcpXhRoRdC9QZmpeOvH3OBV5mwwQzrPKU2fsCzH35ZgmXNri0ypNzVM9qcewf5PnGknv8Uz8uAXfP2EtEk1-KZogchc2OLDnYF0YwJiJW-QJUrkHlKb-qEwakJmw2MJ7KFK5peH8xI0YjKXhhUL8agHRBxBIk4gPpsN1L-Ru9W7T32NfDkY9WdY_IAB0VCRlDz3gk"/>
+<div class="absolute bottom-2 left-2 px-2 py-1 rounded bg-inverse-surface/85 backdrop-blur-sm text-inverse-on-surface font-label-sm text-[11px] flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px] text-primary-fixed-dim">verified</span>
+<span>Local Verificado en Terreno</span>
+</div>
+</div>
+<!-- Gastronomic Category & Operating Hours (Explicit Specification Requirement) -->
+<div class="flex flex-col gap-space-sm pt-space-xs">
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col gap-1">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">Categoría Gastronómica (Informativo):</span>
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-highest text-on-surface font-label-md text-label-md font-semibold">Pizzería Artesanal &amp; Pastas</span>
+<span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-secondary">Nivel de Ticket: $$</span>
+</div>
+<span class="font-body-sm text-[11px] text-secondary italic mt-0.5">* Edición de menú y promociones comerciales restringida al portal del comercio.</span>
+</div>
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">Horarios de Atención y Despacho:</span>
+<span class="px-1.5 py-0.2 rounded bg-tertiary/10 text-tertiary font-label-sm text-[10px] font-semibold">Abierto Ahora</span>
+</div>
+<div class="flex items-center gap-2 text-on-surface font-label-md text-label-md font-semibold">
+<span class="material-symbols-outlined text-[18px] text-primary">schedule</span>
+<span>Lunes a Domingo: 12:00 – 23:00 hrs</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary">Zona de cobertura directa: Radio 5.5 km (Providencia, Ñuñoa norte, Las Condes poniente)</span>
+</div>
+<!-- Chile Legal & Tax Compliance status -->
+<div class="flex flex-col gap-1.5">
+<span class="font-label-sm text-[10px] text-secondary uppercase font-semibold">Identificación Tributaria &amp; Legal:</span>
+<div class="flex justify-between items-center py-1">
+<span class="font-label-sm text-label-sm text-secondary">Razón Social:</span>
+<span class="font-data-mono-sm text-data-mono-sm font-semibold text-on-surface">Gastronomía La Signora SpA</span>
+</div>
+<div class="flex justify-between items-center py-1">
+<span class="font-label-sm text-label-sm text-secondary">RUT Empresa:</span>
+<span class="font-data-mono-sm text-data-mono-sm font-semibold text-on-surface">77.291.804-5</span>
+</div>
+<div class="flex justify-between items-center py-1">
+<span class="font-label-sm text-label-sm text-secondary">Contacto Encargado:</span>
+<span class="font-label-sm text-label-sm font-medium text-on-surface">Donatella Rossi (Dueña)</span>
+</div>
+<div class="flex justify-between items-center py-1">
+<span class="font-label-sm text-label-sm text-secondary">Teléfono Protegido:</span>
+<span class="font-data-mono-sm text-data-mono-sm font-semibold text-on-surface-variant">+56 9 84**-**12</span>
+</div>
+<div class="flex justify-between items-center py-1">
+<span class="font-label-sm text-label-sm text-secondary">Cuenta Liquidación:</span>
+<span class="font-data-mono-sm text-data-mono-sm font-semibold text-on-surface">Bco Santander Cta Cte 00-6721**</span>
+</div>
+</div>
+<!-- Seremi Sanitary Status -->
+<div class="p-space-sm rounded-lg bg-surface-container flex items-start gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary-container shrink-0 mt-0.5">health_and_safety</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm font-semibold text-on-surface">Resolución Sanitaria Seremi Metropolitana</span>
+<p class="font-body-sm text-[12px] text-secondary leading-tight mt-0.5">
+                  Expediente #SRM-2024-884 en validación municipal provisoria. Inspección en terreno agendada para el 18 de Noviembre.
+                </p>
+</div>
+</div>
+</div>
+<!-- Bottom Inspector Action -->
+<div class="pt-space-xs flex items-center justify-end gap-space-xs">
+<button class="w-full py-space-xs rounded-lg bg-surface-container-high text-on-surface hover:bg-surface-container-highest transition-colors font-label-sm text-label-sm font-medium flex items-center justify-center gap-1.5" onclick="alert('Historial de pedidos y métricas archivadas del comercio exportado.')">
+<span class="material-symbols-outlined text-[16px]">history</span>
+<span>Ver Auditoría de Cambios</span>
+</button>
+</div>
+</div>
+<!-- Metric & Geographic Summary Card -->
+<div class="p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm font-semibold text-on-surface">Distribución por Comuna RM</span>
+<span class="font-data-mono-sm text-data-mono-sm text-primary font-semibold">540 Total</span>
+</div>
+<!-- Visual Bar Representation of Santiago zones -->
+<div class="flex flex-col gap-space-xs pt-1">
+<div class="flex items-center justify-between font-label-sm text-[11px]">
+<span class="text-secondary">Las Condes</span>
+<span class="font-data-mono-sm text-on-surface font-semibold">184 participantes (34%)</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 34%;"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-[11px] mt-1">
+<span class="text-secondary">Providencia</span>
+<span class="font-data-mono-sm text-on-surface font-semibold">156 participantes (29%)</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+<div class="h-full bg-tertiary rounded-full" style="width: 29%;"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-[11px] mt-1">
+<span class="text-secondary">Santiago Centro</span>
+<span class="font-data-mono-sm text-on-surface font-semibold">112 participantes (21%)</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+<div class="h-full bg-secondary rounded-full" style="width: 21%;"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-[11px] mt-1">
+<span class="text-secondary">Ñuñoa</span>
+<span class="font-data-mono-sm text-on-surface font-semibold">88 participantes (16%)</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+<div class="h-full bg-outline rounded-full" style="width: 16%;"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- CRITICAL ACTION MODAL: SUSPENSIÓN DE CUENTA (MANDATORY REASON FIELD) -->
+<div class="fixed inset-0 bg-inverse-surface/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-gutter" id="suspend-modal-backdrop">
+<div class="bg-surface-container-lowest rounded-2xl max-w-lg w-full p-gutter-lg shadow-xl flex flex-col gap-space-md">
+<!-- Modal Header -->
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-md">
+<div class="w-12 h-12 rounded-xl bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[28px]">gavel</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-error font-bold uppercase tracking-wider">Acción Crítica de Administración</span>
+<h3 class="font-headline-md text-headline-md text-on-surface font-bold">Confirmar Suspensión de Cuenta</h3>
+</div>
+</div>
+<button class="w-8 h-8 rounded-lg bg-surface-container text-secondary hover:text-on-surface flex items-center justify-center transition-colors" onclick="closeSuspendModal()">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<!-- Entity being suspended banner -->
+<div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-1">
+<span class="font-label-sm text-[11px] text-secondary uppercase font-semibold">Titular Afectado:</span>
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold" id="modal-target-name">Pizzería La Signora - Providencia</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary" id="modal-target-rut">RUT: 77.291.804-5</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary mt-1">
+          La suspensión desconectará al participante inmediatamente de la asignación de pedidos en toda la Región Metropolitana.
+        </span>
+</div>
+<!-- Form: Mandatory Reason -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-md text-label-md font-semibold text-on-surface flex items-center justify-between" for="suspension-reason">
+<span>Motivo Obligatorio de Suspensión *</span>
+<span class="font-label-sm text-label-sm text-error font-medium">Requerido por protocolo</span>
+</label>
+<textarea class="w-full p-space-sm rounded-lg bg-surface-container-lowest border-0 ring-1 ring-outline-variant focus:ring-2 focus:ring-primary-container font-body-sm text-body-sm text-on-surface placeholder:text-secondary focus:outline-none" id="suspension-reason" placeholder="Ej. Incumplimiento reiterado de estándares sanitarios, documentos vencidos no renovados o reclamos graves de clientes..." rows="3"></textarea>
+<span class="font-body-sm text-[11px] text-secondary">
+          Este motivo se archivará en la auditoría legal de FlashDrop y se notificará formalmente al correo del titular.
+        </span>
+</div>
+<!-- Additional Options -->
+<div class="flex flex-col gap-2 p-space-sm rounded-lg bg-surface-container-low">
+<label class="flex items-center gap-2 font-label-sm text-label-sm text-on-surface cursor-pointer">
+<input checked="" class="rounded accent-primary-container" type="checkbox"/>
+<span>Notificar de inmediato por SMS y correo electrónico</span>
+</label>
+<label class="flex items-center gap-2 font-label-sm text-label-sm text-on-surface cursor-pointer">
+<input checked="" class="rounded accent-primary-container" type="checkbox"/>
+<span>Congelar dispersión automática de saldos CLP hasta regularización</span>
+</label>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-center justify-end gap-space-sm pt-space-xs">
+<button class="px-space-md py-space-sm rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors font-label-md text-label-md font-medium" onclick="closeSuspendModal()">
+          Cancelar
+        </button>
+<button class="px-space-lg py-space-sm rounded-lg bg-error text-on-error hover:bg-error/90 transition-all font-label-md text-label-md font-bold flex items-center gap-1.5 shadow-sm" onclick="executeSuspension()">
+<span class="material-symbols-outlined text-[18px]">block</span>
+<span>Confirmar Suspensión Inmediata</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Notification Toast for Feedback -->
+<div class="fixed bottom-6 right-6 bg-inverse-surface text-inverse-on-surface px-space-lg py-space-md rounded-xl shadow-xl z-50 transform translate-y-24 opacity-0 transition-all duration-300 flex items-center gap-space-md" id="action-toast">
+<span class="material-symbols-outlined text-primary-fixed-dim" id="toast-icon">check_circle</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-inverse-on-surface" id="toast-title">Operación Ejecutada</span>
+<span class="font-body-sm text-body-sm text-inverse-on-surface/80" id="toast-msg">El participante ha sido actualizado en la red de Santiago.</span>
+</div>
+</div>
+</div>
+<!-- Vanilla Micro-interaction Script -->
+<script>
+  let currentTargetEntity = null;
+
+  function switchEntityTab(entity) {
+    const tabMerchants = document.getElementById('tab-merchants');
+    const tabCouriers = document.getElementById('tab-couriers');
+    const merchantRows = document.querySelectorAll('.merchant-row');
+    const courierRows = document.querySelectorAll('.courier-row');
+
+    if (entity === 'merchants') {
+      tabMerchants.className = "flex items-center gap-2 px-space-lg py-space-sm rounded-lg font-label-md text-label-md font-semibold bg-surface-container-lowest text-on-surface shadow-sm transition-all";
+      tabCouriers.className = "flex items-center gap-2 px-space-lg py-space-sm rounded-lg font-label-md text-label-md font-medium text-secondary hover:text-on-surface transition-all";
+
+      merchantRows.forEach(el => el.classList.remove('hidden'));
+      courierRows.forEach(el => el.classList.add('hidden'));
+
+      // Update Inspector to Default Merchant
+      openInspector('signora');
+    } else {
+      tabCouriers.className = "flex items-center gap-2 px-space-lg py-space-sm rounded-lg font-label-md text-label-md font-semibold bg-surface-container-lowest text-on-surface shadow-sm transition-all";
+      tabMerchants.className = "flex items-center gap-2 px-space-lg py-space-sm rounded-lg font-label-md text-label-md font-medium text-secondary hover:text-on-surface transition-all";
+
+      courierRows.forEach(el => el.classList.remove('hidden'));
+      merchantRows.forEach(el => el.classList.add('hidden'));
+
+      // Update Inspector to Courier Cristian
+      openInspector('cristian');
+    }
+  }
+
+  function switchSubFilter(filter) {
+    const subPending = document.getElementById('subfilter-pending');
+    const subActive = document.getElementById('subfilter-active');
+    const subAll = document.getElementById('subfilter-all');
+    const pendingSection = document.getElementById('section-pending-container');
+    const activeSection = document.getElementById('section-active-container');
+
+    const baseClass = "px-space-md py-space-xs rounded-lg font-label-sm text-label-sm text-secondary hover:text-on-surface transition-colors";
+    const activeClass = "px-space-md py-space-xs rounded-lg font-label-sm text-label-sm font-semibold bg-surface-container-lowest text-on-surface shadow-sm transition-all flex items-center gap-1.5";
+
+    subPending.className = baseClass + " flex items-center gap-1.5";
+    subActive.className = baseClass + " flex items-center gap-1.5";
+    subAll.className = baseClass;
+
+    if (filter === 'pending') {
+      subPending.className = activeClass;
+      pendingSection.classList.remove('hidden');
+      activeSection.classList.add('hidden');
+    } else if (filter === 'active') {
+      subActive.className = activeClass;
+      pendingSection.classList.add('hidden');
+      activeSection.classList.remove('hidden');
+    } else {
+      subAll.className = activeClass.replace(" flex items-center gap-1.5", "");
+      pendingSection.classList.remove('hidden');
+      activeSection.classList.remove('hidden');
+    }
+  }
+
+  function openInspector(key) {
+    const inspectorName = document.getElementById('inspector-name');
+    const inspectorAddress = document.getElementById('inspector-address');
+
+    if (key === 'signora') {
+      inspectorName.textContent = "Pizzería La Signora";
+      inspectorAddress.textContent = "Av. Pedro de Valdivia 1840, Providencia, RM";
+    } else if (key === 'mozart') {
+      inspectorName.textContent = "Pastelería & Café Mozart";
+      inspectorAddress.textContent = "Av. Apoquindo 4501, Las Condes, RM";
+    } else if (key === 'cristian') {
+      inspectorName.textContent = "Repartidor: Cristian Navarrete";
+      inspectorAddress.textContent = "Zona Asignada: Santiago Centro & Ñuñoa";
+    } else if (key === 'marcela') {
+      inspectorName.textContent = "Repartidor: Marcela Valenzuela";
+      inspectorAddress.textContent = "Zona Asignada: Ñuñoa & Providencia Sur";
+    }
+  }
+
+  function openSuspendModal(name, type, rut) {
+    currentTargetEntity = { name, type, rut };
+    document.getElementById('modal-target-name').textContent = `${name} (${type})`;
+    document.getElementById('modal-target-rut').textContent = `RUT: ${rut}`;
+    document.getElementById('suspension-reason').value = '';
+    document.getElementById('suspend-modal-backdrop').classList.remove('hidden');
+  }
+
+  function closeSuspendModal() {
+    document.getElementById('suspend-modal-backdrop').classList.add('hidden');
+  }
+
+  function executeSuspension() {
+    const reason = document.getElementById('suspension-reason').value.trim();
+    if (!reason) {
+      alert("Error: Debe ingresar un motivo obligatorio para registrar la suspensión formal en la plataforma.");
+      document.getElementById('suspension-reason').focus();
+      return;
+    }
+
+    closeSuspendModal();
+    showToast("Cuenta Suspendida", `${currentTargetEntity.name} ha sido suspendido temporalmente. Motivo: ${reason}`, "block");
+  }
+
+  function approveParticipant(name, role) {
+    showToast("Alta Aprobada", `${role} ${name} activado formalmente en la red de Santiago RM.`, "check_circle");
+  }
+
+  function requestCorrection(name) {
+    showToast("Revisión Solicitada", `Se envió notificación de reparo de antecedentes a ${name}. Perfil: Soporte Operativo.`, "assignment_late");
+  }
+
+  function reactivateAccount(name) {
+    showToast("Cuenta Reactivada", `${name} ha recuperado sus permisos operativos de despacho.`, "lock_open");
+  }
+
+  function showToast(title, message, iconName) {
+    const toast = document.getElementById('action-toast');
+    const toastTitle = document.getElementById('toast-title');
+    const toastMsg = document.getElementById('toast-msg');
+    const toastIcon = document.getElementById('toast-icon');
+
+    toastTitle.textContent = title;
+    toastMsg.textContent = message;
+    toastIcon.textContent = iconName;
+
+    toast.classList.remove('translate-y-24', 'opacity-0');
+    toast.classList.add('translate-y-0', 'opacity-100');
+
+    setTimeout(() => {
+      toast.classList.remove('translate-y-0', 'opacity-100');
+      toast.classList.add('translate-y-24', 'opacity-0');
+    }, 4000);
+  }
+</script></main></div></body></html>

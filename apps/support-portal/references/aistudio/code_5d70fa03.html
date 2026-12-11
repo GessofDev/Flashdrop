@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+
+<html lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "primary-container": "#ca8a04", "on-tertiary-fixed-variant": "#003ea8", "on-surface": "#0b1c30", "surface-container-high": "#dce9ff", "surface-variant": "#d3e4fe", "on-secondary-container": "#5c647a", "surface-dim": "#cbdbf5", "surface-container-low": "#eff4ff", "secondary": "#565e74", "error": "#ba1a1a", "on-secondary": "#ffffff", "on-error-container": "#93000a", "inverse-surface": "#213145", "on-primary-fixed-variant": "#614000", "on-secondary-fixed": "#131b2e", "on-error": "#ffffff", "error-container": "#ffdad6", "on-tertiary-container": "#002874", "on-primary-container": "#422a00", "tertiary-fixed": "#dbe1ff", "on-primary": "#ffffff", "on-secondary-fixed-variant": "#3f465c", "surface-bright": "#f8f9ff", "primary-fixed-dim": "#ffba46", "on-tertiary": "#ffffff", "on-primary-fixed": "#281800", "tertiary-fixed-dim": "#b4c5ff", "tertiary-container": "#6b91ff", "surface-container-highest": "#d3e4fe", "tertiary": "#0053db", "surface-container": "#e5eeff", "secondary-fixed": "#dae2fd", "surface-tint": "#805600", "primary": "#805600", "surface": "#f8f9ff", "on-background": "#0b1c30", "on-surface-variant": "#514535", "inverse-on-surface": "#eaf1ff", "surface-container-lowest": "#ffffff", "inverse-primary": "#ffba46", "outline-variant": "#d5c4ae", "background": "#f8f9ff", "secondary-fixed-dim": "#bec6e0", "outline": "#837562", "on-tertiary-fixed": "#00174b", "primary-fixed": "#ffddb0", "secondary-container": "#dae2fd" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-lg": "1rem", "space-xs": "0.25rem", "gutter-lg": "1.5rem", "space-xl": "1.5rem", "space-md": "0.75rem", "margin": "1rem", "gutter": "1rem", "margin-lg": "2rem", "space-sm": "0.5rem" }, "fontFamily": { "body-sm": [ "Inter" ], "headline-md": [ "Hanken Grotesk" ], "data-mono-sm": [ "JetBrains Mono" ], "label-sm": [ "Inter" ], "headline-xl": [ "Hanken Grotesk" ], "headline-sm": [ "Hanken Grotesk" ], "label-md": [ "Inter" ], "data-mono-md": [ "JetBrains Mono" ], "headline-lg": [ "Hanken Grotesk" ], "body-md": [ "Inter" ], "body-lg": [ "Inter" ] }, "fontSize": { "body-sm": [ "12px", { "lineHeight": "16px", "fontWeight": "400" } ], "headline-md": [ "20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" } ], "data-mono-sm": [ "11px", { "lineHeight": "14px", "fontWeight": "500" } ], "label-sm": [ "11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" } ], "headline-xl": [ "32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" } ], "headline-sm": [ "16px", { "lineHeight": "24px", "fontWeight": "600" } ], "label-md": [ "13px", { "lineHeight": "16px", "fontWeight": "500" } ], "data-mono-md": [ "13px", { "lineHeight": "18px", "fontWeight": "500" } ], "headline-lg": [ "24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" } ], "body-md": [ "14px", { "lineHeight": "20px", "fontWeight": "400" } ], "body-lg": [ "16px", { "lineHeight": "24px", "fontWeight": "400" } ] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between border-r border-surface-container-high/60"><div class="flex flex-col"><div class="h-16 px-gutter flex items-center gap-space-sm border-b border-surface-container-high/40"><img alt="FlashDrop Admin Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1XfrJW_usBPEuL2G1GHiGlVoC_4hoO9VHGLx5QZ3gn_HMXGo7TELm8YeptybN613_JqffQs3jHQAoXI5Ivw2njS0ul41lnhYvsd4GAEkAA4icgTU_bXcV-VAmrTE0jyMPeVRgoOHF9mgG5zjaVes7riIWtJc5oXyI8EW7-HgYdzq1REV98ta_aKLgCovSVSR0vbw3uz3Jp1NLfgH4R8DwylGgrDJPt-y6kcUWslFzlzzQ"/><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">FlashDrop</span><span class="font-data-mono-sm text-data-mono-sm text-primary font-semibold tracking-wider uppercase mt-0.5">Control Hub</span></div></div><div class="px-gutter pt-space-md pb-space-xs"><div class="px-space-sm py-1 rounded bg-surface-container-low flex items-center justify-between"><span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Centro Logístico</span><span class="h-2 w-2 rounded-full bg-primary-container animate-pulse"></span></div></div><nav class="flex-1 px-space-sm py-space-sm flex flex-col gap-1" data-active-classes="bg-primary-container text-on-primary font-semibold shadow-sm rounded-lg"><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="resumen" href="#"><span class="material-symbols-outlined text-[20px]">grid_view</span><span>Resumen de la Operación</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="pedidos" href="#"><span class="material-symbols-outlined text-[20px]">local_shipping</span><span>Pedidos</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="incidentes" href="#"><span class="material-symbols-outlined text-[20px]">warning</span><span>Incidentes</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="participantes" href="#"><span class="material-symbols-outlined text-[20px]">groups</span><span>Comercios y Repartidores</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="metricas" href="#"><span class="material-symbols-outlined text-[20px]">payments</span><span>Métricas y Dinero</span></a><a aria-current="page" class="flex items-center gap-space-md px-space-md py-space-sm transition-all bg-primary-container text-on-primary font-semibold shadow-sm rounded-lg" data-path="personal" href="#"><span class="material-symbols-outlined text-[20px]">badge</span><span>Personal y Permisos</span></a></nav></div><div class="p-space-md border-t border-surface-container-high/40 bg-surface-container-lowest"><div class="bg-surface-container-low rounded-lg p-space-sm flex items-center justify-between"><div class="flex flex-col"><span class="font-label-sm text-label-sm text-secondary font-medium">Red SLA RM</span><span class="font-data-mono-sm text-data-mono-sm font-semibold text-on-surface">99.4% a tiempo</span></div><span class="font-data-mono-sm text-data-mono-sm text-primary font-bold px-1.5 py-0.5 rounded bg-surface-container-highest">CLP</span></div></div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/95 backdrop-blur-md z-40 border-b border-surface-container-high/60 shadow-[0_1px_8px_rgba(0,0,0,0.02)] px-gutter-lg flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs"><img alt="FlashDrop Admin Logo" class="h-7 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1XfrJW_usBPEuL2G1GHiGlVoC_4hoO9VHGLx5QZ3gn_HMXGo7TELm8YeptybN613_JqffQs3jHQAoXI5Ivw2njS0ul41lnhYvsd4GAEkAA4icgTU_bXcV-VAmrTE0jyMPeVRgoOHF9mgG5zjaVes7riIWtJc5oXyI8EW7-HgYdzq1REV98ta_aKLgCovSVSR0vbw3uz3Jp1NLfgH4R8DwylGgrDJPt-y6kcUWslFzlzzQ"/><span class="font-headline-sm text-headline-sm font-bold text-on-surface tracking-tight">FlashDrop Admin</span></div><div class="flex items-center gap-1.5 px-space-sm py-1 rounded bg-surface-container-low text-secondary font-label-sm text-label-sm border border-surface-container-high/40"><span class="material-symbols-outlined text-[15px] text-primary">location_on</span><span>Operación Santiago, CL</span></div></div><div class="flex items-center gap-space-lg"><div class="hidden xl:flex items-center gap-space-xs bg-surface-container-low p-1 rounded-xl"><span class="font-label-sm text-label-sm text-secondary px-space-xs">Perfil activo:</span><div class="flex items-center gap-0.5"><button class="px-space-sm py-1 rounded-lg font-label-sm text-label-sm bg-surface-container-lowest text-on-surface font-semibold shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] border border-surface-container-high/60 transition-all" type="button">Soporte operativo</button><button class="px-space-sm py-1 rounded-lg font-label-sm text-label-sm text-secondary hover:text-on-surface transition-colors" type="button">Análisis del negocio</button><button class="px-space-sm py-1 rounded-lg font-label-sm text-label-sm text-secondary hover:text-on-surface transition-colors" type="button">Responsable de administración</button></div></div><div class="flex items-center gap-space-xs px-space-sm py-1 rounded bg-surface-container-lowest text-secondary font-label-sm text-label-sm border border-surface-container-high/50 shadow-[0_1px_2px_0_rgba(15,23,42,0.05)]"><span class="material-symbols-outlined text-[16px] text-primary-container animate-spin">sync</span><span class="font-data-mono-sm text-data-mono-sm text-on-surface-variant">Última actualización: hace 42s</span></div><div class="h-6 w-[1px] bg-surface-container-high"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="flex flex-col text-right"><span class="font-label-md text-label-md font-semibold text-on-surface leading-tight">Valentina Morales</span><div class="flex items-center justify-end gap-1"><span class="font-label-sm text-label-sm text-secondary leading-tight">Jefa de Operaciones</span><span class="px-1.5 py-0.2 rounded-full font-label-sm text-[10px] bg-primary-container/20 text-on-primary-container font-semibold uppercase tracking-wider">Admin</span></div></div><div class="relative"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-2 ring-primary-container/30" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBuHzfNTYN5OMO9kAklFeo7jFqaMX4lc0oj9T90DTqHxq7pc33ZJXkkMXHharifn0KXP0PSgqigLeWyCPf35lGyLGk02G39nOpgEHXK2iCs-iicB7CNZmPlvnj9XDh9DSuVlZrmcojjIltmUSily-zfh5dcgLtz0ajI8IkWF89l4yOb7cKSRezn_I2xTwuy_c-4jdOdIwBVe0XYrItYk-Ek0BYSjr8q33DQPFxAXQsd"/><span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-primary-container border-2 border-surface-container-lowest"></span></div></div></div></header><main class="relative pt-16 bg-surface flex-1 w-full px-gutter-lg pb-margin-lg"><div class="flex flex-col w-full">
+<div class="py-space-md mb-gutter flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-space-xs text-primary font-label-sm text-label-sm uppercase tracking-wider font-semibold">
+<span class="material-symbols-outlined text-[16px]">admin_panel_settings</span>
+<span>Gobernanza Operativa &amp; Compliance</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">
+        Control de Accesos, Perfiles y Auditoría de Seguridad
+      </h1>
+<div class="flex items-center gap-space-xs mt-1">
+<span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">lock</span>
+          Área restringida exclusiva para Responsable de Administración
+        </span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">Nivel de Seguridad L3 • MFA Activo</span>
+</div>
+</div>
+<div class="flex items-center gap-space-sm self-start md:self-auto">
+<button class="px-space-md py-2 rounded bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors font-label-md text-label-md flex items-center gap-1.5 shadow-sm" onclick="openProfileModal('Nuevo Colaborador', 'Invitación de Credenciales', 'admin')" type="button">
+<span class="material-symbols-outlined text-[18px]">key</span>
+<span>Auditar Tokens</span>
+</button>
+<button class="px-space-md py-2 rounded bg-primary-container text-on-primary hover:opacity-95 transition-all font-label-md text-label-md font-semibold flex items-center gap-1.5 shadow-sm" onclick="openProfileModal('Nuevo Operador Interno', 'Alta y Delegación de Permisos', 'soporte')" type="button">
+<span class="material-symbols-outlined text-[18px]">person_add</span>
+<span>Asignar Nuevo Perfil</span>
+</button>
+</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter mb-gutter">
+<div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Total Credenciales</span>
+<span class="p-1.5 rounded-lg bg-surface-container text-secondary">
+<span class="material-symbols-outlined text-[18px]">badge</span>
+</span>
+</div>
+<div class="mt-space-md">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-on-surface font-bold">24</span>
+<span class="font-label-sm text-label-sm text-primary font-medium">Internos Activos</span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary mt-1">100% validados por SSO Corporativo</p>
+</div>
+</div>
+<div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Soporte Operativo</span>
+<span class="p-1.5 rounded-lg bg-surface-container text-primary">
+<span class="material-symbols-outlined text-[18px]">support_agent</span>
+</span>
+</div>
+<div class="mt-space-md">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-on-surface font-bold">14</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high font-data-mono-sm text-data-mono-sm text-secondary font-medium">58.3%</span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary mt-1">Despacho en vivo, reasignación RM</p>
+</div>
+</div>
+<div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Análisis del Negocio</span>
+<span class="p-1.5 rounded-lg bg-surface-container text-tertiary">
+<span class="material-symbols-outlined text-[18px]">query_stats</span>
+</span>
+</div>
+<div class="mt-space-md">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-on-surface font-bold">4</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high font-data-mono-sm text-data-mono-sm text-secondary font-medium">16.7%</span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary mt-1">Lectura de telemetría &amp; SLA sin despacho</p>
+</div>
+</div>
+<div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Administración</span>
+<span class="p-1.5 rounded-lg bg-surface-container text-on-surface">
+<span class="material-symbols-outlined text-[18px]">shield_person</span>
+</span>
+</div>
+<div class="mt-space-md">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-on-surface font-bold">6</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high font-data-mono-sm text-data-mono-sm text-secondary font-medium">25.0%</span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary mt-1">Gobernanza completa, contratos y cobros</p>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-lowest rounded-xl shadow-sm mb-gutter overflow-hidden">
+<div class="p-gutter flex flex-col md:flex-row md:items-center justify-between gap-space-md bg-surface-container-low/40">
+<div class="flex items-center gap-space-md">
+<span class="font-headline-sm text-headline-sm text-on-surface">Directorio de Usuarios Internos</span>
+<span class="font-data-mono-sm text-data-mono-sm px-2 py-0.5 rounded-full bg-surface-container text-secondary">
+          Mostrando 4 de 24 registros
+        </span>
+</div>
+<div class="flex items-center gap-space-sm">
+<div class="relative min-w-[240px]">
+<span class="material-symbols-outlined absolute left-2.5 top-2.5 text-[18px] text-secondary">search</span>
+<input class="w-full bg-surface-container-lowest text-on-surface pl-8 pr-3 py-1.5 rounded text-body-sm font-body-sm placeholder:text-secondary focus:outline-none focus:ring-2 focus:ring-primary-container" placeholder="Filtrar por nombre, correo o rol..." type="text"/>
+</div>
+<button class="p-1.5 rounded bg-surface-container hover:bg-surface-container-high text-secondary transition-colors" title="Filtro rápido" type="button">
+<span class="material-symbols-outlined text-[20px]">filter_list</span>
+</button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low font-label-sm text-label-sm text-secondary uppercase tracking-wider">
+<th class="py-space-md px-gutter">Nombre y Correo Institucional</th>
+<th class="py-space-md px-space-md">Perfil Asignado</th>
+<th class="py-space-md px-space-md">Zona de Operación</th>
+<th class="py-space-md px-space-md">Estado</th>
+<th class="py-space-md px-space-md">Último Acceso</th>
+<th class="py-space-md px-gutter text-right">Acciones</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-high/40 font-body-md text-body-md">
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-space-md px-gutter">
+<div class="flex items-center gap-space-md">
+<div class="w-9 h-9 rounded-full bg-primary-container/20 text-on-primary-container flex items-center justify-center font-headline-sm text-headline-sm font-bold">
+                  VM
+                </div>
+<div class="flex flex-col">
+<span class="font-headline-sm text-[14px] text-on-surface font-semibold leading-tight">Valentina Morales</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">v.morales@flashdrop.cl</span>
+</div>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container-highest text-on-surface font-semibold">
+                  Responsable de administración
+                </span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="font-data-mono-sm text-data-mono-sm text-on-surface">RM • Todas las Comunas</span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container text-on-surface font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                Activo
+              </span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">Hace 12 min</span>
+</td>
+<td class="py-space-md px-gutter text-right">
+<div class="inline-flex items-center gap-space-xs">
+<button class="px-2.5 py-1 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm transition-colors" onclick="openProfileModal('Valentina Morales', 'Jefa de Operaciones', 'admin')" type="button">
+                  Editar Permisos
+                </button>
+<button class="px-2 py-1 rounded hover:bg-error-container hover:text-on-error-container text-secondary font-label-sm text-label-sm transition-colors" onclick="confirmRevoke('Valentina Morales')" title="Revocar Credencial" type="button">
+<span class="material-symbols-outlined text-[16px]">person_off</span>
+</button>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-space-md px-gutter">
+<div class="flex items-center gap-space-md">
+<div class="w-9 h-9 rounded-full bg-surface-container text-secondary flex items-center justify-center font-headline-sm text-headline-sm font-bold">
+                  IV
+                </div>
+<div class="flex flex-col">
+<span class="font-headline-sm text-[14px] text-on-surface font-semibold leading-tight">Ignacio Valenzuela</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">i.valenzuela@flashdrop.cl</span>
+</div>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container text-secondary font-medium">
+                  Soporte operativo
+                </span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="font-data-mono-sm text-data-mono-sm text-on-surface">Sector Oriente (Las Condes / Vitacura / Providencia)</span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container text-on-surface font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                Activo
+              </span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">Hace 34 min</span>
+</td>
+<td class="py-space-md px-gutter text-right">
+<div class="inline-flex items-center gap-space-xs">
+<button class="px-2.5 py-1 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm transition-colors" onclick="openProfileModal('Ignacio Valenzuela', 'Operador Senior', 'soporte')" type="button">
+                  Editar Permisos
+                </button>
+<button class="px-2 py-1 rounded hover:bg-error-container hover:text-on-error-container text-secondary font-label-sm text-label-sm transition-colors" onclick="confirmRevoke('Ignacio Valenzuela')" title="Revocar Credencial" type="button">
+<span class="material-symbols-outlined text-[16px]">person_off</span>
+</button>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-space-md px-gutter">
+<div class="flex items-center gap-space-md">
+<div class="w-9 h-9 rounded-full bg-tertiary-container/30 text-on-tertiary-container flex items-center justify-center font-headline-sm text-headline-sm font-bold">
+                  CF
+                </div>
+<div class="flex flex-col">
+<span class="font-headline-sm text-[14px] text-on-surface font-semibold leading-tight">Carolina Fuentes</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">c.fuentes@flashdrop.cl</span>
+</div>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-tertiary-fixed text-on-tertiary-fixed font-medium">
+                  Análisis del negocio
+                </span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="font-data-mono-sm text-data-mono-sm text-on-surface">Red Metropolitana Completa (BI)</span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container text-on-surface font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                Activo
+              </span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">Ayer 18:40 hrs</span>
+</td>
+<td class="py-space-md px-gutter text-right">
+<div class="inline-flex items-center gap-space-xs">
+<button class="px-2.5 py-1 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm transition-colors" onclick="openProfileModal('Carolina Fuentes', 'Data Lead', 'analisis')" type="button">
+                  Editar Permisos
+                </button>
+<button class="px-2 py-1 rounded hover:bg-error-container hover:text-on-error-container text-secondary font-label-sm text-label-sm transition-colors" onclick="confirmRevoke('Carolina Fuentes')" title="Revocar Credencial" type="button">
+<span class="material-symbols-outlined text-[16px]">person_off</span>
+</button>
+</div>
+</td>
+</tr>
+<tr class="bg-surface-container-low/30 hover:bg-surface-container-low/60 transition-colors opacity-80">
+<td class="py-space-md px-gutter">
+<div class="flex items-center gap-space-md">
+<div class="w-9 h-9 rounded-full bg-surface-dim text-secondary flex items-center justify-center font-headline-sm text-headline-sm font-semibold">
+                  AG
+                </div>
+<div class="flex flex-col">
+<span class="font-headline-sm text-[14px] text-secondary font-semibold leading-tight line-through">Andrés Garrido</span>
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">a.garrido@flashdrop.cl</span>
+</div>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container-high text-secondary">
+                Soporte Turno Noche
+              </span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">Santiago Centro / Estación Central</span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-error-container text-on-error-container font-semibold">
+<span class="material-symbols-outlined text-[13px]">block</span>
+                Acceso Revocado
+              </span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="font-data-mono-sm text-data-mono-sm text-secondary">23/10 18:02 hrs</span>
+</td>
+<td class="py-space-md px-gutter text-right">
+<div class="inline-flex items-center gap-space-xs">
+<button class="px-2.5 py-1 rounded bg-surface-container text-secondary hover:bg-surface-container-high font-label-sm text-label-sm transition-colors" onclick="openProfileModal('Andrés Garrido', 'Soporte Turno Noche', 'soporte')" type="button">
+                  Reactivar
+                </button>
+<span class="font-data-mono-sm text-data-mono-sm text-error px-2 py-1">Bloqueado</span>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden mb-space-lg">
+<div class="p-gutter flex flex-col lg:flex-row lg:items-center justify-between gap-space-md bg-surface-container-low/50">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[22px]">verified</span>
+<span class="font-headline-md text-headline-md text-on-surface font-bold">
+            Historial de Auditoría Inmutable (Registro de Acciones Internas)
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary">
+          Registro criptográfico de trazabilidad sobre altas de repartidores, penalizaciones a comercios y gestión de privilegios.
+        </p>
+</div>
+<div class="px-space-md py-space-xs rounded bg-surface-container text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">gavel</span>
+<span class="font-data-mono-sm text-data-mono-sm font-semibold">Consenso SHA-256 Ledger Activo</span>
+</div>
+</div>
+<div class="px-gutter py-space-sm bg-primary-fixed/20 flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-on-primary-fixed-variant text-[18px]">info</span>
+<span class="font-label-sm text-label-sm text-on-primary-fixed-variant font-medium">
+        Nota destacada: Este registro es de solo lectura y no puede ser modificado ni eliminado desde la interfaz gráfica.
+      </span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low font-label-sm text-label-sm text-secondary uppercase tracking-wider">
+<th class="py-space-md px-gutter">Fecha / Hora</th>
+<th class="py-space-md px-space-md">Usuario Responsable</th>
+<th class="py-space-md px-space-md">Acción Realizada</th>
+<th class="py-space-md px-space-md">Entidad Afectada</th>
+<th class="py-space-md px-gutter">Motivo Registrado</th>
+<th class="py-space-md px-gutter text-right">Hash Verificación</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-high/40 font-body-md text-body-md">
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-space-md px-gutter font-data-mono-sm text-data-mono-sm text-on-surface whitespace-nowrap">
+              24/10 14:15:22
+            </td>
+<td class="py-space-md px-space-md whitespace-nowrap">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Valentina Morales</span>
+<span class="block font-data-mono-sm text-[10px] text-secondary">ADMIN-ID #001</span>
+</td>
+<td class="py-space-md px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container text-on-surface font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                Alta Aprobada
+              </span>
+</td>
+<td class="py-space-md px-space-md whitespace-nowrap">
+<span class="font-body-sm text-body-sm font-semibold text-on-surface">Repartidor Cristian Navarrete</span>
+<span class="block font-data-mono-sm text-[10px] text-secondary">RUT 18.492.301-4</span>
+</td>
+<td class="py-space-md px-gutter font-body-sm text-body-sm text-on-surface-variant">
+              Documentación Seremi y Padrón validados.
+            </td>
+<td class="py-space-md px-gutter text-right font-data-mono-sm text-data-mono-sm text-secondary">
+<span class="p-1 rounded bg-surface-container text-on-surface font-medium hover:text-primary transition-colors cursor-pointer" title="Verificar Bloque">
+                0x7F4B...99A1
+              </span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-space-md px-gutter font-data-mono-sm text-data-mono-sm text-on-surface whitespace-nowrap">
+              24/10 12:30:05
+            </td>
+<td class="py-space-md px-space-md whitespace-nowrap">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Valentina Morales</span>
+<span class="block font-data-mono-sm text-[10px] text-secondary">ADMIN-ID #001</span>
+</td>
+<td class="py-space-md px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-error-container text-on-error-container font-semibold">
+<span class="material-symbols-outlined text-[13px]">pause_circle</span>
+                Suspensión Temporal
+              </span>
+</td>
+<td class="py-space-md px-space-md whitespace-nowrap">
+<span class="font-body-sm text-body-sm font-semibold text-on-surface">Comercio Sushi Express</span>
+<span class="block font-data-mono-sm text-[10px] text-secondary">Sucursal Providencia #402</span>
+</td>
+<td class="py-space-md px-gutter font-body-sm text-body-sm text-on-surface-variant">
+              Incumplimiento reiterado de tiempo de preparación (&gt;45m).
+            </td>
+<td class="py-space-md px-gutter text-right font-data-mono-sm text-data-mono-sm text-secondary">
+<span class="p-1 rounded bg-surface-container text-on-surface font-medium hover:text-primary transition-colors cursor-pointer" title="Verificar Bloque">
+                0x3C91...12D8
+              </span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-space-md px-gutter font-data-mono-sm text-data-mono-sm text-on-surface whitespace-nowrap">
+              23/10 18:02:49
+            </td>
+<td class="py-space-md px-space-md whitespace-nowrap">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Valentina Morales</span>
+<span class="block font-data-mono-sm text-[10px] text-secondary">ADMIN-ID #001</span>
+</td>
+<td class="py-space-md px-space-md whitespace-nowrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-error text-on-error font-semibold">
+<span class="material-symbols-outlined text-[13px]">block</span>
+                Revocación de Acceso
+              </span>
+</td>
+<td class="py-space-md px-space-md whitespace-nowrap">
+<span class="font-body-sm text-body-sm font-semibold text-on-surface">Andrés Garrido</span>
+<span class="block font-data-mono-sm text-[10px] text-secondary">Operador Turno Noche</span>
+</td>
+<td class="py-space-md px-gutter font-body-sm text-body-sm text-on-surface-variant">
+              Fin de contrato laboral.
+            </td>
+<td class="py-space-md px-gutter text-right font-data-mono-sm text-data-mono-sm text-secondary">
+<span class="p-1 rounded bg-surface-container text-on-surface font-medium hover:text-primary transition-colors cursor-pointer" title="Verificar Bloque">
+                0xE81A...F402
+              </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="fixed inset-0 z-50 flex items-center justify-center p-gutter bg-on-surface/40 backdrop-blur-sm hidden" id="profile-dialog">
+<div class="bg-surface-container-lowest rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col">
+<div class="p-gutter bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-primary text-[24px]">manage_accounts</span>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">
+              Asignación de Perfil y Permisos
+            </h2>
+<p class="font-body-sm text-body-sm text-secondary" id="dialog-subtitle">
+              Actualización de facultades de gobernanza para Valentina Morales
+            </p>
+</div>
+</div>
+<button class="text-secondary hover:text-on-surface p-1 rounded hover:bg-surface-container transition-colors" onclick="closeProfileModal()" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<div class="p-gutter flex flex-col gap-space-lg overflow-y-auto max-h-[768px]">
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Seleccionar Nivel de Acceso</label>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-space-sm">
+<button class="p-space-md rounded-lg text-left bg-surface-container hover:bg-surface-container-high transition-all flex flex-col gap-1" id="role-btn-soporte" onclick="selectRole('soporte')" type="button">
+<span class="font-label-md text-label-md font-bold text-on-surface">Soporte Operativo</span>
+<span class="font-body-sm text-body-sm text-secondary">Despacho vivo &amp; incidencias</span>
+</button>
+<button class="p-space-md rounded-lg text-left bg-surface-container hover:bg-surface-container-high transition-all flex flex-col gap-1" id="role-btn-analisis" onclick="selectRole('analisis')" type="button">
+<span class="font-label-md text-label-md font-bold text-on-surface">Análisis Negocio</span>
+<span class="font-body-sm text-body-sm text-secondary">Métricas, SLA &amp; Telemetría</span>
+</button>
+<button class="p-space-md rounded-lg text-left bg-primary-container text-on-primary transition-all flex flex-col gap-1 shadow-sm" id="role-btn-admin" onclick="selectRole('admin')" type="button">
+<span class="font-label-md text-label-md font-bold text-on-primary">Administración</span>
+<span class="font-body-sm text-body-sm opacity-90">Control total &amp; Finanzas</span>
+</button>
+</div>
+</div>
+<div class="p-space-md rounded-lg bg-surface-container-low flex flex-col gap-space-sm">
+<span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Matriz de Facultades Incluidas</span>
+<div class="flex flex-col gap-2 font-body-sm text-body-sm" id="role-matrix">
+<div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+<span class="text-on-surface">Asignación / Reasignación de Repartidores</span>
+<span class="font-label-sm text-label-sm font-semibold text-primary">Permitido</span>
+</div>
+<div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+<span class="text-on-surface">Reembolsos &amp; Modificación de Liquidaciones CLP</span>
+<span class="font-label-sm text-label-sm font-semibold text-primary">Permitido</span>
+</div>
+<div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+<span class="text-on-surface">Suspensión de Cuentas Comercio / Chofer</span>
+<span class="font-label-sm text-label-sm font-semibold text-primary">Permitido</span>
+</div>
+<div class="flex items-center justify-between py-1">
+<span class="text-on-surface">Gestión de Credenciales de Personal</span>
+<span class="font-label-sm text-label-sm font-semibold text-primary">Permitido (Exclusivo)</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Motivo del Cambio (Requerido para Auditoría SHA)</label>
+<textarea class="w-full bg-surface-container-lowest text-on-surface p-2.5 rounded text-body-sm font-body-sm placeholder:text-secondary focus:outline-none focus:ring-2 focus:ring-primary-container resize-none" id="change-reason" placeholder="Especifique fundamento normativo o laboral para el registro inmutable..." rows="2"></textarea>
+</div>
+</div>
+<div class="p-gutter bg-surface-container-low flex items-center justify-between">
+<button class="px-space-md py-2 rounded text-secondary hover:text-on-surface font-label-md text-label-md transition-colors" onclick="closeProfileModal()" type="button">
+          Cancelar
+        </button>
+<button class="px-space-md py-2 rounded bg-primary-container text-on-primary hover:opacity-95 font-label-md text-label-md font-semibold transition-all flex items-center gap-1.5 shadow-sm" onclick="saveProfileChanges()" type="button">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+<span>Confirmar y Firmar en Auditoría</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<script>
+  let activeRole = 'admin';
+
+  function openProfileModal(name, roleDesc, currentRole) {
+    const dialog = document.getElementById('profile-dialog');
+    const subtitle = document.getElementById('dialog-subtitle');
+    if (subtitle) {
+      subtitle.textContent = `Actualización de facultades de gobernanza para ${name} (${roleDesc})`;
+    }
+    selectRole(currentRole || 'admin');
+    dialog.classList.remove('hidden');
+  }
+
+  function closeProfileModal() {
+    const dialog = document.getElementById('profile-dialog');
+    dialog.classList.add('hidden');
+  }
+
+  function selectRole(role) {
+    activeRole = role;
+    const btnSoporte = document.getElementById('role-btn-soporte');
+    const btnAnalisis = document.getElementById('role-btn-analisis');
+    const btnAdmin = document.getElementById('role-btn-admin');
+    const matrix = document.getElementById('role-matrix');
+
+    const resetBtn = (btn) => {
+      btn.className = 'p-space-md rounded-lg text-left bg-surface-container hover:bg-surface-container-high transition-all flex flex-col gap-1';
+      btn.children[0].className = 'font-label-md text-label-md font-bold text-on-surface';
+      btn.children[1].className = 'font-body-sm text-body-sm text-secondary';
+    };
+
+    resetBtn(btnSoporte);
+    resetBtn(btnAnalisis);
+    resetBtn(btnAdmin);
+
+    const activeBtn = role === 'soporte' ? btnSoporte : (role === 'analisis' ? btnAnalisis : btnAdmin);
+    activeBtn.className = 'p-space-md rounded-lg text-left bg-primary-container text-on-primary transition-all flex flex-col gap-1 shadow-sm';
+    activeBtn.children[0].className = 'font-label-md text-label-md font-bold text-on-primary';
+    activeBtn.children[1].className = 'font-body-sm text-body-sm opacity-90';
+
+    if (role === 'soporte') {
+      matrix.innerHTML = `
+        <div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+          <span class="text-on-surface">Asignación / Reasignación de Repartidores</span>
+          <span class="font-label-sm text-label-sm font-semibold text-primary">Permitido</span>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+          <span class="text-on-surface">Reembolsos & Modificación de Liquidaciones CLP</span>
+          <span class="font-label-sm text-label-sm font-semibold text-secondary">Solo Solicitud</span>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+          <span class="text-on-surface">Suspensión de Cuentas Comercio / Chofer</span>
+          <span class="font-label-sm text-label-sm font-semibold text-secondary">Bloqueado</span>
+        </div>
+        <div class="flex items-center justify-between py-1">
+          <span class="text-on-surface">Gestión de Credenciales de Personal</span>
+          <span class="font-label-sm text-label-sm font-semibold text-secondary">Bloqueado</span>
+        </div>
+      `;
+    } else if (role === 'analisis') {
+      matrix.innerHTML = `
+        <div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+          <span class="text-on-surface">Asignación / Reasignación de Repartidores</span>
+          <span class="font-label-sm text-label-sm font-semibold text-secondary">Solo Lectura</span>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+          <span class="text-on-surface">Reembolsos & Modificación de Liquidaciones CLP</span>
+          <span class="font-label-sm text-label-sm font-semibold text-secondary">Solo Lectura (BI)</span>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+          <span class="text-on-surface">Suspensión de Cuentas Comercio / Chofer</span>
+          <span class="font-label-sm text-label-sm font-semibold text-secondary">Bloqueado</span>
+        </div>
+        <div class="flex items-center justify-between py-1">
+          <span class="text-on-surface">Gestión de Credenciales de Personal</span>
+          <span class="font-label-sm text-label-sm font-semibold text-secondary">Bloqueado</span>
+        </div>
+      `;
+    } else {
+      matrix.innerHTML = `
+        <div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+          <span class="text-on-surface">Asignación / Reasignación de Repartidores</span>
+          <span class="font-label-sm text-label-sm font-semibold text-primary">Permitido</span>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+          <span class="text-on-surface">Reembolsos & Modificación de Liquidaciones CLP</span>
+          <span class="font-label-sm text-label-sm font-semibold text-primary">Permitido</span>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-surface-container-high/40">
+          <span class="text-on-surface">Suspensión de Cuentas Comercio / Chofer</span>
+          <span class="font-label-sm text-label-sm font-semibold text-primary">Permitido</span>
+        </div>
+        <div class="flex items-center justify-between py-1">
+          <span class="text-on-surface">Gestión de Credenciales de Personal</span>
+          <span class="font-label-sm text-label-sm font-semibold text-primary">Permitido (Exclusivo)</span>
+        </div>
+      `;
+    }
+  }
+
+  function saveProfileChanges() {
+    const reasonInput = document.getElementById('change-reason');
+    if (!reasonInput.value.trim()) {
+      reasonInput.focus();
+      reasonInput.classList.add('ring-2', 'ring-error');
+      return;
+    }
+    reasonInput.classList.remove('ring-2', 'ring-error');
+    alert('Acción firmada exitosamente en ledger con bloque hash SHA-256.');
+    reasonInput.value = '';
+    closeProfileModal();
+  }
+
+  function confirmRevoke(userName) {
+    if (confirm(`¿Confirma revocación inmediata de acceso para ${userName}? La sesión activa se cerrará en tiempo real.`)) {
+      alert(`Acceso revocado para ${userName}. Acción documentada en la auditoría inmutable.`);
+    }
+  }
+</script></main></div></body></html>
