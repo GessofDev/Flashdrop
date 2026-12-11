@@ -28,7 +28,40 @@ export function readErrorMessage(body: unknown): string | null {
 
   const message = body.message;
 
-  return typeof message === 'string' && message.length > 0 ? message : null;
+  return typeof message === 'string' && message.length > 0 ? friendlyMessage(message) : null;
+}
+
+/** Names the user knows for the internal names of the fields of the backend. */
+const FIELD_LABELS: Readonly<Record<string, string>> = {
+  price: 'Precio',
+  name: 'Nombre',
+  description: 'Descripción',
+  address: 'Dirección',
+  email: 'Correo',
+  phone: 'Teléfono',
+  password: 'Contraseña',
+  quantity: 'Cantidad',
+  stock: 'Stock',
+  category: 'Categoría',
+  categoryId: 'Categoría',
+  image: 'Imagen',
+};
+
+/**
+ * Only the way the message is shown changes: a prefix like `price: ` is the
+ * internal name of the field, so it is replaced by its label (or dropped).
+ */
+function friendlyMessage(message: string): string {
+  const match = /^([a-z][A-Za-z0-9_.]*):\s+(\S[\s\S]*)$/.exec(message);
+
+  if (match === null) {
+    return message;
+  }
+
+  const label = FIELD_LABELS[match[1] ?? ''];
+  const rest = match[2] ?? message;
+
+  return label !== undefined ? `${label}: ${rest}` : rest;
 }
 
 /**

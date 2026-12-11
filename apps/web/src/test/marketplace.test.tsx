@@ -207,7 +207,7 @@ describe('customer marketplace', () => {
     expect(within(restaurants).queryByText('La Maestranza Burgers')).toBeNull();
   });
 
-  it('filters restaurants by available product name and keeps popular dishes untouched', async () => {
+  it('filters restaurants and popular dishes by the search text', async () => {
     mockFetch(catalogResponse);
     renderApp('/');
 
@@ -221,7 +221,20 @@ describe('customer marketplace', () => {
     expect(within(restaurants).queryByText('La Maestranza Burgers')).toBeNull();
 
     const products = screen.getByRole('region', { name: 'Platos Populares' });
-    expect(within(products).getByText('Doble Smash Cheddar Bacon')).toBeInTheDocument();
+    expect(within(products).queryByText('Doble Smash Cheddar Bacon')).toBeNull();
+  });
+
+  it('says there are no dishes when the search matches none', async () => {
+    mockFetch(catalogResponse);
+    renderApp('/');
+
+    await screen.findByRole('region', { name: 'Restaurantes' });
+    const searchInput = screen.getByRole('searchbox', { name: /buscar restaurante o plato/i });
+
+    await userEvent.type(searchInput, 'zzzz');
+
+    const products = screen.getByRole('region', { name: 'Platos Populares' });
+    expect(within(products).getByText('Sin platos para tu búsqueda')).toBeInTheDocument();
   });
 
   it('does not match restaurants for unavailable products', async () => {

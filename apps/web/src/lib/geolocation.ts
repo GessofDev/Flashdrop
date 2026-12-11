@@ -33,23 +33,33 @@ const LOCATION_TIMEOUT_MS = 10_000;
  * It carries the message the form shows: the customer always keeps the
  * fallback (the geocoding of the address typed) available.
  */
+export type LocationErrorCode = 'denied' | 'timeout' | 'unavailable' | 'insecure';
+
+/** Message shown when the page is not served over HTTPS. */
+export const LOCATION_INSECURE_MESSAGE =
+  'La ubicación solo funciona con conexión segura (HTTPS).';
+
 export class LocationError extends Error {
-  constructor(message: string) {
+  /** Why the location could not be read. */
+  readonly code: LocationErrorCode;
+
+  constructor(message: string, code: LocationErrorCode = 'unavailable') {
     super(message);
 
+    this.code = code;
     this.name = 'LocationError';
   }
 }
 
 /** Message of the failure the browser reports with its error code. */
-function messageForErrorCode(code: number | undefined): string {
+function errorForCode(code: number | undefined): LocationError {
   switch (code) {
     case 1:
-      return LOCATION_DENIED_MESSAGE;
+      return new LocationError(LOCATION_DENIED_MESSAGE, 'denied');
     case 3:
-      return LOCATION_TIMEOUT_MESSAGE;
+      return new LocationError(LOCATION_TIMEOUT_MESSAGE, 'timeout');
     default:
-      return LOCATION_UNAVAILABLE_MESSAGE;
+      return new LocationError(LOCATION_UNAVAILABLE_MESSAGE, 'unavailable');
   }
 }
 
@@ -65,8 +75,14 @@ export function requestBrowserLocation(): Promise<Coordinates> {
     const geolocation =
       typeof navigator === 'undefined' ? undefined : navigator.geolocation;
 
+    // Browsers block the location on pages that are not served over HTTPS.
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      reject(new LocationError(LOCATION_INSECURE_MESSAGE, 'insecure'));
+      return;
+    }
+
     if (geolocation === undefined) {
-      reject(new LocationError(LOCATION_UNAVAILABLE_MESSAGE));
+      reject(new LocationError(LOCATION_UNAVAILABLE_MESSAGE, 'unavailable'));
       return;
     }
 
@@ -78,7 +94,7 @@ export function requestBrowserLocation(): Promise<Coordinates> {
         });
       },
       (cause) => {
-        reject(new LocationError(messageForErrorCode(cause.code)));
+        reject(errorForCode(cause.code));
       },
       { enableHighAccuracy: false, timeout: LOCATION_TIMEOUT_MS, maximumAge: 0 },
     );

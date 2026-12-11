@@ -13,6 +13,9 @@ const INPUT_CLASSES =
 
 const MIN_PASSWORD_LENGTH = 10;
 
+/** Same shape the registration asks for: something@something.something. */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /** Translate an unknown failure into the notice of the form. */
 function toApiError(cause: unknown): ApiError {
   if (cause instanceof ApiError) {
@@ -52,6 +55,15 @@ function RequestLinkForm() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
+
+    if (!EMAIL_PATTERN.test(email.trim())) {
+      setError(
+        new ApiError('Revisa el correo: no parece válido.', { status: 400, kind: 'badRequest' }),
+      );
+
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
 

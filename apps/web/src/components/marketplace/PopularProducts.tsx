@@ -17,6 +17,8 @@ export interface PopularProductsProps {
   closedRestaurantIds: Set<number>;
   /** Add a dish to the cart. */
   onAdd: (product: ProductResponse) => void;
+  /** Text shown when there is no dish to show; defaults to the catalog one. */
+  emptyMessage?: string;
 }
 
 /**
@@ -33,6 +35,7 @@ export function PopularProducts({
   restaurantNames,
   closedRestaurantIds,
   onAdd,
+  emptyMessage = 'Todavía no hay platos disponibles',
 }: PopularProductsProps) {
   return (
     <section aria-labelledby="marketplace-products-title" className="flex flex-col gap-4">
@@ -49,7 +52,7 @@ export function PopularProducts({
         <Skeleton label="Cargando platos" blocks={3} height="h-64" />
       ) : products.length === 0 ? (
         <p className="rounded-container border border-dashed border-border bg-surface p-6 text-center text-sm text-foreground-secondary">
-          Todavía no hay platos disponibles
+          {emptyMessage}
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

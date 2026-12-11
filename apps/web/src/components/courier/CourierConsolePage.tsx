@@ -19,6 +19,15 @@ import { RouteIncidentForm } from './RouteIncidentForm';
 import type { RouteIncidentMode } from './RouteIncidentForm';
 import { useCourierRoutes } from './useCourierRoutes';
 
+/** Message for the courier; the ones of the customer talk about typing an address. */
+function courierLocationMessage(error: LocationError): string {
+  if (error.code === 'insecure') {
+    return error.message;
+  }
+
+  return 'No pudimos obtener tu ubicación. Revisa el permiso de ubicación del navegador.';
+}
+
 function actionLabelFor(transition: 'Retirado' | 'Entregado'): string {
   return transition === 'Retirado' ? 'Confirmar retiro' : 'Confirmar entrega';
 }
@@ -83,11 +92,14 @@ export function CourierConsolePage() {
       setLocationError(null);
       setLocationStatus(`Ubicación enviada (${formatOrderDate(new Date().toISOString())})`);
     } catch (cause: unknown) {
-      const message =
-        cause instanceof LocationError
-          ? cause.message
-          : asApiError(cause).message;
-      setLocationError(message);
+      if (cause instanceof LocationError) {
+        // Nothing is being shared: stop the loop so the button tells the truth.
+        setSharingLocation(false);
+        setLocationStatus(null);
+        setLocationError(courierLocationMessage(cause));
+      } else {
+        setLocationError(asApiError(cause).message);
+      }
     }
   }, []);
 
@@ -294,7 +306,11 @@ export function CourierConsolePage() {
             }}
             className="inline-flex items-center justify-center rounded-control border border-border bg-surface-hover px-3.5 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-border/40 focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
           >
-            {sharingLocation ? 'Detener ubicación en vivo' : 'Compartir ubicación en vivo'}
+            {sharingLocation
+              ? locationStatus === null
+                ? 'Obteniendo ubicación...'
+                : 'Detener ubicación en vivo'
+              : 'Compartir ubicación en vivo'}
           </button>
         </section>
       ) : null}
