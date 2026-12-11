@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Consultas nuevas de la lista de pedidos y del vencimiento de pagos, contra PostgreSQL real con las
- * migraciones reales (incluida V17).
+ * migraciones reales (incluida V18).
  */
 class OrderListAndPaymentExpiryDbTest extends PostgresIntegrationTestSupport {
 
