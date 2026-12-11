@@ -77,7 +77,7 @@ export const COURIER_ROUTES = [
     deliveryAddress: 'El Bosque Norte 230, Las Condes',
     distanceKm: 2.2,
     estimatedMinutes: 24,
-    status: 'ASSIGNED',
+    status: 'Asignado',
     createdAt: '2026-10-28T22:15:00Z',
     code: 'FD-50',
     receptionMode: 'NORMAL',

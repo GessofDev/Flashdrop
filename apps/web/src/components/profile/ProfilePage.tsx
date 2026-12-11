@@ -102,7 +102,8 @@ export function ProfilePage() {
     }
   };
 
-  const roles = profile?.roles ?? [];
+  // The server sends the roles as `Cliente`, the session as `CLIENTE`: compare without case.
+  const roles = (profile?.roles ?? []).map((role) => role.toUpperCase());
   const fullName = profile ? `${profile.name} ${profile.lastName}`.trim() : '';
 
   return (

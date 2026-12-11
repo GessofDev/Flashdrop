@@ -177,7 +177,7 @@ describe('checkout with the destination coordinates', () => {
 
     expect(orderCall?.body).toEqual({
       address: 'Av. Pedro de Valdivia 1234',
-      payment_method: 'Efectivo',
+      payment_method: 'Tarjeta',
       latitude: -33.44,
       longitude: -70.66,
       items: [{ product_id: 10, quantity: 1 }],
@@ -225,7 +225,7 @@ describe('checkout with the destination coordinates', () => {
 
     expect(orderCall?.body).toEqual({
       address: 'Av. Pedro de Valdivia 1234, Providencia',
-      payment_method: 'Efectivo',
+      payment_method: 'Tarjeta',
       latitude: -33.45,
       longitude: -70.66,
       items: [{ product_id: 10, quantity: 1 }],
@@ -351,7 +351,7 @@ describe('checkout with the destination coordinates', () => {
 
     expect(orderCall?.body).toEqual({
       address: 'Av. Pedro de Valdivia 1234',
-      payment_method: 'Efectivo',
+      payment_method: 'Tarjeta',
       items: [{ product_id: 10, quantity: 1 }],
     });
     expect(orderCall?.body).not.toHaveProperty('latitude');

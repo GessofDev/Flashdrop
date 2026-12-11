@@ -44,7 +44,7 @@ export function MarketplaceHero({
           Pide en minutos con FlashDrop Chile
         </h1>
         <p className="max-w-xl text-sm text-foreground-secondary">
-          Arma tu pedido con los locales del catálogo, declara cómo quieres pagar y confirma el
+          Arma tu pedido con los locales del catálogo, paga con tarjeta y confirma el
           despacho desde la misma app.
         </p>
         <ul className="flex flex-wrap items-center gap-2 pt-2">

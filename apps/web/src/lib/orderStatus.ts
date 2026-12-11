@@ -75,3 +75,22 @@ export function isDeliveredStatus(status: string): boolean {
 export function isKnownOrderStatus(status: string): boolean {
   return status.trim().toLowerCase() in COMPLETED_STEPS_BY_STATUS;
 }
+
+/**
+ * Whether the order is over: delivered, cancelled or rejected.
+ *
+ * A closed order has no live route to follow, even when the backend sends no
+ * cancellation date (the courier can cancel after pickup without one).
+ */
+export function isClosedOrderStatus(status: string): boolean {
+  const key = status.trim().toLowerCase();
+
+  return key === 'entregado' || key === 'cancelado' || key === 'rechazado';
+}
+
+/** Whether the customer can still cancel the order by himself. */
+export function isCancellableByCustomer(status: string): boolean {
+  const key = status.trim().toLowerCase();
+
+  return key === 'pendiente de pago' || key === 'nuevo pedido';
+}

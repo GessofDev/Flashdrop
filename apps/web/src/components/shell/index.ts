@@ -8,7 +8,6 @@ export { RoleSwitcher } from './RoleSwitcher';
 export type { RoleSwitcherProps } from './RoleSwitcher';
 export { ShellFooter } from './ShellFooter';
 export type { ShellFooterProps } from './ShellFooter';
-export { ROLE_LABELS, ROLE_TELEMETRY, SHELL_CONTEXT } from './shellConfig';
-export type { ShellContext } from './shellConfig';
+export { ROLE_LABELS } from './shellConfig';
 export { TopBar } from './TopBar';
 export type { TopBarProps } from './TopBar';

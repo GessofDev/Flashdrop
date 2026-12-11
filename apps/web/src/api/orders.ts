@@ -16,10 +16,13 @@ import type {
 /**
  * Payment methods accepted by `orders-service`.
  *
- * They are the values of its `PaymentMethod` enum; the checkout only declares
- * one of them, because the app does not integrate a payment gateway.
+ * The backend only accepts `Tarjeta` for now; the other values of its
+ * `PaymentMethod` enum are not offered until they are enabled.
  */
-export const PAYMENT_METHODS = ['Efectivo', 'Tarjeta', 'Transferencia'] as const;
+export const PAYMENT_METHODS = ['Tarjeta'] as const;
+
+/** Deadline of the listing of orders, in milliseconds. */
+const ORDER_LIST_TIMEOUT_MS = 60_000;
 
 /**
  * View the backend filters the listing by.
@@ -61,6 +64,9 @@ export const ordersApi = {
       method: 'GET',
       responseShape: 'envelope',
       query: { view },
+      // A store with a long history gets every order in one answer, which can take
+      // longer than the default deadline: waiting longer beats an empty board.
+      timeoutMs: ORDER_LIST_TIMEOUT_MS,
     }).then((answer) => asList<OrderListItem>(answer));
   },
 
@@ -130,11 +136,15 @@ export const ordersApi = {
    * status, the ownership of the order and the transition from the current
    * status. The client only sends the status it means.
    */
-  updateOrderStatus(orderId: string, status: string): Promise<void> {
+  updateOrderStatus(
+    orderId: string,
+    status: string,
+    reason?: { reasonCode: string; reasonText?: string },
+  ): Promise<void> {
     return request<null>({
       path: `/api/orders/${orderId}/status`,
       method: 'PUT',
-      body: { status },
+      body: reason === undefined ? { status } : { status, ...reason },
       responseShape: 'envelope',
     }).then(() => undefined);
   },
@@ -224,6 +234,21 @@ export const ordersApi = {
       method: 'POST',
       responseShape: 'envelope',
     });
+  },
+
+  /**
+   * `POST /api/payments/fake/{id}/resolve` — resolves the simulated payment.
+   *
+   * It is the call the mobile app makes while there is no payment gateway:
+   * the backend only lets the customer who owns the order resolve it.
+   */
+  resolveFakePayment(transactionId: string, outcome: 'APPROVED' | 'REJECTED'): Promise<void> {
+    return request<null>({
+      path: `/api/payments/fake/${encodeURIComponent(transactionId)}/resolve`,
+      method: 'POST',
+      body: { outcome },
+      responseShape: 'envelope',
+    }).then(() => undefined);
   },
 
   /**

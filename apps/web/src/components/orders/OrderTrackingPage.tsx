@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { ApiError, asApiError, ordersApi } from '@/api';
@@ -6,8 +6,9 @@ import type { OrderDetail } from '@/api';
 import { routePaths } from '@/app/routePaths';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Skeleton } from '@/components/ui';
-import { isDeliveredStatus } from '@/lib/orderStatus';
+import { isCancellableByCustomer, isClosedOrderStatus, isDeliveredStatus } from '@/lib/orderStatus';
 
+import { CancelOrderControl } from './CancelOrderControl';
 import { CourierCard } from './CourierCard';
 import { GuaranteeCard } from './GuaranteeCard';
 import { LiveRouteMap } from './LiveRouteMap';
@@ -86,6 +87,22 @@ export function OrderTrackingPage() {
     };
   }, [orderId]);
 
+  /** Reloads the order without the skeleton, after the payment changed its status. */
+  const refreshOrder = useCallback(() => {
+    if (orderId.length === 0) {
+      return;
+    }
+
+    ordersApi
+      .getOrder(orderId)
+      .then((order) => {
+        setState({ order, error: null, loading: false });
+      })
+      .catch(() => {
+        // The panel keeps what it already shows; the next visit reloads it.
+      });
+  }, [orderId]);
+
   const order = state.order;
 
   return (
@@ -120,6 +137,10 @@ export function OrderTrackingPage() {
             </div>
 
             <OrderStepper status={order.status} />
+
+            {isCancellableByCustomer(order.status) ? (
+              <CancelOrderControl orderId={order.id} onCancelled={refreshOrder} />
+            ) : null}
           </section>
 
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -127,7 +148,7 @@ export function OrderTrackingPage() {
               {order.route !== null ? (
                 order.route.id !== null &&
                 order.route.id !== undefined &&
-                !isDeliveredStatus(order.status) &&
+                !isClosedOrderStatus(order.status) &&
                 (order.cancelledAt === null || order.cancelledAt === undefined) ? (
                   <LiveRouteMap
                     routeId={order.route.id}
@@ -161,7 +182,7 @@ export function OrderTrackingPage() {
 
             <div className="flex flex-col gap-6 lg:col-span-5">
               <OrderReceptionPanel order={order} />
-              <OrderPaymentPanel orderId={order.id} />
+              <OrderPaymentPanel orderId={order.id} onPaymentResolved={refreshOrder} />
               <OrderSummary order={order} />
               <GuaranteeCard />
             </div>

@@ -100,6 +100,21 @@ export function MarketplacePage() {
     return names;
   }, [restaurants.data]);
 
+  // The search also narrows the dishes: by the name of the dish or of its local.
+  const visibleProducts = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+
+    if (term === '') {
+      return availableProducts;
+    }
+
+    return availableProducts.filter(
+      (product) =>
+        product.name.toLowerCase().includes(term) ||
+        (restaurantNames.get(product.restaurantId) ?? '').toLowerCase().includes(term),
+    );
+  }, [availableProducts, restaurantNames, searchTerm]);
+
   const closedRestaurantIds = useMemo(
     () =>
       new Set(
@@ -184,7 +199,10 @@ export function MarketplacePage() {
           ) : null}
 
           <PopularProducts
-            products={availableProducts}
+            products={visibleProducts}
+            emptyMessage={
+              searchTerm.trim() !== '' ? 'Sin platos para tu búsqueda' : undefined
+            }
             loading={products.loading}
             error={products.error}
             restaurantNames={restaurantNames}

@@ -26,6 +26,7 @@ export function nextCourierTransition(
 
   switch (routeStatusKey(routeStatus)) {
     case 'ASSIGNED':
+    case 'ASIGNADO':
     case 'RETIRAR_PEDIDO':
     case 'LISTO_PARA_RETIRO':
       return 'Retirado';
@@ -39,4 +40,17 @@ export function nextCourierTransition(
 /** Whether a route belongs to the completed-delivery history. */
 export function isCompletedCourierRoute(routeStatus: string): boolean {
   return routeStatusKey(routeStatus) === 'ENTREGADO';
+}
+
+/**
+ * Whether a route died with its order (`Cancelado` or `Rechazado`).
+ *
+ * There is nothing left to deliver, so the route is neither an active route
+ * nor a completed delivery. A route the courier releases goes back to
+ * `Pendiente` and stays active for someone to take it again.
+ */
+export function isVoidedCourierRoute(routeStatus: string): boolean {
+  const key = routeStatusKey(routeStatus);
+
+  return key === 'CANCELADO' || key === 'RECHAZADO';
 }

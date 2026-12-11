@@ -25,7 +25,10 @@ export function CategoryChips({ categories, selectedId, onSelect }: CategoryChip
     ].join(' ');
 
   return (
-    <section aria-labelledby="marketplace-categories-title" className="flex flex-col gap-3">
+    <section
+      aria-labelledby="marketplace-categories-title"
+      className="flex min-w-0 max-w-full flex-col gap-3"
+    >
       <h2
         id="marketplace-categories-title"
         className="font-display text-xl font-bold tracking-tight text-foreground"

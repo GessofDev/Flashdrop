@@ -80,7 +80,7 @@ describe('store catalog management', () => {
     expect(within(unavailableRow).getByText('Agotado')).toBeInTheDocument();
     expect(within(table).getByRole('button', { name: 'Editar Doble Smash Cheddar Bacon' })).toBeInTheDocument();
     expect(within(table).getByRole('button', { name: 'Duplicar Doble Smash Cheddar Bacon' })).toBeInTheDocument();
-    expect(within(table).getByRole('button', { name: 'Eliminar Doble Smash Cheddar Bacon' })).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: 'Quitar Doble Smash Cheddar Bacon del menú' })).toBeInTheDocument();
   });
 
   it('updates availability with a full product replacement and follows the backend response', async () => {
@@ -403,7 +403,7 @@ describe('store catalog management', () => {
     renderApp(CATALOG_PATH);
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Eliminar Doble Smash Cheddar Bacon' }),
+      await screen.findByRole('button', { name: 'Quitar Doble Smash Cheddar Bacon del menú' }),
     );
 
     await waitFor(() =>
@@ -411,7 +411,7 @@ describe('store catalog management', () => {
     );
     expect(await screen.findByText('Tu catálogo está vacío')).toBeInTheDocument();
     expect(window.confirm).toHaveBeenCalledWith(
-      '¿Eliminar “Doble Smash Cheddar Bacon” del catálogo?',
+      '¿Quitar “Doble Smash Cheddar Bacon” del menú? Los clientes dejarán de verlo. Puedes volver a activarlo cuando quieras.',
     );
   });
 

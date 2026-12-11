@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { ApiError, authApi } from '@/api';
 import type { LoginRequest, RegisterRequest } from '@/api';
 import { ROLE_HOME } from '@/app/roleRoutes';
+import { routePaths } from '@/app/routePaths';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { FlashDropMark } from '@/components/shell/FlashDropMark';
 import { Button } from '@/components/ui';
@@ -233,9 +234,12 @@ export function LoginPage() {
                   de Protección de Datos Personales de Chile.
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <a className="font-semibold text-primary hover:text-primary-hover" href="#">
-                    ¿No tienes local o moto? Postula como Partner
-                  </a>
+                  <span className="text-foreground-secondary">
+                    ¿No tienes local o moto? Postula como Partner{' '}
+                    <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-foreground-secondary">
+                      Próximamente
+                    </span>
+                  </span>
                   <span className="text-foreground-secondary">Mesa Central: +56 2 2914 8000</span>
                 </div>
               </div>
@@ -257,12 +261,12 @@ export function LoginPage() {
             <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs">Gran Concepción</span>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-sm text-foreground-secondary">
-            <a className="hover:text-primary" href="#">
+            <Link className="hover:text-primary" to={routePaths.terms}>
               Términos y Condiciones
-            </a>
-            <a className="hover:text-primary" href="#">
+            </Link>
+            <Link className="hover:text-primary" to={routePaths.privacy}>
               Política de Privacidad
-            </a>
+            </Link>
             <span>© 2025 FlashDrop SpA</span>
           </div>
         </div>

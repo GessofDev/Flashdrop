@@ -9,7 +9,9 @@ import type { Role } from '@/session';
 
 import { FlashDropMark } from './FlashDropMark';
 import { RoleSwitcher } from './RoleSwitcher';
-import { ROLE_LABELS, ROLE_TELEMETRY, SHELL_CONTEXT } from './shellConfig';
+import { useStoreContext } from '@/components/store';
+
+import { ROLE_LABELS } from './shellConfig';
 
 export interface TopBarProps {
   /** Role the user is working on. */
@@ -43,7 +45,8 @@ function initials(name: string): string {
 export function TopBar({ role }: TopBarProps) {
   const { session, tokens, setActiveRole, logout } = useSession();
   const navigate = useNavigate();
-  const context = SHELL_CONTEXT[role];
+  const { selectedStore } = useStoreContext();
+  const activeStoreName = role === 'RESTAURANTE' ? (selectedStore?.name ?? null) : null;
   const roles = session?.roles ?? [];
 
   const handleSwitch = (next: Role): void => {
@@ -70,7 +73,7 @@ export function TopBar({ role }: TopBarProps) {
 
   return (
     <header className="border-b border-border bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex h-[68px] w-full max-w-app items-center justify-between gap-4 px-4 md:px-8">
+      <div className="mx-auto flex min-h-[68px] w-full max-w-app flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 md:px-8">
         <div className="flex items-center gap-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-control bg-primary text-white shadow-card">
             <FlashDropMark className="h-5 w-5" />
@@ -83,24 +86,17 @@ export function TopBar({ role }: TopBarProps) {
           </span>
         </div>
 
-        <RoleSwitcher activeRole={role} roles={roles} onSelect={handleSwitch} />
+        <div className="order-last flex w-full justify-center sm:order-none sm:w-auto">
+          <RoleSwitcher activeRole={role} roles={roles} onSelect={handleSwitch} />
+        </div>
 
         <div className="flex items-center gap-4">
-          <div className="hidden items-center gap-2 lg:flex">
-            <span className="flex items-center gap-2 rounded-control bg-surface-hover px-3 py-1.5 text-xs">
+          {activeStoreName !== null ? (
+            <span className="hidden items-center gap-2 rounded-control bg-surface-hover px-3 py-1.5 text-xs lg:flex">
               <span className="label-code text-foreground-muted">Local</span>
-              <span className="font-semibold text-foreground">{context.local}</span>
+              <span className="font-semibold text-foreground">{activeStoreName}</span>
             </span>
-            <span className="flex items-center gap-2 rounded-control bg-surface-hover px-3 py-1.5 text-xs">
-              <span className="label-code text-foreground-muted">Proveedor</span>
-              <span className="font-semibold text-foreground">{context.provider}</span>
-            </span>
-          </div>
-
-          <div className="hidden items-center gap-2 rounded-full bg-surface-hover px-3 py-1.5 text-xs font-medium text-foreground md:flex">
-            <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
-            <span>{ROLE_TELEMETRY[role]}</span>
-          </div>
+          ) : null}
 
           <div className="flex items-center gap-3">
             {roles.includes('CLIENTE') &&

@@ -166,8 +166,7 @@ export function CheckoutForm({
           ))}
         </select>
         <p className="text-xs text-foreground-muted">
-          El método de pago es declarativo: el pedido registra tu preferencia y todavía no se
-          procesa ningún cobro.
+          El pago se realiza al confirmar el pedido, desde su seguimiento.
         </p>
       </div>
 

@@ -67,10 +67,9 @@ export function ProfilePhoto({ onPhotoChange }: ProfilePhotoProps) {
           showPhoto(blob);
         }
       })
-      .catch((cause: unknown) => {
-        if (active) {
-          setError(asApiError(cause));
-        }
+      .catch(() => {
+        // Reading the photo of the profile is not an error of the user: without a
+        // readable photo the block shows no picture. Errors are for upload and removal.
       });
 
     return () => {

@@ -15,10 +15,13 @@
 const ROUTE_STATUS_LABELS: Readonly<Record<string, string>> = {
   PENDIENTE: 'Pendiente',
   ASSIGNED: 'Asignado',
+  ASIGNADO: 'Asignado',
   RETIRAR_PEDIDO: 'Listo para retiro',
   LISTO_PARA_RETIRO: 'Listo para retiro',
   EN_CAMINO: 'En camino',
   ENTREGADO: 'Entregado',
+  CANCELADO: 'Cancelado',
+  RECHAZADO: 'Rechazado',
 };
 
 /** Key of a status, whatever the spelling the backend used. */

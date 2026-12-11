@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 
-import { asApiError, storeCatalogApi } from '@/api';
-import type { ApiError, CategoryResponse, OwnerProductPayload, ProductResponse } from '@/api';
+import { ApiError, asApiError, storeCatalogApi } from '@/api';
+import type { CategoryResponse, OwnerProductPayload, ProductResponse } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { CatalogImage } from '@/components/marketplace';
 import { Button } from '@/components/ui';
@@ -29,6 +29,9 @@ interface FormValues {
   /** Key of the object of the picture uploaded in this session. */
   imageObjectKey: string | null;
 }
+
+/** Types of file the catalog accepts as the picture of a product. */
+const ACCEPTED_IMAGE_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 
 const INPUT_CLASSES =
   'h-10 w-full rounded-control border border-border bg-surface px-3 text-sm text-foreground placeholder:text-foreground-muted';
@@ -156,6 +159,18 @@ export function ProductFormDialog({
     const file = event.target.files?.[0];
 
     if (file === undefined) {
+      return;
+    }
+
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+      event.target.value = '';
+      setUploadError(
+        new ApiError('Selecciona una imagen JPEG, PNG o WebP.', {
+          status: 400,
+          kind: 'badRequest',
+        }),
+      );
+
       return;
     }
 

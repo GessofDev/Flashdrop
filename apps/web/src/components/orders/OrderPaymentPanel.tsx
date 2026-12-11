@@ -100,6 +100,29 @@ function isPendingPaymentOrder(orderStatus: string): boolean {
 export interface OrderPaymentPanelProps {
   /** Id of the order whose payment is shown. */
   orderId: string;
+  /** Called after the simulated payment was resolved, so the order can reload. */
+  onPaymentResolved?: () => void;
+}
+
+/** Scheme of the simulated payment session of the backend. */
+const FAKE_PAYMENT_SCHEME = 'fake://';
+
+/**
+ * Id of the transaction of a simulated payment session, or `null` when the
+ * url is not one (a real gateway url is never resolved from the app).
+ */
+function fakeTransactionId(paymentUrl: string | null): string | null {
+  if (paymentUrl === null || !paymentUrl.startsWith(FAKE_PAYMENT_SCHEME)) {
+    return null;
+  }
+
+  const id = paymentUrl
+    .slice(FAKE_PAYMENT_SCHEME.length)
+    .split('/')
+    .filter((part) => part.length > 0)
+    .pop();
+
+  return id !== undefined && id.length > 0 ? id : null;
 }
 
 interface PaymentDetailsProps {
@@ -163,8 +186,11 @@ function PaymentDetails({ statusName, paymentId, expiresAt }: PaymentDetailsProp
  * there is no payment gateway behind it, so the app shows the state and the
  * deadline, never a link to pay.
  */
-export function OrderPaymentPanel({ orderId }: OrderPaymentPanelProps) {
+export function OrderPaymentPanel({ orderId, onPaymentResolved }: OrderPaymentPanelProps) {
   const [state, setState] = useState<PaymentPanelState>(INITIAL_STATE);
+  const [resolving, setResolving] = useState(false);
+  const [resolveError, setResolveError] = useState<ApiError | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -199,7 +225,7 @@ export function OrderPaymentPanel({ orderId }: OrderPaymentPanelProps) {
     return () => {
       active = false;
     };
-  }, [orderId]);
+  }, [orderId, reloadKey]);
 
   const retry = useCallback(() => {
     setState((previous) => ({ ...previous, retrying: true, retryError: null }));
@@ -221,6 +247,29 @@ export function OrderPaymentPanel({ orderId }: OrderPaymentPanelProps) {
   const payment = state.payment;
   const opened = state.opened;
 
+  const transactionId = fakeTransactionId(opened?.paymentUrl ?? payment?.paymentUrl ?? null);
+
+  const resolvePayment = (outcome: 'APPROVED' | 'REJECTED'): void => {
+    if (transactionId === null) {
+      return;
+    }
+
+    setResolving(true);
+    setResolveError(null);
+
+    ordersApi
+      .resolveFakePayment(transactionId, outcome)
+      .then(() => {
+        setResolving(false);
+        setReloadKey((key) => key + 1);
+        onPaymentResolved?.();
+      })
+      .catch((cause: unknown) => {
+        setResolving(false);
+        setResolveError(asApiError(cause));
+      });
+  };
+
   // The attempt the customer sees is the open one: the retry leaves an open
   // payment behind, so it replaces the last attempt the backend reported.
   const statusName = opened !== null ? 'PENDIENTE' : (payment?.paymentStatus ?? null);
@@ -234,6 +283,7 @@ export function OrderPaymentPanel({ orderId }: OrderPaymentPanelProps) {
     typeof statusName === 'string' && statusName.trim().toUpperCase() === 'PENDIENTE';
 
   const canRetry = isPendingPaymentOrder(orderStatus) && !paymentOpen && !state.retrying;
+  const canSimulate = paymentOpen && transactionId !== null;
 
   return (
     <section
@@ -256,9 +306,42 @@ export function OrderPaymentPanel({ orderId }: OrderPaymentPanelProps) {
             expiresAt={expiresAt}
           />
 
-          <p className="text-sm text-foreground-secondary">
-            El estado y el plazo los informa el backend. La app no abre ningún enlace de pago.
-          </p>
+          {canSimulate ? (
+            <div
+              role="group"
+              aria-label="Pago de prueba"
+              className="flex flex-col gap-3 rounded-container border border-dashed border-border bg-surface-muted p-4"
+            >
+              <p className="text-sm font-semibold text-foreground">Pago de prueba</p>
+              <p className="text-sm text-foreground-secondary">
+                Todavía no hay una pasarela de pago real. Elige el resultado del pago para
+                continuar con el pedido.
+              </p>
+              {resolveError !== null ? <ApiErrorNotice error={resolveError} /> : null}
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={resolving}
+                  onClick={() => resolvePayment('APPROVED')}
+                >
+                  Aprobar pago
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={resolving}
+                  onClick={() => resolvePayment('REJECTED')}
+                >
+                  Rechazar pago
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-foreground-secondary">
+              El estado y el plazo del pago los informa el servidor.
+            </p>
+          )}
 
           {state.retryError !== null ? (
             <ApiErrorNotice error={state.retryError} />

@@ -14,6 +14,7 @@ import type { Role } from '@/session';
 import { KitchenColumn } from './KitchenColumn';
 import { KitchenOrderCard } from './KitchenOrderCard';
 import { OrderDetailDrawer } from './OrderDetailDrawer';
+import { RejectOrderDialog } from './RejectOrderDialog';
 
 interface KitchenState {
   /** Orders the backend answered with. */
@@ -92,6 +93,8 @@ export function KitchenBoardPage() {
   const [muted, setMuted] = useState(false);
   const [chime] = useState<KitchenChime>(() => createKitchenChime());
   const [reloadToken, setReloadToken] = useState(0);
+  const [rejectTarget, setRejectTarget] = useState<OrderListItem | null>(null);
+  const [rejectError, setRejectError] = useState<ApiError | null>(null);
 
   const now = useNow();
   const mounted = useRef(true);
@@ -145,7 +148,9 @@ export function KitchenBoardPage() {
    */
   useEffect(() => {
     for (const order of state.orders) {
-      if (requestedDetails.current.has(order.id)) {
+      // Closed orders are not on the board: reading their detail would flood the
+      // server when the store has a long history.
+      if (!isKitchenStatus(order.status) || requestedDetails.current.has(order.id)) {
         continue;
       }
 
@@ -213,6 +218,43 @@ export function KitchenBoardPage() {
       setPendingOrderId(null);
     }
   }, []);
+
+  const openRejectDialog = useCallback((order: OrderListItem) => {
+    setRejectError(null);
+    setRejectTarget(order);
+  }, []);
+
+  const closeRejectDialog = useCallback(() => {
+    setRejectError(null);
+    setRejectTarget(null);
+  }, []);
+
+  /** Reject an order with the reason the store gave. */
+  const reject = useCallback(
+    async (order: OrderListItem, reasonCode: string, reasonText: string | undefined) => {
+      setPendingOrderId(order.id);
+      setActionError(null);
+      setRejectError(null);
+      setNotice(null);
+
+      try {
+        await ordersApi.updateOrderStatus(order.id, 'Rechazado', {
+          reasonCode,
+          ...(reasonText !== undefined ? { reasonText } : {}),
+        });
+        setNotice(`Pedido ${order.code} rechazado`);
+        setRejectTarget(null);
+        setOpenOrderId(null);
+        setReloadToken((token) => token + 1);
+      } catch (cause: unknown) {
+        // The dialog stays open with what the store wrote, so it can try again.
+        setRejectError(asApiError(cause));
+      } finally {
+        setPendingOrderId(null);
+      }
+    },
+    [],
+  );
 
   /**
    * The shortcut of the keyboard: the space key advances the selected card.
@@ -384,6 +426,7 @@ export function KitchenBoardPage() {
                       onAdvance={(targetOrder, target) => {
                         void advance(targetOrder, target);
                       }}
+                      onReject={openRejectDialog}
                     />
                   ))
                 )}
@@ -410,7 +453,20 @@ export function KitchenBoardPage() {
         onAdvance={(targetOrder, target) => {
           void advance(targetOrder, target);
         }}
+        onReject={openRejectDialog}
       />
+
+      {rejectTarget !== null ? (
+        <RejectOrderDialog
+          order={rejectTarget}
+          pending={pendingOrderId === rejectTarget.id}
+          error={rejectError}
+          onConfirm={(code, text) => {
+            void reject(rejectTarget, code, text);
+          }}
+          onClose={closeRejectDialog}
+        />
+      ) : null}
     </div>
   );
 }

@@ -188,3 +188,8 @@ export function completedKitchenMilestones(status: string): number {
       return 0;
   }
 }
+
+/** Whether the order waits for the store to accept it (`Nuevo pedido`). */
+export function isAwaitingAcceptance(status: string): boolean {
+  return status.trim().toLowerCase() === 'nuevo pedido';
+}

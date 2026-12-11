@@ -1,3 +1,7 @@
+import { Link } from 'react-router-dom';
+
+import { routePaths } from '@/app/routePaths';
+import { APP_DOWNLOAD_URL } from '@/lib/appLinks';
 import type { Role } from '@/session';
 
 export interface ShellFooterProps {
@@ -23,13 +27,18 @@ function InstitutionalFooter() {
           <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs">Gran Concepción</span>
         </div>
         <div className="flex flex-wrap items-center gap-4 text-sm text-foreground-secondary">
-          <a className="hover:text-primary" href="#">
+          <Link className="hover:text-primary" to={routePaths.terms}>
             Términos y Condiciones
-          </a>
-          <a className="hover:text-primary" href="#">
+          </Link>
+          <Link className="hover:text-primary" to={routePaths.privacy}>
             Política de Privacidad
-          </a>
-          <a className="font-semibold text-primary hover:text-primary-hover" href="#">
+          </Link>
+          <a
+            className="font-semibold text-primary hover:text-primary-hover"
+            href={APP_DOWNLOAD_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             Descarga la App
           </a>
           <span>© 2025 FlashDrop SpA</span>

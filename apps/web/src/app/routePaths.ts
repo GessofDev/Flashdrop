@@ -27,6 +27,8 @@ export const routePaths = {
   admin: '/admin',
   login: '/login',
   passwordRecovery: '/recuperar-clave',
+  terms: '/terminos',
+  privacy: '/privacidad',
 } as const;
 
 export type RoutePath = (typeof routePaths)[keyof typeof routePaths];

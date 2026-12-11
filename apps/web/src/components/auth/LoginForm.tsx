@@ -118,17 +118,9 @@ export function LoginForm({ onSubmit, submitting }: LoginFormProps) {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-3">
-          <label className="text-sm font-semibold text-foreground" htmlFor="login-password">
-            Contraseña
-          </label>
-          <Link
-            className="text-xs font-semibold text-primary hover:text-primary-hover"
-            to={routePaths.passwordRecovery}
-          >
-            ¿Olvidaste tu contraseña?
-          </Link>
-        </div>
+        <label className="text-sm font-semibold text-foreground" htmlFor="login-password">
+          Contraseña
+        </label>
         <input
           id="login-password"
           name="password"
@@ -139,6 +131,12 @@ export function LoginForm({ onSubmit, submitting }: LoginFormProps) {
           onChange={(event) => setPassword(event.target.value)}
           className={INPUT_CLASSES}
         />
+        <Link
+          className="self-end text-xs font-semibold text-primary hover:text-primary-hover"
+          to={routePaths.passwordRecovery}
+        >
+          ¿Olvidaste tu contraseña?
+        </Link>
       </div>
 
       <label className="flex items-center gap-2.5 text-sm text-foreground">
