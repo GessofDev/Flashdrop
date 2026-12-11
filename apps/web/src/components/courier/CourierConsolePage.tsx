@@ -272,7 +272,7 @@ export function CourierConsolePage() {
         <Badge variant="info">{`Rutas activas: ${activeRoutes.length}`}</Badge>
       </header>
 
-      {actionError !== null ? (
+      {actionError !== null && codeRoute === null ? (
         <div className="mb-6">
           <ApiErrorNotice error={actionError} />
         </div>
@@ -397,6 +397,10 @@ export function CourierConsolePage() {
                   setCodeRoute(null);
                 }}
               />
+            ) : null}
+
+            {codeRoute !== null && actionError !== null ? (
+              <ApiErrorNotice error={actionError} />
             ) : null}
           </section>
 
