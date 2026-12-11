@@ -176,6 +176,20 @@ class VerifyDeliveryCodeUseCaseTest {
     }
 
     @Test
+    void agotadoElSegundoCodigo_guardaElMotivoYLaFechaDeLaCancelacion() {
+        Order order = givenOrder(ReceptionMode.SEGURO, OrderStatus.RETIRADO);
+        order.setDeliveryCodeVersion(2);
+        order.setDeliveryCodeAttempts(2);
+        givenCourier();
+        givenCodeIs(SECRET_CODE);
+
+        useCase.execute(ORDER_ID, "111111", REPARTIDOR, USER_ID);
+
+        verify(orderRepository).recordCancellationReason(eq(ORDER_ID),
+                eq(cl.flashdrop.orders.domain.model.CancellationReason.CODIGO_AGOTADO), eq(null), any());
+    }
+
+    @Test
     void agotadoElSegundoCodigo_registraOperacionDeAuditoriaConMotivo() {
         DeliveryOperationRepositoryPort opRepo = mock(DeliveryOperationRepositoryPort.class);
         VerifyDeliveryCodeUseCase customUseCase = new VerifyDeliveryCodeUseCase(

@@ -79,7 +79,7 @@ El CRUD owner deriva el restaurante desde el `sub` del JWT: nunca confia en un
 producto como no disponible; el listado owner incluye inactivos y el catalogo
 publico solo devuelve productos activos.
 
-El upload acepta JPEG, PNG o WebP de hasta 5 MB y retorna:
+El upload acepta JPEG, PNG o WebP de hasta 2 MB y retorna:
 
 ```json
 {

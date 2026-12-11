@@ -77,7 +77,7 @@ class UploadProductImageUseCaseTest {
         verify(productImageStorage).store(image, "image/webp", "webp");
     }
 
-    /** Plan de pruebas §2.3: tamaño máximo "<= 5MB" — el límite exacto se acepta. */
+    /** Plan de pruebas §2.3: tamaño máximo "<= 2MB" — el límite exacto se acepta. */
     @Test
     void execute_fileOfExactlyFiveMegabytes_isAccepted() {
         byte[] image = new byte[UploadProductImageUseCase.MAX_IMAGE_BYTES];
@@ -110,7 +110,7 @@ class UploadProductImageUseCaseTest {
     }
 
     @Test
-    void execute_fileLargerThanFiveMegabytes_rejectsUpload() {
+    void execute_fileLargerThanTwoMegabytes_rejectsUpload() {
         byte[] oversized = new byte[UploadProductImageUseCase.MAX_IMAGE_BYTES + 1];
 
         PayloadTooLargeException exception = assertThrows(
@@ -118,6 +118,6 @@ class UploadProductImageUseCaseTest {
                 () -> useCase.execute(oversized, "image/jpeg")
         );
 
-        assertEquals("La imagen supera el limite de 5 MB", exception.getMessage());
+        assertEquals("La imagen supera el limite de 2 MB", exception.getMessage());
     }
 }

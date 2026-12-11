@@ -1,16 +1,21 @@
 package cl.flashdrop.orders.application;
 
+import cl.flashdrop.orders.domain.model.ClientInfo;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderItem;
 import cl.flashdrop.orders.domain.model.ProductInfo;
+import cl.flashdrop.orders.domain.model.RestaurantInfo;
 import cl.flashdrop.orders.domain.port.CatalogPort;
 import cl.flashdrop.orders.domain.port.ClientPort;
 import cl.flashdrop.orders.domain.port.DeliveryPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -65,6 +70,28 @@ public class OrderEnricher {
         order.setRoute(deliveryPort != null
                 ? deliveryPort.findRouteByOrderId(order.getId()).orElse(null)
                 : null);
+    }
+
+    /**
+     * Enriquece una lista de pedidos de una sola vez: cada local y cada cliente se consultan una vez
+     * por lista y no una vez por pedido. La ruta de entrega no se pide: la lista no la muestra
+     * (solo el detalle de un pedido la necesita).
+     */
+    public void enrichAll(Collection<Order> orders) {
+        if (orders == null || orders.isEmpty()) {
+            return;
+        }
+        Map<UUID, Optional<RestaurantInfo>> restaurants = new HashMap<>();
+        Map<UUID, Optional<ClientInfo>> clients = new HashMap<>();
+        for (Order order : orders) {
+            order.setRestaurantInfo(restaurants
+                    .computeIfAbsent(order.getRestaurantId(), catalogPort::findRestaurantById)
+                    .orElse(null));
+            order.setClientInfo(clients
+                    .computeIfAbsent(order.getClientId(), clientPort::findClientById)
+                    .orElse(null));
+            enrichMissingProductSnapshots(order);
+        }
     }
 
     private void enrichMissingProductSnapshots(Order order) {

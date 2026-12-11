@@ -20,6 +20,9 @@ public interface SpringDataOrderRepository extends JpaRepository<OrderEntity, Lo
     List<OrderEntity> findByClientId(Long clientId);
     List<OrderEntity> findByRestaurantId(Long restaurantId);
     List<OrderEntity> findByRestaurantIdAndStatusNot(Long restaurantId, String status);
+    List<OrderEntity> findByRestaurantIdAndStatusNotOrderByCreatedAtDesc(Long restaurantId, String status);
+    List<OrderEntity> findByRestaurantIdAndStatusInOrderByCreatedAtDesc(Long restaurantId, Collection<String> statuses);
+    List<OrderEntity> findByClientIdOrderByCreatedAtDesc(Long clientId);
     Optional<OrderEntity> findByClientIdAndIdempotencyKey(Long clientId, String idempotencyKey);
     List<OrderEntity> findByDeliveryId(Long deliveryId);
     List<OrderEntity> findByIdIn(Collection<Long> ids);
@@ -58,6 +61,11 @@ public interface SpringDataOrderRepository extends JpaRepository<OrderEntity, Lo
             + "o.courierDueAt = :courierDueAt WHERE o.id = :id AND o.status = :expected")
     int markReadyForPickup(@Param("id") Long id, @Param("expected") String expected, @Param("status") String status,
                            @Param("now") OffsetDateTime now, @Param("courierDueAt") OffsetDateTime courierDueAt);
+
+    @Query("SELECT o FROM OrderEntity o WHERE o.status = :status AND o.paymentExpiresAt IS NOT NULL "
+            + "AND o.paymentExpiresAt <= :now ORDER BY o.paymentExpiresAt")
+    List<OrderEntity> findPaymentOverdue(@Param("status") String status, @Param("now") OffsetDateTime now,
+                                         Pageable pageable);
 
     @Query("SELECT o FROM OrderEntity o WHERE o.status IN :statuses AND o.deliveryId IS NULL "
             + "AND o.courierDueAt IS NOT NULL AND o.courierDueAt <= :now ORDER BY o.courierDueAt")

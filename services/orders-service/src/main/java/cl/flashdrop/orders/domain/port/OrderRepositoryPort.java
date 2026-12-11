@@ -44,6 +44,16 @@ public interface OrderRepositoryPort {
     List<Order> findVisibleToStore(UUID restaurantId);
 
     /**
+     * Igual que {@link #findVisibleToStore(UUID)} pero solo con los pedidos en esos estados, del mas
+     * nuevo al mas antiguo. Un pedido en Pendiente de pago sigue sin existir para la tienda.
+     */
+    default List<Order> findVisibleToStore(UUID restaurantId, Collection<OrderStatus> statuses) {
+        return findVisibleToStore(restaurantId).stream()
+                .filter(order -> statuses.contains(order.getStatus()))
+                .toList();
+    }
+
+    /**
      * Busca el pedido que ese cliente ya creo con esa llave de idempotencia (reintento de la
      * misma peticion). {@code Optional.empty()} si no existe.
      */
@@ -107,6 +117,11 @@ public interface OrderRepositoryPort {
     default boolean acceptByStore(UUID orderId, OrderStatus expected, OrderStatus status,
                                   OffsetDateTime acceptedAt, OffsetDateTime courierDueAt) {
         return updateStatusIfCurrent(orderId, expected, status);
+    }
+
+    /** Pedidos en Pendiente de pago cuyo plazo para pagar ya vencio. */
+    default List<Order> findPaymentOverdue(OffsetDateTime now, int limit) {
+        return List.of();
     }
 
     /** Pedidos aceptados por la tienda, sin repartidor, cuya espera de repartidor ya vencio. */
@@ -189,6 +204,14 @@ public interface OrderRepositoryPort {
 
     /** Guarda por que la tienda rechazo el pedido. */
     default void recordRejectionReason(UUID orderId, CancellationReason reason, String text, OffsetDateTime now) {
+    }
+
+    /**
+     * Guarda por que se cancelo un pedido que no fue rechazo de la tienda (anulacion del repartidor,
+     * codigos de entrega agotados) y cuando, para que el cliente lo vea en el detalle.
+     */
+    default void recordCancellationReason(UUID orderId, CancellationReason reason, String text, OffsetDateTime now) {
+        recordRejectionReason(orderId, reason, text, now);
     }
 
     /** Fija hasta cuando la tienda debe aceptar un pedido ya pagado. */

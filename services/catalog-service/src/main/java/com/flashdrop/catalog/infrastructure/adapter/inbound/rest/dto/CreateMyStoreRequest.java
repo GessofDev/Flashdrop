@@ -12,15 +12,15 @@ import jakarta.validation.constraints.Size;
 public record CreateMyStoreRequest(
         @NotBlank(message = "El nombre es obligatorio") @Size(max = 255) String name,
         @Size(max = 255) String address,
-        @DecimalMin(value = "-90.0", message = "Latitude must be between -90 and 90")
-        @DecimalMax(value = "90.0", message = "Latitude must be between -90 and 90")
+        @DecimalMin(value = "-90.0", message = "La latitud debe estar entre -90 y 90")
+        @DecimalMax(value = "90.0", message = "La latitud debe estar entre -90 y 90")
         BigDecimal latitude,
-        @DecimalMin(value = "-180.0", message = "Longitude must be between -180 and 180")
-        @DecimalMax(value = "180.0", message = "Longitude must be between -180 and 180")
+        @DecimalMin(value = "-180.0", message = "La longitud debe estar entre -180 y 180")
+        @DecimalMax(value = "180.0", message = "La longitud debe estar entre -180 y 180")
         BigDecimal longitude,
-        @DecimalMin(value = "0.5", message = "Delivery radius must be between 0.5 and 50 km")
-        @DecimalMax(value = "50.0", message = "Delivery radius must be between 0.5 and 50 km")
-        @Digits(integer = 2, fraction = 2, message = "Delivery radius supports up to 2 decimal places")
+        @DecimalMin(value = "0.5", message = "El radio de despacho debe estar entre 0,5 y 50 km")
+        @DecimalMax(value = "50.0", message = "El radio de despacho debe estar entre 0,5 y 50 km")
+        @Digits(integer = 2, fraction = 2, message = "El radio de despacho admite hasta 2 decimales")
         BigDecimal deliveryRadiusKm
 ) {
     public CreateMyStoreRequest(String name, String address) {

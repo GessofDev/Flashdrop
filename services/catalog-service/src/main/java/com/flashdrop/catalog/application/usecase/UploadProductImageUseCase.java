@@ -11,7 +11,7 @@ import com.flashdrop.catalog.domain.exception.PayloadTooLargeException;
 @Service
 public class UploadProductImageUseCase {
 
-    public static final int MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+    public static final int MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
     private static final Map<String, String> EXTENSIONS = Map.of(
             "image/jpeg", "jpg",
@@ -30,7 +30,7 @@ public class UploadProductImageUseCase {
             throw new IllegalArgumentException("La imagen es obligatoria");
         }
         if (content.length > MAX_IMAGE_BYTES) {
-            throw new PayloadTooLargeException("La imagen supera el limite de 5 MB");
+            throw new PayloadTooLargeException("La imagen supera el limite de 2 MB");
         }
 
         String detectedContentType = detectContentType(content);

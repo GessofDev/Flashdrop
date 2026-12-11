@@ -277,7 +277,7 @@ paths:
                 file:
                   type: string
                   format: binary
-                  description: JPEG, PNG o WebP de hasta 5 MB
+                  description: JPEG, PNG o WebP de hasta 2 MB
       responses:
         '201':
           description: Imagen almacenada

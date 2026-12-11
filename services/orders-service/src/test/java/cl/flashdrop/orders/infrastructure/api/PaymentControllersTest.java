@@ -130,7 +130,7 @@ class PaymentControllersTest {
         autenticadoComo("5");
         stubPaymentOfOrder();
         when(clientPort.findClientIdByUserId(any())).thenReturn(Optional.of(clientId));
-        when(confirmPaymentUseCase.execute(eq("FAKE"), eq("tx-1"), eq(true), any()))
+        when(confirmPaymentUseCase.execute(eq("FAKE"), eq("tx-1"), eq(true), any(), eq(true)))
                 .thenReturn(ConfirmPaymentUseCase.Outcome.ORDER_ACTIVATED);
 
         simulator.perform(post("/api/payments/fake/tx-1/resolve").contentType(MediaType.APPLICATION_JSON)
@@ -144,7 +144,7 @@ class PaymentControllersTest {
         autenticadoComo("5");
         stubPaymentOfOrder();
         when(clientPort.findClientIdByUserId(any())).thenReturn(Optional.of(clientId));
-        when(confirmPaymentUseCase.execute(eq("FAKE"), eq("tx-1"), eq(false), any()))
+        when(confirmPaymentUseCase.execute(eq("FAKE"), eq("tx-1"), eq(false), any(), eq(true)))
                 .thenReturn(ConfirmPaymentUseCase.Outcome.PAYMENT_REJECTED);
 
         simulator.perform(post("/api/payments/fake/tx-1/resolve").contentType(MediaType.APPLICATION_JSON)
@@ -163,5 +163,21 @@ class PaymentControllersTest {
                         .content("{\"outcome\":\"APPROVED\"}"))
                 .andExpect(status().isForbidden());
         verify(confirmPaymentUseCase, never()).execute(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any());
+        verify(confirmPaymentUseCase, never())
+                .execute(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void aprobarUnPagoSimuladoVencido_responde400ConElMotivo() throws Exception {
+        autenticadoComo("5");
+        stubPaymentOfOrder();
+        when(clientPort.findClientIdByUserId(any())).thenReturn(Optional.of(clientId));
+        when(confirmPaymentUseCase.execute(eq("FAKE"), eq("tx-1"), eq(true), any(), eq(true)))
+                .thenReturn(ConfirmPaymentUseCase.Outcome.PAYMENT_EXPIRED);
+
+        simulator.perform(post("/api/payments/fake/tx-1/resolve").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"outcome\":\"APPROVED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("El plazo para pagar este pedido ya venció"));
     }
 }

@@ -51,7 +51,9 @@ public class ConfirmPaymentUseCase {
         /** Pago aprobado, pero el pedido ya no estaba pendiente (p. ej. cancelado). Requiere revision. */
         ORDER_NOT_PENDING,
         /** Pago rechazado: el pedido sigue pendiente de pago. */
-        PAYMENT_REJECTED
+        PAYMENT_REJECTED,
+        /** Aprobacion fuera de plazo con la fecha limite exigida: el pago queda vencido y el pedido no se activa. */
+        PAYMENT_EXPIRED
     }
 
     private final PaymentRepositoryPort paymentRepository;
@@ -72,8 +74,19 @@ public class ConfirmPaymentUseCase {
     @Value("${orders.rabbitmq.routing-key.order-created:order.created}")
     private String orderCreatedRoutingKey;
 
-    @Transactional
     public Outcome execute(String provider, String providerTxId, boolean approved, String rawStatus) {
+        return execute(provider, providerTxId, approved, rawStatus, false);
+    }
+
+    /**
+     * @param enforceDeadline si es {@code true}, aprobar un pago cuyo plazo ya vencio lo deja vencido y no activa
+     *                        el pedido ({@link Outcome#PAYMENT_EXPIRED}). Lo usa el pago simulado, donde no se cobro
+     *                        nada. Un aviso de una pasarela real (dinero ya cobrado) no lo exige: si el pedido ya
+     *                        se cancelo por vencimiento, {@link RefundService} devuelve el pago.
+     */
+    @Transactional
+    public Outcome execute(String provider, String providerTxId, boolean approved, String rawStatus,
+                           boolean enforceDeadline) {
         Payment payment = paymentRepository.findByProviderAndProviderTxId(provider, providerTxId)
                 .orElseThrow(() -> new OrderDomainException("Pago no encontrado"));
         // Se bloquea la fila del pedido para que dos avisos simultaneos se procesen de a uno.
@@ -92,6 +105,13 @@ public class ConfirmPaymentUseCase {
         }
 
         boolean alreadyApproved = payment.getStatus() == PaymentStatus.APROBADO;
+        if (enforceDeadline && !alreadyApproved && order.getStatus() == OrderStatus.PENDIENTE_PAGO
+                && order.getPaymentExpiresAt() != null && !order.getPaymentExpiresAt().isAfter(now)) {
+            payment.expire(rawStatus, now);
+            paymentRepository.save(payment);
+            log.info("Pago {} del pedido {} aprobado fuera de plazo: queda vencido", payment.getId(), order.getId());
+            return Outcome.PAYMENT_EXPIRED;
+        }
         payment.approve(rawStatus, now);
         paymentRepository.save(payment);
 

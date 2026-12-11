@@ -108,6 +108,27 @@ class CancelPickedUpOrderUseCaseTest {
     }
 
     @Test
+    @DisplayName("Al anular tras el retiro se guardan en el pedido el motivo, su texto y la fecha")
+    void anulacionTrasRetiro_guardaMotivoTextoYFechaEnElPedido() {
+        when(deliveryPort.findDeliveryIdByUserId(userId)).thenReturn(Optional.of(deliveryId));
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(orderRetirado));
+        DeliveryOperation pendingOp = DeliveryOperation.pending(
+                orderId, DeliveryOperationType.CANCEL_AFTER_PICKUP, userId, Role.REPARTIDOR,
+                "El cliente no contesta", OrderStatus.CANCELADO, deliveryId, OrderStatus.RETIRADO,
+                "corr-2", OffsetDateTime.now()
+        ).withId(11L);
+        when(deliveryOperationRepository.create(any())).thenReturn(pendingOp);
+        when(deliveryOperationRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(pendingOp));
+
+        useCase.execute(orderId, userId, Role.REPARTIDOR, OrderStatus.CANCELADO, "El cliente no contesta", "corr-2");
+
+        verify(orderRepository).save(argThat(saved ->
+                "ANULADO_TRAS_RETIRO".equals(saved.getCancelReason())
+                        && "El cliente no contesta".equals(saved.getCancelReasonText())
+                        && saved.getCancelledAt() != null));
+    }
+
+    @Test
     @DisplayName("Soporte anula pedido EN_CAMINO legacy exitosamente a RECHAZADO")
     void soporteRechazaPedidoEnCaminoExitosamente() {
         when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(orderEnCamino));

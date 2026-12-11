@@ -10,8 +10,8 @@ spring:
           jwk-set-uri: ${AUTH_SERVICE_JWKS_URI:http://auth-service:8081/auth/.well-known/jwks.json}
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 6MB
+      max-file-size: 2MB
+      max-request-size: 3MB
 
 server:
   port: 8082
