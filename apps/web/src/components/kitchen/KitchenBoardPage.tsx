@@ -14,6 +14,7 @@ import type { Role } from '@/session';
 import { KitchenColumn } from './KitchenColumn';
 import { KitchenOrderCard } from './KitchenOrderCard';
 import { OrderDetailDrawer } from './OrderDetailDrawer';
+import { RejectOrderDialog } from './RejectOrderDialog';
 
 interface KitchenState {
   /** Orders the backend answered with. */
@@ -92,6 +93,7 @@ export function KitchenBoardPage() {
   const [muted, setMuted] = useState(false);
   const [chime] = useState<KitchenChime>(() => createKitchenChime());
   const [reloadToken, setReloadToken] = useState(0);
+  const [rejectTarget, setRejectTarget] = useState<OrderListItem | null>(null);
 
   const now = useNow();
   const mounted = useRef(true);
@@ -213,6 +215,32 @@ export function KitchenBoardPage() {
       setPendingOrderId(null);
     }
   }, []);
+
+  /** Reject an order with the reason the store gave. */
+  const reject = useCallback(
+    async (order: OrderListItem, reasonCode: string, reasonText: string | undefined) => {
+      setPendingOrderId(order.id);
+      setActionError(null);
+      setNotice(null);
+
+      try {
+        await ordersApi.updateOrderStatus(order.id, 'Rechazado', {
+          reasonCode,
+          ...(reasonText !== undefined ? { reasonText } : {}),
+        });
+        setNotice(`Pedido ${order.code} rechazado`);
+        setRejectTarget(null);
+        setOpenOrderId(null);
+        setReloadToken((token) => token + 1);
+      } catch (cause: unknown) {
+        setActionError(asApiError(cause));
+        setRejectTarget(null);
+      } finally {
+        setPendingOrderId(null);
+      }
+    },
+    [],
+  );
 
   /**
    * The shortcut of the keyboard: the space key advances the selected card.
@@ -384,6 +412,7 @@ export function KitchenBoardPage() {
                       onAdvance={(targetOrder, target) => {
                         void advance(targetOrder, target);
                       }}
+                      onReject={setRejectTarget}
                     />
                   ))
                 )}
@@ -410,7 +439,19 @@ export function KitchenBoardPage() {
         onAdvance={(targetOrder, target) => {
           void advance(targetOrder, target);
         }}
+        onReject={setRejectTarget}
       />
+
+      {rejectTarget !== null ? (
+        <RejectOrderDialog
+          order={rejectTarget}
+          pending={pendingOrderId === rejectTarget.id}
+          onConfirm={(code, text) => {
+            void reject(rejectTarget, code, text);
+          }}
+          onClose={() => setRejectTarget(null)}
+        />
+      ) : null}
     </div>
   );
 }

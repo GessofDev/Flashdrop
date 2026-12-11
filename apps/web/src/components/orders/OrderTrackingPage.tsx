@@ -6,8 +6,9 @@ import type { OrderDetail } from '@/api';
 import { routePaths } from '@/app/routePaths';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Skeleton } from '@/components/ui';
-import { isDeliveredStatus } from '@/lib/orderStatus';
+import { isCancellableByCustomer, isClosedOrderStatus, isDeliveredStatus } from '@/lib/orderStatus';
 
+import { CancelOrderControl } from './CancelOrderControl';
 import { CourierCard } from './CourierCard';
 import { GuaranteeCard } from './GuaranteeCard';
 import { LiveRouteMap } from './LiveRouteMap';
@@ -136,6 +137,10 @@ export function OrderTrackingPage() {
             </div>
 
             <OrderStepper status={order.status} />
+
+            {isCancellableByCustomer(order.status) ? (
+              <CancelOrderControl orderId={order.id} onCancelled={refreshOrder} />
+            ) : null}
           </section>
 
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -143,7 +148,7 @@ export function OrderTrackingPage() {
               {order.route !== null ? (
                 order.route.id !== null &&
                 order.route.id !== undefined &&
-                !isDeliveredStatus(order.status) &&
+                !isClosedOrderStatus(order.status) &&
                 (order.cancelledAt === null || order.cancelledAt === undefined) ? (
                   <LiveRouteMap
                     routeId={order.route.id}

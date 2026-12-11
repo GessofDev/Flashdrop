@@ -2,7 +2,12 @@ import type { ApiError, OrderDetail, OrderListItem } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Button, Skeleton } from '@/components/ui';
 import { formatClp, formatOrderDate } from '@/lib/format';
-import { completedKitchenMilestones, KITCHEN_MILESTONES, nextKitchenTransition } from '@/lib/kitchenStatus';
+import {
+  completedKitchenMilestones,
+  isAwaitingAcceptance,
+  KITCHEN_MILESTONES,
+  nextKitchenTransition,
+} from '@/lib/kitchenStatus';
 import type { Role } from '@/session';
 
 export interface OrderDetailDrawerProps {
@@ -22,6 +27,8 @@ export interface OrderDetailDrawerProps {
   onClose: () => void;
   /** Move the order to the next status of the kitchen. */
   onAdvance: (order: OrderListItem, target: string) => void;
+  /** Ask to reject the order (only while it waits to be accepted). */
+  onReject?: (order: OrderListItem) => void;
 }
 
 /**
@@ -41,6 +48,7 @@ export function OrderDetailDrawer({
   pending,
   onClose,
   onAdvance,
+  onReject,
 }: OrderDetailDrawerProps) {
   if (order === null) {
     return null;
@@ -146,6 +154,18 @@ export function OrderDetailDrawer({
           </section>
         </>
       )}
+
+      {target !== null && onReject !== undefined && isAwaitingAcceptance(order.status) ? (
+        <Button
+          variant="destructive"
+          disabled={pending}
+          onClick={() => {
+            onReject(order);
+          }}
+        >
+          Rechazar pedido
+        </Button>
+      ) : null}
 
       {target !== null ? (
         <Button

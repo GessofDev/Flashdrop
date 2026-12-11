@@ -130,11 +130,15 @@ export const ordersApi = {
    * status, the ownership of the order and the transition from the current
    * status. The client only sends the status it means.
    */
-  updateOrderStatus(orderId: string, status: string): Promise<void> {
+  updateOrderStatus(
+    orderId: string,
+    status: string,
+    reason?: { reasonCode: string; reasonText?: string },
+  ): Promise<void> {
     return request<null>({
       path: `/api/orders/${orderId}/status`,
       method: 'PUT',
-      body: { status },
+      body: reason === undefined ? { status } : { status, ...reason },
       responseShape: 'envelope',
     }).then(() => undefined);
   },

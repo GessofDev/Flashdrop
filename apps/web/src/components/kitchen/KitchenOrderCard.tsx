@@ -1,7 +1,7 @@
 import type { ApiError, OrderDetail, OrderListItem } from '@/api';
 import { Button } from '@/components/ui';
 import { formatClp, formatOrderTime } from '@/lib/format';
-import { nextKitchenTransition } from '@/lib/kitchenStatus';
+import { isAwaitingAcceptance, nextKitchenTransition } from '@/lib/kitchenStatus';
 import type { KitchenAccent } from '@/lib/kitchenStatus';
 import type { Role } from '@/session';
 
@@ -32,6 +32,8 @@ export interface KitchenOrderCardProps {
   onOpenDetail: (orderId: string) => void;
   /** Move the order to the next status of the kitchen. */
   onAdvance: (order: OrderListItem, target: string) => void;
+  /** Ask to reject the order (only while it waits to be accepted). */
+  onReject?: (order: OrderListItem) => void;
 }
 
 /**
@@ -60,8 +62,10 @@ export function KitchenOrderCard({
   onSelect,
   onOpenDetail,
   onAdvance,
+  onReject,
 }: KitchenOrderCardProps) {
   const target = nextKitchenTransition(order.status, role);
+  const canReject = target !== null && onReject !== undefined && isAwaitingAcceptance(order.status);
 
   const classes = [
     'flex flex-col gap-3 rounded-container border-2 border-l-4 bg-surface p-4 shadow-card',
@@ -138,6 +142,21 @@ export function KitchenOrderCard({
           >
             Ver detalle
           </Button>
+
+          {canReject ? (
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={pending}
+              aria-label={`Rechazar pedido ${order.code}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onReject(order);
+              }}
+            >
+              Rechazar pedido
+            </Button>
+          ) : null}
 
           {target !== null ? (
             <Button
