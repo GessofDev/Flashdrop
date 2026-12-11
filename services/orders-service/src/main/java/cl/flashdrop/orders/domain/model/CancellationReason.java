@@ -17,7 +17,12 @@ public enum CancellationReason {
     LOCAL_CERRADO("El local est\u00e1 cerrado"),
     ALTA_DEMANDA("Alta demanda en el local"),
     FUERA_COBERTURA("Fuera de la zona de despacho"),
-    OTRO("Otro motivo");
+    OTRO("Otro motivo"),
+
+    // Cancelaciones despues del retiro y por pago vencido: el cliente tambien debe saber por que.
+    ANULADO_TRAS_RETIRO("El repartidor anul\u00f3 el pedido despu\u00e9s de retirarlo"),
+    CODIGO_AGOTADO("No se pudo verificar la identidad de quien recibe el pedido"),
+    PAGO_VENCIDO("El plazo para pagar venci\u00f3");
 
     private final String message;
 
@@ -25,9 +30,10 @@ public enum CancellationReason {
         this.message = message;
     }
 
-    /** {@code true} si la tienda puede elegirlo al rechazar; los demas los pone el sistema. */
+    /** {@code true} si la tienda puede elegirlo al rechazar; los demas los pone el sistema o el repartidor. */
     public boolean isStoreReason() {
-        return this != NO_COURIER && this != NO_STORE_RESPONSE;
+        return this == SIN_STOCK || this == LOCAL_CERRADO || this == ALTA_DEMANDA
+                || this == FUERA_COBERTURA || this == OTRO;
     }
 
     /** Lee el codigo guardado; {@code null} si no hay motivo o es desconocido. */

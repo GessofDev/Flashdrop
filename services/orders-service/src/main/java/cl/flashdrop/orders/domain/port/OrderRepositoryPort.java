@@ -201,6 +201,14 @@ public interface OrderRepositoryPort {
     default void recordRejectionReason(UUID orderId, CancellationReason reason, String text, OffsetDateTime now) {
     }
 
+    /**
+     * Guarda por que se cancelo un pedido que no fue rechazo de la tienda (anulacion del repartidor,
+     * codigos de entrega agotados) y cuando, para que el cliente lo vea en el detalle.
+     */
+    default void recordCancellationReason(UUID orderId, CancellationReason reason, String text, OffsetDateTime now) {
+        recordRejectionReason(orderId, reason, text, now);
+    }
+
     /** Fija hasta cuando la tienda debe aceptar un pedido ya pagado. */
     default void startStoreResponseWindow(UUID orderId, OffsetDateTime dueAt) {
     }

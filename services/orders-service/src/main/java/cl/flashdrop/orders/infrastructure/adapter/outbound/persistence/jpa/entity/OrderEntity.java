@@ -97,7 +97,7 @@ public class OrderEntity {
     @Column(name = "cancel_reason", length = 40)
     private String cancelReason;
 
-    @Column(name = "cancel_reason_text", length = 200)
+    @Column(name = "cancel_reason_text", length = 500)
     private String cancelReasonText;
 
     @Column(name = "cancelled_at")

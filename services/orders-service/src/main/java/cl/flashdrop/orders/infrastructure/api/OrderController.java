@@ -309,7 +309,13 @@ public class OrderController {
         }
         // En "Otro motivo" lo que informa es el texto que escribio la tienda.
         String text = order.getCancelReasonText();
-        return reason == CancellationReason.OTRO && text != null ? text : reason.getMessage();
+        if (reason == CancellationReason.OTRO && text != null) {
+            return text;
+        }
+        if (reason == CancellationReason.ANULADO_TRAS_RETIRO && text != null && !text.isBlank()) {
+            return reason.getMessage() + ": " + text;
+        }
+        return reason.getMessage();
     }
 
     private static UUID resolveOrderId(String rawOrderId) {

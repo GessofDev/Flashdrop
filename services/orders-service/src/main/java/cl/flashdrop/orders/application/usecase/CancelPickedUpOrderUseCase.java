@@ -2,6 +2,7 @@ package cl.flashdrop.orders.application.usecase;
 
 import cl.flashdrop.orders.domain.exception.ForbiddenOperationException;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
+import cl.flashdrop.orders.domain.model.CancellationReason;
 import cl.flashdrop.orders.domain.model.DeliveryOperation;
 import cl.flashdrop.orders.domain.model.DeliveryOperationState;
 import cl.flashdrop.orders.domain.model.DeliveryOperationType;
@@ -123,14 +124,19 @@ public class CancelPickedUpOrderUseCase {
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new OrderDomainException("Pedido no encontrado"));
 
-        order.setStatus(targetStatus);
-        // Note: as defined in design, delivery_id is preserved for audit traceability
-        orderRepository.save(order);
-
         DeliveryOperation op = deliveryOperationRepository.findByIdForUpdate(operationId)
                 .orElseThrow(() -> new IllegalStateException("Operacion no encontrada: " + operationId));
 
-        DeliveryOperation succeeded = op.succeed(order.getDeliveryId(), targetStatus, OffsetDateTime.now());
+        order.setStatus(targetStatus);
+        // El cliente ve por que se anulo: el motivo que escribio quien anulo y cuando.
+        OffsetDateTime now = OffsetDateTime.now();
+        order.setCancelReason(CancellationReason.ANULADO_TRAS_RETIRO.name());
+        order.setCancelReasonText(op.reason());
+        order.setCancelledAt(now);
+        // Note: as defined in design, delivery_id is preserved for audit traceability
+        orderRepository.save(order);
+
+        DeliveryOperation succeeded = op.succeed(order.getDeliveryId(), targetStatus, now);
         deliveryOperationRepository.save(succeeded);
         log.info("Anulación completada para pedido {} con estado {} y operacion {}", orderId, targetStatus, operationId);
     }

@@ -4,6 +4,7 @@ import cl.flashdrop.orders.application.dto.DeliveryCodeVerification;
 import cl.flashdrop.orders.application.dto.DeliveryCodeVerification.Outcome;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.exception.StatusTransitionForbiddenException;
+import cl.flashdrop.orders.domain.model.CancellationReason;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderStatus;
 import cl.flashdrop.orders.domain.model.Role;
@@ -133,6 +134,8 @@ public class VerifyDeliveryCodeUseCase {
             log.warn("Pedido {} BLOQUEADO para entrega: se agotaron los intentos de todos sus codigos. Cancelando automaticamente.", orderId);
             order.cancelDueToFailedDeliveryCode();
             orderRepository.updateStatus(orderId, OrderStatus.CANCELADO);
+            orderRepository.recordCancellationReason(orderId, CancellationReason.CODIGO_AGOTADO, null,
+                    OffsetDateTime.now());
             deliveryPort.closeRoute(orderId, OrderStatus.CANCELADO.getValue());
             eventPublisher.publish(statusUpdatedRoutingKey, OrderStatusUpdatedEvent.builder()
                     .orderId(orderId)
