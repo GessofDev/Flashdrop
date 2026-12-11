@@ -93,6 +93,10 @@ describe('customer cancels an order (W6) and closed orders (W7)', () => {
         return jsonResponse({ success: true, message: 'ok', data: null });
       }
 
+      if (pathname.startsWith('/api/delivery/')) {
+        return jsonResponse({ status: 404, error: 'NOT_FOUND', message: 'Sin ubicación' }, 404);
+      }
+
       if (pathname.endsWith('/payments')) {
         return jsonResponse({
           success: true,
