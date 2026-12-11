@@ -25,6 +25,7 @@ import cl.flashdrop.orders.domain.port.ClientPort;
 import cl.flashdrop.orders.domain.port.DeliveryOperationRepositoryPort;
 import cl.flashdrop.orders.domain.port.DeliveryPort;
 import cl.flashdrop.orders.domain.port.OrderRepositoryPort;
+import cl.flashdrop.orders.domain.port.SupportTicketRepositoryPort;
 
 class EraseUserDataUseCaseTest {
 
@@ -36,8 +37,11 @@ class EraseUserDataUseCaseTest {
     private final ClientPort clients = mock(ClientPort.class);
     private final DeliveryPort delivery = mock(DeliveryPort.class);
     private final DeliveryOperationRepositoryPort operations = mock(DeliveryOperationRepositoryPort.class);
+    private final SupportTicketRepositoryPort supportTickets = mock(SupportTicketRepositoryPort.class);
+    private final java.time.Clock clock = java.time.Clock.fixed(java.time.Instant.parse("2026-12-10T12:00:00Z"),
+            java.time.ZoneOffset.UTC);
     private final EraseUserDataUseCase useCase =
-            new EraseUserDataUseCase(blockers, orders, clients, delivery, operations);
+            new EraseUserDataUseCase(blockers, orders, clients, delivery, operations, supportTickets, clock);
 
     @Test
     void execute_withActiveOrders_isBlocked_andNothingIsTouched() {
@@ -48,7 +52,7 @@ class EraseUserDataUseCaseTest {
 
         assertTrue(ex.getMessage().contains("como cliente: 1"));
         assertTrue(ex.getMessage().contains("como repartidor: 2"));
-        verifyNoInteractions(orders, clients, delivery, operations);
+        verifyNoInteractions(orders, clients, delivery, operations, supportTickets);
     }
 
     @Test
@@ -61,11 +65,12 @@ class EraseUserDataUseCaseTest {
         when(delivery.anonymizeClientRoutes(List.of(first.getId(), second.getId()))).thenReturn(2);
         when(orders.anonymizeAddressesByClient(CLIENT)).thenReturn(2);
         when(operations.anonymizeActor(USER)).thenReturn(1);
+        when(supportTickets.anonymizeByReporter(USER, java.time.OffsetDateTime.now(clock))).thenReturn(3);
         when(clients.anonymizeByUserId(USER)).thenReturn(true);
 
         EraseUserDataUseCase.Result result = useCase.execute(USER);
 
-        assertEquals(new EraseUserDataUseCase.Result(2, 2, 1, true), result);
+        assertEquals(new EraseUserDataUseCase.Result(2, 2, 1, true, 3), result);
         InOrder order = inOrder(delivery, orders, operations, clients);
         order.verify(delivery).anonymizeClientRoutes(List.of(first.getId(), second.getId()));
         order.verify(orders).anonymizeAddressesByClient(CLIENT);
@@ -96,7 +101,7 @@ class EraseUserDataUseCaseTest {
 
         EraseUserDataUseCase.Result result = useCase.execute(USER);
 
-        assertEquals(new EraseUserDataUseCase.Result(0, 0, 0, false), result);
+        assertEquals(new EraseUserDataUseCase.Result(0, 0, 0, false, 0), result);
         verify(delivery, never()).anonymizeClientRoutes(any());
         verify(orders, never()).anonymizeAddressesByClient(any());
     }

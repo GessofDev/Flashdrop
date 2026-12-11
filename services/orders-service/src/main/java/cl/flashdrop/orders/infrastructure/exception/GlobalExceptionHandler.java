@@ -3,6 +3,11 @@ package cl.flashdrop.orders.infrastructure.exception;
 import cl.flashdrop.orders.domain.exception.AccountDeletionBlockedException;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.exception.ForbiddenOperationException;
+import cl.flashdrop.orders.domain.exception.TicketConflictException;
+import cl.flashdrop.orders.domain.exception.TicketNotFoundException;
+import cl.flashdrop.orders.domain.exception.TicketRateLimitException;
+import cl.flashdrop.orders.domain.exception.TicketValidationException;
+import cl.flashdrop.orders.infrastructure.api.dto.response.TicketConflictResponse;
 import cl.flashdrop.orders.infrastructure.api.dto.response.ErrorResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -90,6 +95,30 @@ public class GlobalExceptionHandler {
     }
 
     /** Eliminacion de cuenta bloqueada por pedidos en curso (F5). */
+    // ------------------------------------------------------------------ soporte
+
+    @ExceptionHandler(TicketValidationException.class)
+    public ResponseEntity<ErrorResponse> handleTicketValidation(TicketValidationException ex) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(TicketNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleTicketNotFound(TicketNotFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(TicketRateLimitException.class)
+    public ResponseEntity<ErrorResponse> handleTicketRateLimit(TicketRateLimitException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(ErrorResponse.builder()
+                .status(HttpStatus.TOO_MANY_REQUESTS.value()).error("TOO_MANY_REQUESTS").message(ex.getMessage()).build());
+    }
+
+    @ExceptionHandler(TicketConflictException.class)
+    public ResponseEntity<TicketConflictResponse> handleTicketConflict(TicketConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new TicketConflictResponse(
+                HttpStatus.CONFLICT.value(), "CONFLICT", ex.getMessage(), ex.getExistingTicketId()));
+    }
+
     @ExceptionHandler(AccountDeletionBlockedException.class)
     public ResponseEntity<ErrorResponse> handleAccountDeletionBlocked(AccountDeletionBlockedException ex) {
         log.warn("Eliminacion de cuenta bloqueada: {}", ex.getMessage());
