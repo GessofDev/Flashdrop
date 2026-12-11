@@ -16,10 +16,10 @@ import type {
 /**
  * Payment methods accepted by `orders-service`.
  *
- * They are the values of its `PaymentMethod` enum; the checkout only declares
- * one of them, because the app does not integrate a payment gateway.
+ * The backend only accepts `Tarjeta` for now; the other values of its
+ * `PaymentMethod` enum are not offered until they are enabled.
  */
-export const PAYMENT_METHODS = ['Efectivo', 'Tarjeta', 'Transferencia'] as const;
+export const PAYMENT_METHODS = ['Tarjeta'] as const;
 
 /**
  * View the backend filters the listing by.
@@ -224,6 +224,21 @@ export const ordersApi = {
       method: 'POST',
       responseShape: 'envelope',
     });
+  },
+
+  /**
+   * `POST /api/payments/fake/{id}/resolve` — resolves the simulated payment.
+   *
+   * It is the call the mobile app makes while there is no payment gateway:
+   * the backend only lets the customer who owns the order resolve it.
+   */
+  resolveFakePayment(transactionId: string, outcome: 'APPROVED' | 'REJECTED'): Promise<void> {
+    return request<null>({
+      path: `/api/payments/fake/${encodeURIComponent(transactionId)}/resolve`,
+      method: 'POST',
+      body: { outcome },
+      responseShape: 'envelope',
+    }).then(() => undefined);
   },
 
   /**

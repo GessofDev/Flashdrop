@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { ApiError, asApiError, ordersApi } from '@/api';
@@ -86,6 +86,22 @@ export function OrderTrackingPage() {
     };
   }, [orderId]);
 
+  /** Reloads the order without the skeleton, after the payment changed its status. */
+  const refreshOrder = useCallback(() => {
+    if (orderId.length === 0) {
+      return;
+    }
+
+    ordersApi
+      .getOrder(orderId)
+      .then((order) => {
+        setState({ order, error: null, loading: false });
+      })
+      .catch(() => {
+        // The panel keeps what it already shows; the next visit reloads it.
+      });
+  }, [orderId]);
+
   const order = state.order;
 
   return (
@@ -161,7 +177,7 @@ export function OrderTrackingPage() {
 
             <div className="flex flex-col gap-6 lg:col-span-5">
               <OrderReceptionPanel order={order} />
-              <OrderPaymentPanel orderId={order.id} />
+              <OrderPaymentPanel orderId={order.id} onPaymentResolved={refreshOrder} />
               <OrderSummary order={order} />
               <GuaranteeCard />
             </div>

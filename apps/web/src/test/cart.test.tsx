@@ -163,7 +163,7 @@ describe('cart and checkout', () => {
     expect(orderCall?.method).toBe('POST');
     expect(orderCall?.body).toEqual({
       address: 'Av. Pedro de Valdivia 1234',
-      payment_method: 'Efectivo',
+      payment_method: 'Tarjeta',
       items: [
         { product_id: 10, quantity: 1 },
         { product_id: 11, quantity: 1 },
@@ -200,7 +200,6 @@ describe('cart and checkout', () => {
       within(cart).getByLabelText('Dirección de entrega'),
       'Av. Pedro de Valdivia 1234',
     );
-    await userEvent.selectOptions(within(cart).getByLabelText('Método de pago'), 'Transferencia');
     await userEvent.type(within(cart).getByLabelText('Distancia estimada (km)'), '3.2');
     await userEvent.type(within(cart).getByLabelText('Tiempo estimado (min)'), '20');
     await userEvent.click(within(cart).getByRole('button', { name: 'Confirmar pedido' }));
@@ -215,7 +214,7 @@ describe('cart and checkout', () => {
 
     expect(orderCall?.body).toEqual({
       address: 'Av. Pedro de Valdivia 1234',
-      payment_method: 'Transferencia',
+      payment_method: 'Tarjeta',
       distance_km: 3.2,
       estimated_minutes: 20,
       items: [

@@ -4,7 +4,11 @@ import { asApiError, courierApi, ordersApi } from '@/api';
 import type { ApiError, DeliveryRoute } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Badge, Skeleton } from '@/components/ui';
-import { isCompletedCourierRoute, nextCourierTransition } from '@/lib/courierStatus';
+import {
+  isCompletedCourierRoute,
+  isVoidedCourierRoute,
+  nextCourierTransition,
+} from '@/lib/courierStatus';
 import { formatOrderDate } from '@/lib/format';
 import { LocationError, requestBrowserLocation } from '@/lib/geolocation';
 import { useSession } from '@/session';
@@ -57,7 +61,9 @@ export function CourierConsolePage() {
     activeRole === 'REPARTIDOR' && (session?.roles.includes('REPARTIDOR') ?? false);
 
   const activeRoutes = useMemo(
-    () => routes.filter((route) => !isCompletedCourierRoute(route.status)),
+    () => routes.filter(
+        (route) => !isCompletedCourierRoute(route.status) && !isVoidedCourierRoute(route.status),
+      ),
     [routes],
   );
 
