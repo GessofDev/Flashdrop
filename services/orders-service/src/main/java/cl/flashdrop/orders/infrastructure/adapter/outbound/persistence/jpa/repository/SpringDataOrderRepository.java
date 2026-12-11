@@ -20,6 +20,9 @@ public interface SpringDataOrderRepository extends JpaRepository<OrderEntity, Lo
     List<OrderEntity> findByClientId(Long clientId);
     List<OrderEntity> findByRestaurantId(Long restaurantId);
     List<OrderEntity> findByRestaurantIdAndStatusNot(Long restaurantId, String status);
+    List<OrderEntity> findByRestaurantIdAndStatusNotOrderByCreatedAtDesc(Long restaurantId, String status);
+    List<OrderEntity> findByRestaurantIdAndStatusInOrderByCreatedAtDesc(Long restaurantId, Collection<String> statuses);
+    List<OrderEntity> findByClientIdOrderByCreatedAtDesc(Long clientId);
     Optional<OrderEntity> findByClientIdAndIdempotencyKey(Long clientId, String idempotencyKey);
     List<OrderEntity> findByDeliveryId(Long deliveryId);
     List<OrderEntity> findByIdIn(Collection<Long> ids);

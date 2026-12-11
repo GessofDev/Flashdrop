@@ -71,7 +71,7 @@ paths:
       tags: [Orders]
       summary: Listar pedidos
       description: |
-        Retorna los pedidos visibles para el usuario autenticado. Un usuario
+        Retorna los pedidos visibles para el usuario autenticado, del mas nuevo al mas antiguo. Un usuario
         multirrol puede solicitar una vista específica para no mezclar los
         pedidos hechos como cliente con los pedidos de su restaurante.
       operationId: listOrders
@@ -90,6 +90,32 @@ paths:
             type: string
             enum: [restaurant, client]
           description: Vista exclusiva para un rol del usuario autenticado.
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+          description: |
+            Solo los pedidos en esos estados, separados por coma (por ejemplo
+            `Nuevo pedido,Preparando,Listo para retiro`). Un estado desconocido responde 400.
+            Sin este parametro se devuelven todos.
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+          description: Pagina que se pide, desde 0. Se usa junto con `size`.
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          description: |
+            Pedidos por pagina. Sin `size` la lista no se pagina. La ultima pagina trae menos
+            pedidos que `size`.
       responses:
         '200':
           description: Lista de pedidos

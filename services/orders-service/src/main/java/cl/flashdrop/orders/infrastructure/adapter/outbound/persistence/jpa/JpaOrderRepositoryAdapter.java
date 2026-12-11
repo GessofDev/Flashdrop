@@ -149,8 +149,22 @@ public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
     @Transactional(readOnly = true)
     public List<Order> findVisibleToStore(UUID restaurantId) {
         if (restaurantId == null) return List.of();
-        return mapWithItems(orderRepository.findByRestaurantIdAndStatusNot(
+        return mapWithItems(orderRepository.findByRestaurantIdAndStatusNotOrderByCreatedAtDesc(
                 IdConverter.toLong(restaurantId), OrderStatus.PENDIENTE_PAGO.getValue()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> findVisibleToStore(UUID restaurantId, Collection<OrderStatus> statuses) {
+        if (restaurantId == null || statuses == null || statuses.isEmpty()) return List.of();
+        // La tienda nunca ve un pedido sin pagar, aunque lo pida en el filtro.
+        List<String> values = statuses.stream()
+                .filter(status -> status != OrderStatus.PENDIENTE_PAGO)
+                .map(OrderStatus::getValue)
+                .toList();
+        if (values.isEmpty()) return List.of();
+        return mapWithItems(orderRepository.findByRestaurantIdAndStatusInOrderByCreatedAtDesc(
+                IdConverter.toLong(restaurantId), values));
     }
 
     @Override
@@ -165,7 +179,7 @@ public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
     @Transactional(readOnly = true)
     public List<Order> findByClientId(UUID clientId) {
         if (clientId == null) return List.of();
-        return mapWithItems(orderRepository.findByClientId(IdConverter.toLong(clientId)));
+        return mapWithItems(orderRepository.findByClientIdOrderByCreatedAtDesc(IdConverter.toLong(clientId)));
     }
 
     private static final List<String> TERMINAL_STATUSES = List.of(

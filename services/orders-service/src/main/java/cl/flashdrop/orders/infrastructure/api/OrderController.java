@@ -7,10 +7,12 @@ import cl.flashdrop.orders.application.usecase.CreateOrderUseCase;
 import cl.flashdrop.orders.application.usecase.GetOrderDetailUseCase;
 import cl.flashdrop.orders.application.usecase.ListAvailableOrdersUseCase;
 import cl.flashdrop.orders.application.usecase.ListOrdersUseCase;
+import cl.flashdrop.orders.application.usecase.OrderListQuery;
 import cl.flashdrop.orders.application.usecase.UpdateOrderStatusUseCase;
 import cl.flashdrop.orders.application.usecase.VerifyDeliveryCodeUseCase;
 import cl.flashdrop.orders.domain.model.CancellationReason;
 import cl.flashdrop.orders.domain.model.Order;
+import cl.flashdrop.orders.domain.model.OrderStatus;
 import cl.flashdrop.orders.domain.model.ReceptionMode;
 import cl.flashdrop.orders.domain.model.Role;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
@@ -31,6 +33,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -80,6 +83,9 @@ public class OrderController {
     public ApiResponse<List<OrderListResponse>> listOrders(
             @RequestParam(value = "user_id", required = false) Long userIdLong,
             @RequestParam(value = "view", required = false) String view,
+            @RequestParam(value = "status", required = false) String statusFilter,
+            @RequestParam(value = "page", required = false) Integer page,
+            @RequestParam(value = "size", required = false) Integer size,
             @RequestHeader(value = "X-My-Store-Restaurant", required = false) Long restaurantIdLong) {
         UUID authenticatedUserId = currentUserResolver.requireCurrentUserId();
         Set<Role> authenticatedRoles = currentUserResolver.requireCurrentRoles();
@@ -88,13 +94,42 @@ public class OrderController {
             throw new AccessDeniedException("No puedes consultar pedidos de otro usuario");
         }
         Set<Role> roles = rolesForView(authenticatedRoles, view);
-        List<Order> orders = restaurantIdLong != null
-                ? listOrdersUseCase.execute(authenticatedUserId, roles, IdConverter.toUuid(restaurantIdLong))
-                : listOrdersUseCase.execute(authenticatedUserId, roles);
+        OrderListQuery query = listQuery(statusFilter, page, size);
+        UUID requestedRestaurantId = restaurantIdLong != null ? IdConverter.toUuid(restaurantIdLong) : null;
+        List<Order> orders;
+        if (query.hasStatusFilter() || query.isPaged()) {
+            orders = listOrdersUseCase.page(authenticatedUserId, roles, requestedRestaurantId, query).orders();
+        } else {
+            orders = requestedRestaurantId != null
+                    ? listOrdersUseCase.execute(authenticatedUserId, roles, requestedRestaurantId)
+                    : listOrdersUseCase.execute(authenticatedUserId, roles);
+        }
         List<OrderListResponse> response = orders.stream()
                 .map(this::toListResponse)
                 .collect(Collectors.toList());
         return ApiResponse.success(response);
+    }
+
+    /** Filtros de la lista: {@code status} separado por comas, {@code page} desde 0 y {@code size} de 1 a 100. */
+    private static OrderListQuery listQuery(String statusFilter, Integer page, Integer size) {
+        Set<OrderStatus> statuses = null;
+        if (statusFilter != null && !statusFilter.isBlank()) {
+            statuses = new LinkedHashSet<>();
+            for (String raw : statusFilter.split(",")) {
+                try {
+                    statuses.add(OrderStatus.fromValue(raw.trim()));
+                } catch (IllegalArgumentException e) {
+                    throw new OrderDomainException("Estado de pedido invalido: " + raw.trim());
+                }
+            }
+        }
+        if (size != null && (size < 1 || size > OrderListQuery.MAX_SIZE)) {
+            throw new OrderDomainException("El tamano de pagina debe estar entre 1 y " + OrderListQuery.MAX_SIZE);
+        }
+        if (page != null && (page < 0 || size == null)) {
+            throw new OrderDomainException("La pagina debe ser 0 o mayor y se pide junto con size");
+        }
+        return new OrderListQuery(statuses, page, size);
     }
 
     private static Set<Role> rolesForView(Set<Role> authenticatedRoles, String view) {

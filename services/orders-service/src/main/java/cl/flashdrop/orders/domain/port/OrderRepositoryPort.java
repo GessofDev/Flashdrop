@@ -44,6 +44,16 @@ public interface OrderRepositoryPort {
     List<Order> findVisibleToStore(UUID restaurantId);
 
     /**
+     * Igual que {@link #findVisibleToStore(UUID)} pero solo con los pedidos en esos estados, del mas
+     * nuevo al mas antiguo. Un pedido en Pendiente de pago sigue sin existir para la tienda.
+     */
+    default List<Order> findVisibleToStore(UUID restaurantId, Collection<OrderStatus> statuses) {
+        return findVisibleToStore(restaurantId).stream()
+                .filter(order -> statuses.contains(order.getStatus()))
+                .toList();
+    }
+
+    /**
      * Busca el pedido que ese cliente ya creo con esa llave de idempotencia (reintento de la
      * misma peticion). {@code Optional.empty()} si no existe.
      */
