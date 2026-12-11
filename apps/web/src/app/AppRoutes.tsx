@@ -7,6 +7,7 @@ import {
   CourierConsolePage,
   CourierHistoryPage,
 } from '@/components/courier';
+import { LegalPage } from '@/components/legal';
 import { KitchenBoardPage } from '@/components/kitchen';
 import { MarketplacePage, RestaurantPage } from '@/components/marketplace';
 import { OrderListPage, OrderTrackingPage } from '@/components/orders';
@@ -34,6 +35,8 @@ export function AppRoutes() {
     <Routes>
       <Route path={routePaths.login} element={<LoginPage />} />
       <Route path={routePaths.passwordRecovery} element={<PasswordRecoveryPage />} />
+      <Route path={routePaths.terms} element={<LegalPage document="terms" />} />
+      <Route path={routePaths.privacy} element={<LegalPage document="privacy" />} />
       <Route element={<ProtectedLayout />}>
         <Route path={routePaths.marketplace} element={<MarketplacePage />} />
         <Route path={routePaths.restaurant} element={<RestaurantPage />} />
