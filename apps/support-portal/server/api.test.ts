@@ -680,7 +680,7 @@ test("Instalación requiere secreto fuera de banda y la base normal comienza sin
 
 test("Host, origen, tamaño y forma de solicitudes se validan antes de operar", async(t)=>{
   const f=await fixture(t);
-  for(const headers of <Record<string,string>[]>[{Host:"evil.example",Origin:"http://evil.example"},{Origin:"https://127.0.0.1:"+ (f.server.address() as {port:number}).port},{"Sec-Fetch-Site":"cross-site"}]) {
+  for(const headers of [{Host:"evil.example",Origin:"http://evil.example"},{Origin:"https://127.0.0.1:"+ (f.server.address() as {port:number}).port},{"Sec-Fetch-Site":"cross-site"}] as Record<string,string>[]) {
     const response=await fetch(f.base+"/api/session",{headers});assert.equal(response.status,403);
   }
   assert.equal((await f.call("/api/login","POST",[])).status,400);
