@@ -88,13 +88,13 @@ class ProductImageControllerTest {
     @Test
     void upload_whenTheImageExceedsTheLimit_returnsPayloadTooLarge() throws Exception {
         when(uploadProductImageUseCase.execute(any(byte[].class), eq("image/jpeg")))
-                .thenThrow(new PayloadTooLargeException("La imagen supera el limite de 5 MB"));
+                .thenThrow(new PayloadTooLargeException("La imagen supera el limite de 2 MB"));
 
         mockMvc.perform(multipart("/api/catalog/my/products/image").file(file("image/jpeg")))
                 .andExpect(status().isPayloadTooLarge())
                 .andExpect(jsonPath("$.status").value(413))
                 .andExpect(jsonPath("$.error").value("PAYLOAD_TOO_LARGE"))
-                .andExpect(jsonPath("$.message").value("La imagen supera el limite de 5 MB"));
+                .andExpect(jsonPath("$.message").value("La imagen supera el limite de 2 MB"));
     }
 
     @Test
