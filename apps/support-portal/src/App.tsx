@@ -13,8 +13,10 @@ import {
   Store,
   Users,
   X,
+  Smartphone,
 } from "lucide-react";
 import { OrderTriageView } from "./components/OrderTriageView";
+import { AppTicketsView } from "./components/AppTicketsView";
 import {
   can,
   CLP,
@@ -388,6 +390,7 @@ type Tab =
   | "cortesias"
   | "triage"
   | "incidentes"
+  | "reportes_app"
   | "aprobaciones"
   | "finanzas"
   | "participantes"
@@ -450,6 +453,12 @@ export default function App() {
       id: "incidentes",
       label: "Incidentes",
       icon: ClipboardList,
+      roles: ["atencion", "operaciones", "supervision", "admin"],
+    },
+    {
+      id: "reportes_app",
+      label: "Reportes de la app",
+      icon: Smartphone,
       roles: ["atencion", "operaciones", "supervision", "admin"],
     },
     {
@@ -896,6 +905,7 @@ export default function App() {
               </div>
             </>
           )}
+          {active === "reportes_app" && <AppTicketsView me={snapshot.user.email} />}
           {active === "aprobaciones" && (
             <>
               <div className="fd-section-head">
