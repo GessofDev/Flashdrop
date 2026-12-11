@@ -116,7 +116,11 @@ function fakeTransactionId(paymentUrl: string | null): string | null {
     return null;
   }
 
-  const id = paymentUrl.split('/').filter((part) => part.length > 0).pop();
+  const id = paymentUrl
+    .slice(FAKE_PAYMENT_SCHEME.length)
+    .split('/')
+    .filter((part) => part.length > 0)
+    .pop();
 
   return id !== undefined && id.length > 0 ? id : null;
 }

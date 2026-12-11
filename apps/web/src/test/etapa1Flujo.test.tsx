@@ -67,7 +67,7 @@ describe('simulated payment of the customer', () => {
     vi.unstubAllGlobals();
   });
 
-  function paymentMock(state: { paid: boolean }) {
+  function paymentMock(state: { paid: boolean }, paymentUrl = 'fake://flashdrop-pay/tx-77') {
     return mockFetch((call: RecordedCall) => {
       const { pathname } = new URL(call.url, 'http://flashdrop.test');
 
@@ -92,7 +92,7 @@ describe('simulated payment of the customer', () => {
                 orderStatus: 'Pendiente de pago',
                 paymentStatus: 'PENDIENTE',
                 paymentId: 5,
-                paymentUrl: 'fake://flashdrop-pay/tx-77',
+                paymentUrl,
                 paymentExpiresAt: '2026-10-28T22:15:00Z',
               },
         });
@@ -140,5 +140,15 @@ describe('simulated payment of the customer', () => {
 
       expect(call?.body).toEqual({ outcome: 'REJECTED' });
     });
+  });
+
+  it.each(['fake://', 'fake:///'])('offers no simulated payment for the empty url %s', async (emptyUrl) => {
+    paymentMock({ paid: false }, emptyUrl);
+    renderApp(`/pedidos/${ORDER_ID}`);
+
+    const panel = await screen.findByRole('region', { name: 'Pago del pedido' });
+
+    expect(within(panel).queryByRole('button', { name: 'Aprobar pago' })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Rechazar pago' })).not.toBeInTheDocument();
   });
 });
