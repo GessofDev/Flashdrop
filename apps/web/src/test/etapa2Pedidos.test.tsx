@@ -62,6 +62,52 @@ describe('store rejects an order (W5)', () => {
     expect(within(dialog).getByRole('button', { name: 'Confirmar rechazo' })).toBeEnabled();
   });
 
+  async function openRejectDialog(state: ReturnType<typeof kitchenMockState>, failing = false) {
+    const fetchMock = mockFetch((call: RecordedCall) => {
+      if (failing && call.method === 'PUT' && call.url.endsWith('/status')) {
+        return jsonResponse({ status: 409, error: 'CONFLICT', message: 'No se pudo rechazar' }, 409);
+      }
+
+      return kitchenResponse(call, state);
+    });
+    renderApp('/tienda/kds');
+
+    const column = await screen.findByRole('region', { name: 'Columna POR ACEPTAR' });
+    await userEvent.click(await within(column).findByRole('button', { name: /Rechazar pedido FD-46/ }));
+
+    return { fetchMock, dialog: await screen.findByRole('dialog', { name: /Rechazar pedido FD-46/ }) };
+  }
+
+  it('closes the reject dialog with Escape', async () => {
+    await openRejectDialog(kitchenMockState());
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog', { name: /Rechazar pedido FD-46/ })).toBeNull();
+  });
+
+  it('closes the reject dialog on a click outside, but not on a click inside', async () => {
+    const { dialog } = await openRejectDialog(kitchenMockState());
+
+    await userEvent.click(within(dialog).getByText(/El cliente verá que el pedido fue rechazado/));
+    expect(screen.getByRole('dialog', { name: /Rechazar pedido FD-46/ })).toBeInTheDocument();
+
+    await userEvent.click(dialog);
+    expect(screen.queryByRole('dialog', { name: /Rechazar pedido FD-46/ })).toBeNull();
+  });
+
+  it('keeps the dialog and the text of "Otro" when the rejection fails', async () => {
+    const { dialog } = await openRejectDialog(kitchenMockState(), true);
+    await userEvent.selectOptions(within(dialog).getByLabelText('Motivo del rechazo'), 'OTRO');
+    await userEvent.type(within(dialog).getByLabelText('Detalle del motivo'), 'Se rompió la plancha');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirmar rechazo' }));
+
+    expect(await within(dialog).findByText(/No se pudo rechazar/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Rechazar pedido FD-46/ })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Detalle del motivo')).toHaveValue('Se rompió la plancha');
+    expect(within(dialog).getByLabelText('Motivo del rechazo')).toHaveValue('OTRO');
+  });
+
   it('does not offer rejecting an order already in the kitchen', async () => {
     mockFetch((call: RecordedCall) => kitchenResponse(call, kitchenMockState()));
     renderApp('/tienda/kds');

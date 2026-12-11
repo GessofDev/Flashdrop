@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
-import type { OrderListItem } from '@/api';
+import type { ApiError, OrderListItem } from '@/api';
+import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Button } from '@/components/ui';
 
 /** Reasons a store may give when it rejects an order (codes of the backend). */
@@ -20,17 +21,38 @@ export interface RejectOrderDialogProps {
   pending: boolean;
   /** Send the rejection with its reason. */
   onConfirm: (reasonCode: string, reasonText: string | undefined) => void;
+  /** Why the last attempt failed, shown inside the dialog so the text is kept. */
+  error?: ApiError | null;
   /** Close the dialog without rejecting. */
   onClose: () => void;
 }
 
 /** Form where the store says why it cannot prepare an order. */
-export function RejectOrderDialog({ order, pending, onConfirm, onClose }: RejectOrderDialogProps) {
+export function RejectOrderDialog({
+  order,
+  pending,
+  error = null,
+  onConfirm,
+  onClose,
+}: RejectOrderDialogProps) {
   const [reasonCode, setReasonCode] = useState<string>(REJECT_REASONS[0].code);
   const [detail, setDetail] = useState('');
 
   const needsDetail = reasonCode === 'OTRO';
   const canSubmit = !pending && (!needsDetail || detail.trim().length > 0);
+
+  // Escape closes the dialog, unless a request is in flight.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !pending) {
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [pending, onClose]);
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -50,6 +72,12 @@ export function RejectOrderDialog({ order, pending, onConfirm, onClose }: Reject
       aria-modal="true"
       aria-label={`Rechazar pedido ${order.code}`}
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+      onMouseDown={(event) => {
+        // Only a click on the backdrop itself closes it, never one inside the form.
+        if (event.target === event.currentTarget && !pending) {
+          onClose();
+        }
+      }}
     >
       <form
         onSubmit={submit}
@@ -93,6 +121,8 @@ export function RejectOrderDialog({ order, pending, onConfirm, onClose }: Reject
             className="rounded-control border border-border bg-canvas px-3 py-2 text-sm text-foreground"
           />
         </label>
+
+        {error !== null ? <ApiErrorNotice error={error} /> : null}
 
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={onClose}>

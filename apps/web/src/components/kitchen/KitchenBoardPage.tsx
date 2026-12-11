@@ -94,6 +94,7 @@ export function KitchenBoardPage() {
   const [chime] = useState<KitchenChime>(() => createKitchenChime());
   const [reloadToken, setReloadToken] = useState(0);
   const [rejectTarget, setRejectTarget] = useState<OrderListItem | null>(null);
+  const [rejectError, setRejectError] = useState<ApiError | null>(null);
 
   const now = useNow();
   const mounted = useRef(true);
@@ -218,11 +219,22 @@ export function KitchenBoardPage() {
     }
   }, []);
 
+  const openRejectDialog = useCallback((order: OrderListItem) => {
+    setRejectError(null);
+    setRejectTarget(order);
+  }, []);
+
+  const closeRejectDialog = useCallback(() => {
+    setRejectError(null);
+    setRejectTarget(null);
+  }, []);
+
   /** Reject an order with the reason the store gave. */
   const reject = useCallback(
     async (order: OrderListItem, reasonCode: string, reasonText: string | undefined) => {
       setPendingOrderId(order.id);
       setActionError(null);
+      setRejectError(null);
       setNotice(null);
 
       try {
@@ -235,8 +247,8 @@ export function KitchenBoardPage() {
         setOpenOrderId(null);
         setReloadToken((token) => token + 1);
       } catch (cause: unknown) {
-        setActionError(asApiError(cause));
-        setRejectTarget(null);
+        // The dialog stays open with what the store wrote, so it can try again.
+        setRejectError(asApiError(cause));
       } finally {
         setPendingOrderId(null);
       }
@@ -414,7 +426,7 @@ export function KitchenBoardPage() {
                       onAdvance={(targetOrder, target) => {
                         void advance(targetOrder, target);
                       }}
-                      onReject={setRejectTarget}
+                      onReject={openRejectDialog}
                     />
                   ))
                 )}
@@ -441,17 +453,18 @@ export function KitchenBoardPage() {
         onAdvance={(targetOrder, target) => {
           void advance(targetOrder, target);
         }}
-        onReject={setRejectTarget}
+        onReject={openRejectDialog}
       />
 
       {rejectTarget !== null ? (
         <RejectOrderDialog
           order={rejectTarget}
           pending={pendingOrderId === rejectTarget.id}
+          error={rejectError}
           onConfirm={(code, text) => {
             void reject(rejectTarget, code, text);
           }}
-          onClose={() => setRejectTarget(null)}
+          onClose={closeRejectDialog}
         />
       ) : null}
     </div>
