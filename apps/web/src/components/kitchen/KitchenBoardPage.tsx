@@ -147,7 +147,9 @@ export function KitchenBoardPage() {
    */
   useEffect(() => {
     for (const order of state.orders) {
-      if (requestedDetails.current.has(order.id)) {
+      // Closed orders are not on the board: reading their detail would flood the
+      // server when the store has a long history.
+      if (!isKitchenStatus(order.status) || requestedDetails.current.has(order.id)) {
         continue;
       }
 

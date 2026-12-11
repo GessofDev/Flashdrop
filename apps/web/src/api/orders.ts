@@ -21,6 +21,9 @@ import type {
  */
 export const PAYMENT_METHODS = ['Tarjeta'] as const;
 
+/** Deadline of the listing of orders, in milliseconds. */
+const ORDER_LIST_TIMEOUT_MS = 60_000;
+
 /**
  * View the backend filters the listing by.
  *
@@ -61,6 +64,9 @@ export const ordersApi = {
       method: 'GET',
       responseShape: 'envelope',
       query: { view },
+      // A store with a long history gets every order in one answer, which can take
+      // longer than the default deadline: waiting longer beats an empty board.
+      timeoutMs: ORDER_LIST_TIMEOUT_MS,
     }).then((answer) => asList<OrderListItem>(answer));
   },
 
