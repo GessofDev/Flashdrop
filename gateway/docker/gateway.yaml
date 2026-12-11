@@ -102,6 +102,16 @@ routes:
     stripPrefix: false
     backendName: orders-service
 
+  # === SOPORTE (incidencias desde la app) ===
+  # Vive en orders-service. Exige JWT (default del gateway) y orders-service
+  # limita por usuario: 5 reportes y 20 mensajes por hora. No se agrega un
+  # limite por IP: varios usuarios detras del mismo NAT del operador movil
+  # se bloquearian entre si. /api/internal/support no pasa por el gateway.
+  - prefix: /api/support
+    target: http://orders-service:8083
+    stripPrefix: false
+    backendName: orders-service
+
   - prefix: /api/delivery
     target: http://delivery-service:8084
     stripPrefix: false

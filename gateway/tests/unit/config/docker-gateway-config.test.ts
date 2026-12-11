@@ -70,6 +70,19 @@ describe('Gateway config desplegado (docker/gateway.yaml)', () => {
     expect(match?.route.prefix).not.toBe('/api/payments/fake');
   });
 
+  it('enruta /api/support a orders-service con JWT y sin exponer la API interna', () => {
+    const route = routeByPrefix('/api/support');
+    expect(route.target).toBe('http://orders-service:8083');
+    expect(route.stripPrefix).toBe(false);
+    expect(route.jwt?.enabled).not.toBe(false);
+    expect((config.jwtOverrides ?? []).find((o) => o.path.startsWith('/api/support'))).toBeUndefined();
+
+    const registry = new RouteRegistry(config);
+    expect(registry.match('/api/support/tickets/57/messages')?.route.prefix).toBe('/api/support');
+    // El portal habla con orders por la red interna: el gateway no tiene ruta para eso.
+    expect(registry.match('/api/internal/support/tickets')?.route.prefix).not.toBe('/api/support');
+  });
+
   it('deja publico POST /auth/email/confirm para el enlace del correo', () => {
     const override = (config.jwtOverrides ?? []).find(
       (o) => o.path === '/auth/email/confirm',
