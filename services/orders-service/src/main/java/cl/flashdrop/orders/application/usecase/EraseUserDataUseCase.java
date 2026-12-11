@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.usecase;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -11,6 +13,7 @@ import cl.flashdrop.orders.domain.port.ClientPort;
 import cl.flashdrop.orders.domain.port.DeliveryOperationRepositoryPort;
 import cl.flashdrop.orders.domain.port.DeliveryPort;
 import cl.flashdrop.orders.domain.port.OrderRepositoryPort;
+import cl.flashdrop.orders.domain.port.SupportTicketRepositoryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -21,13 +24,17 @@ import lombok.extern.slf4j.Slf4j;
  * toca nada. Los pedidos terminados se conservan como evidencia minima (id, estado, montos, fechas, tienda
  * y productos) sin ningun dato del cliente. Todos los pasos son idempotentes y el vinculo del perfil con el
  * usuario se borra al final, para que un reintento tras un fallo parcial siga encontrando los pedidos.</p>
+ *
+ * <p>Los tickets de soporte que reporto se conservan (categoria, fechas y estados), pero se borra el texto que
+ * escribio: la descripcion y sus mensajes. Un ticket abierto no bloquea la eliminacion.</p>
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class EraseUserDataUseCase {
 
-    public record Result(int ordersAnonymized, int routesAnonymized, int operationsAnonymized, boolean profileErased) {
+    public record Result(int ordersAnonymized, int routesAnonymized, int operationsAnonymized, boolean profileErased,
+                         int ticketsAnonymized) {
     }
 
     private final GetAccountDeletionBlockersUseCase blockersUseCase;
@@ -35,6 +42,8 @@ public class EraseUserDataUseCase {
     private final ClientPort clientPort;
     private final DeliveryPort deliveryPort;
     private final DeliveryOperationRepositoryPort deliveryOperationRepository;
+    private final SupportTicketRepositoryPort supportTickets;
+    private final Clock clock;
 
     public Result execute(UUID userId) {
         GetAccountDeletionBlockersUseCase.Blockers blockers = blockersUseCase.execute(userId);
@@ -55,10 +64,11 @@ public class EraseUserDataUseCase {
             orders = orderRepository.anonymizeAddressesByClient(clientId);
         }
         int operations = deliveryOperationRepository.anonymizeActor(userId);
+        int tickets = supportTickets.anonymizeByReporter(userId, OffsetDateTime.now(clock));
         boolean profileErased = clientPort.anonymizeByUserId(userId);
 
-        log.info("Datos de usuario eliminados en Orders: pedidos={}, rutas={}, operaciones={}, perfil={}",
-                orders, routes, operations, profileErased);
-        return new Result(orders, routes, operations, profileErased);
+        log.info("Datos de usuario eliminados en Orders: pedidos={}, rutas={}, operaciones={}, tickets={}, perfil={}",
+                orders, routes, operations, tickets, profileErased);
+        return new Result(orders, routes, operations, profileErased, tickets);
     }
 }
