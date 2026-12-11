@@ -119,6 +119,11 @@ public interface OrderRepositoryPort {
         return updateStatusIfCurrent(orderId, expected, status);
     }
 
+    /** Pedidos en Pendiente de pago cuyo plazo para pagar ya vencio. */
+    default List<Order> findPaymentOverdue(OffsetDateTime now, int limit) {
+        return List.of();
+    }
+
     /** Pedidos aceptados por la tienda, sin repartidor, cuya espera de repartidor ya vencio. */
     default List<Order> findCourierWaitOverdue(OffsetDateTime now, int limit) {
         return List.of();

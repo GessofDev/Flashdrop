@@ -62,7 +62,10 @@ public class FakePaymentSimulatorController {
         }
         var notification = gateway.interpret(providerTxId, body.outcome());
         ConfirmPaymentUseCase.Outcome outcome = confirmPaymentUseCase.execute(
-                FakePaymentGateway.PROVIDER, providerTxId, notification.approved(), notification.rawStatus());
+                FakePaymentGateway.PROVIDER, providerTxId, notification.approved(), notification.rawStatus(), true);
+        if (outcome == ConfirmPaymentUseCase.Outcome.PAYMENT_EXPIRED) {
+            throw new OrderDomainException("El plazo para pagar este pedido ya venci\u00f3");
+        }
         return ApiResponse.success(new ResolveResult(outcome.name()));
     }
 }

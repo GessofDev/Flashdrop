@@ -268,6 +268,13 @@ public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Order> findPaymentOverdue(OffsetDateTime now, int limit) {
+        return mapWithItems(orderRepository.findPaymentOverdue(OrderStatus.PENDIENTE_PAGO.getValue(), now,
+                PageRequest.of(0, limit)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Order> findStoreResponseOverdue(OffsetDateTime now, int limit) {
         return mapWithItems(orderRepository.findStoreResponseOverdue(OrderStatus.NUEVO_PEDIDO.getValue(), now,
                 PageRequest.of(0, limit)));

@@ -178,4 +178,61 @@ class ConfirmPaymentUseCaseTest {
                 () -> useCase.execute("FAKE", "nope", true, "APPROVED"));
         assertTrue(ex.getMessage().toLowerCase().contains("no encontrado"));
     }
+
+    @Test
+    void aprobarFueraDePlazoExigiendoElPlazo_dejaElPagoVencidoYNoActivaElPedido() {
+        Payment payment = pendingPayment();
+        Order expired = order(OrderStatus.PENDIENTE_PAGO);
+        expired.setPaymentExpiresAt(NOW.minusMinutes(4));
+        stubFound(payment, expired);
+
+        ConfirmPaymentUseCase.Outcome outcome = useCase.execute("FAKE", "tx-1", true, "APPROVED", true);
+
+        assertEquals(ConfirmPaymentUseCase.Outcome.PAYMENT_EXPIRED, outcome);
+        assertEquals(PaymentStatus.EXPIRADO, payment.getStatus());
+        verify(paymentRepository).save(payment);
+        verify(orderRepository, never()).confirmPayment(any());
+        verifyNoInteractions(deliveryPort, eventPublisher);
+    }
+
+    @Test
+    void aprobarADentroDelPlazoExigiendoElPlazo_activaElPedidoComoSiempre() {
+        Payment payment = pendingPayment();
+        Order onTime = order(OrderStatus.PENDIENTE_PAGO);
+        onTime.setPaymentExpiresAt(NOW.plusMinutes(5));
+        stubFound(payment, onTime);
+        when(orderRepository.confirmPayment(orderId)).thenReturn(true);
+        when(catalogPort.findRestaurantById(restaurantId)).thenReturn(Optional.empty());
+        when(clientPort.findUserIdByClientId(clientId)).thenReturn(Optional.empty());
+
+        ConfirmPaymentUseCase.Outcome outcome = useCase.execute("FAKE", "tx-1", true, "APPROVED", true);
+
+        assertEquals(ConfirmPaymentUseCase.Outcome.ORDER_ACTIVATED, outcome);
+        assertEquals(PaymentStatus.APROBADO, payment.getStatus());
+    }
+
+    @Test
+    void rechazarFueraDePlazoExigiendoElPlazo_siguePasandoComoRechazo() {
+        Payment payment = pendingPayment();
+        Order expired = order(OrderStatus.PENDIENTE_PAGO);
+        expired.setPaymentExpiresAt(NOW.minusMinutes(4));
+        stubFound(payment, expired);
+
+        ConfirmPaymentUseCase.Outcome outcome = useCase.execute("FAKE", "tx-1", false, "REJECTED", true);
+
+        assertEquals(ConfirmPaymentUseCase.Outcome.PAYMENT_REJECTED, outcome);
+    }
+
+    @Test
+    void avisoDeUnaPasarelaRealFueraDePlazo_sinExigirElPlazo_noCambiaElComportamiento() {
+        Payment payment = pendingPayment();
+        Order expired = order(OrderStatus.PENDIENTE_PAGO);
+        expired.setPaymentExpiresAt(NOW.minusMinutes(1));
+        stubFound(payment, expired);
+        when(orderRepository.confirmPayment(orderId)).thenReturn(true);
+        when(catalogPort.findRestaurantById(restaurantId)).thenReturn(Optional.empty());
+        when(clientPort.findUserIdByClientId(clientId)).thenReturn(Optional.empty());
+
+        assertEquals(ConfirmPaymentUseCase.Outcome.ORDER_ACTIVATED, useCase.execute("FAKE", "tx-1", true, "APPROVED"));
+    }
 }
