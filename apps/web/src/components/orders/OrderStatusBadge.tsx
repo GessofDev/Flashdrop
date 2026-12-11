@@ -14,6 +14,9 @@ const TONE_BY_STATUS: Readonly<Record<string, BadgeVariant>> = {
   retirado: 'info',
   'en camino': 'info',
   entregado: 'success',
+  cancelado: 'destructive',
+  rechazado: 'destructive',
+  'pendiente de pago': 'warning',
 };
 
 export interface OrderStatusBadgeProps {

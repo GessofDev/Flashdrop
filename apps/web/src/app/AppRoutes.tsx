@@ -13,30 +13,15 @@ import { OrderListPage, OrderTrackingPage } from '@/components/orders';
 import { ProfilePage } from '@/components/profile';
 import {
   StoreAnalyticsPage,
+  StoreDispatchHistoryPage,
   StoreCatalogPage,
   StoreHoursPage,
   StoreLocationPage,
 } from '@/components/store';
 
 import { ProtectedLayout } from './ProtectedLayout';
-import { RoutePlaceholder } from './RoutePlaceholder';
+import { NotFoundPage } from './NotFoundPage';
 import { routePaths } from './routePaths';
-
-/**
- * Placeholder per route, with the mockup each screen will be built from.
- *
- * The marketplace and the orders of the customer already have their screen
- * (tasks T5 and T7); the other screens land in the tasks that follow, so this
- * file only wires the navigation skeleton for them.
- */
-const ROUTE_PLACEHOLDERS = [
-  {
-    path: routePaths.storeDispatchHistory,
-    title: 'Historial de despachos',
-    description: 'Pedidos despachados por la tienda, con su estado final.',
-    mockup: 'anal_ticas_de_ventas_y_rendimiento_mi_tienda_v2.0',
-  },
-] as const;
 
 /**
  * Routes of the app.
@@ -64,29 +49,8 @@ export function AppRoutes() {
         <Route path={routePaths.courierHistory} element={<CourierHistoryPage />} />
         <Route path={routePaths.profile} element={<ProfilePage />} />
         <Route path={routePaths.admin} element={<AdminPage />} />
-        {ROUTE_PLACEHOLDERS.map((route) => (
-          <Route
-            key={route.path}
-            path={route.path}
-            element={
-              <RoutePlaceholder
-                title={route.title}
-                description={route.description}
-                mockup={route.mockup}
-              />
-            }
-          />
-        ))}
-        <Route
-          path="*"
-          element={
-            <RoutePlaceholder
-              title="Página no encontrada"
-              description="La ruta solicitada no existe en la aplicación."
-              mockup="flashdrop_shell_can_nica_gu_a_de_navegaci_n_por_rol"
-            />
-          }
-        />
+        <Route path={routePaths.storeDispatchHistory} element={<StoreDispatchHistoryPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

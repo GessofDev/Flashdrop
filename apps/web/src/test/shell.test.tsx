@@ -120,15 +120,14 @@ describe('canonical shell', () => {
     expect(screen.getByRole('button', { name: 'Iniciar Sesión en FlashDrop' })).toBeInTheDocument();
   });
 
-  it('shows the five zones of the top bar with the context of the active role', () => {
+  it('shows the real identity in the top bar and no invented context', () => {
     signIn({ activeRole: 'RESTAURANTE' });
     renderApp('/tienda/kds');
 
-    expect(screen.getByText('Local')).toBeInTheDocument();
-    expect(screen.getByText('Proveedor')).toBeInTheDocument();
-    expect(screen.getByText('La Maestranza - Providencia')).toBeInTheDocument();
-    expect(screen.getByText('En Línea • KDS Activo')).toBeInTheDocument();
     expect(screen.getByText('Matías Valenzuela')).toBeInTheDocument();
+    expect(screen.queryByText('Proveedor')).toBeNull();
+    expect(screen.queryByText('La Maestranza - Providencia')).toBeNull();
+    expect(screen.queryByText(/Sesión Activa|KDS Activo/)).toBeNull();
   });
 
   it('opens the profile from the identity control in the top bar', async () => {
@@ -154,11 +153,11 @@ describe('canonical shell', () => {
     expect(screen.getByTestId('location').textContent).toBe('/perfil');
   });
 
-  it('shows the telemetry of the courier in the top bar', () => {
+  it('does not show an invented service status for the courier', () => {
     signIn({ activeRole: 'REPARTIDOR' });
     renderApp('/repartidor');
 
-    expect(screen.getByText('En Servicio • Activo (Moto)')).toBeInTheDocument();
+    expect(screen.queryByText('En Servicio • Activo (Moto)')).toBeNull();
   });
 
   it('shows the institutional footer for the customer and the store, and the console footer for the courier', () => {

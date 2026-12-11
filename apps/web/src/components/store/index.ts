@@ -8,5 +8,6 @@ export { StoreAnalyticsPage } from './StoreAnalyticsPage';
 export { StoreCatalogPage } from './StoreCatalogPage';
 export { StoreProvider, useStoreContext } from './StoreContext';
 export type { StoreContextValue, StoreProviderProps } from './StoreContext';
+export { StoreDispatchHistoryPage } from './StoreDispatchHistoryPage';
 export { StoreHoursPage } from './StoreHoursPage';
 export { StoreLocationPage } from './StoreLocationPage';
