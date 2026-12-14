@@ -87,6 +87,15 @@ routes:
     stripPrefix: false
     backendName: orders-service
 
+  # === ADMINISTRACION DE PEDIDOS (tarifa y plazos) ===
+  # Solo orders-service expone /api/admin/**; catalog y delivery usan
+  # /api/<servicio>/admin/**. Exige JWT (default) y el controlador exige
+  # administrador.
+  - prefix: /api/admin
+    target: http://orders-service:8083
+    stripPrefix: false
+    backendName: orders-service
+
   # === PAGOS (pasarela simulada F8) ===
   # Prefijo acotado: solo la pantalla de pago simulada
   # (POST /api/payments/fake/{providerTxId}/resolve).

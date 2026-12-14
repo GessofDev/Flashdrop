@@ -66,7 +66,10 @@ class AdminUserServiceTest {
     void findByEmail_unknownEmail_isNotFound() {
         when(users.findByEmail(any(Email.class))).thenReturn(Optional.empty());
 
-        assertThrows(UserNotFoundException.class, () -> service.findByEmail(ADMIN, "nadie@correo.cl"));
+        UserNotFoundException error = assertThrows(UserNotFoundException.class,
+                () -> service.findByEmail(ADMIN, "nadie@correo.cl"));
+
+        assertEquals("No existe un usuario con el correo nadie@correo.cl", error.getMessage());
     }
 
     @Test

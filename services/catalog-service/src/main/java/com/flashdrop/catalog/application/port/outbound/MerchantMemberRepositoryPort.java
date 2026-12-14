@@ -1,6 +1,8 @@
 package com.flashdrop.catalog.application.port.outbound;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.flashdrop.catalog.domain.model.MerchantMember;
@@ -16,4 +18,10 @@ public interface MerchantMemberRepositoryPort {
     MerchantMember addMember(Long merchantId, Long userId, MerchantRole role);
 
     void deleteByUserId(Long userId);
+
+    /**
+     * Dueno ({@code DUEÑO}) de cada marca pedida, resuelto en una sola consulta.
+     * Una marca sin dueno no aparece en el mapa; con varios gana la membresia mas antigua.
+     */
+    Map<Long, Long> findOwnerUserIds(Collection<Long> merchantIds);
 }

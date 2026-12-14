@@ -1,6 +1,9 @@
 package com.flashdrop.delivery.infrastructure.exception;
 
 import com.flashdrop.delivery.domain.exception.CourierLocationNotFoundException;
+import com.flashdrop.delivery.domain.exception.CourierRoleMissingException;
+import com.flashdrop.delivery.domain.exception.DeliveryUserNotFoundException;
+import com.flashdrop.delivery.domain.exception.UserDirectoryUnavailableException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonAlreadyExistsException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonNotFoundException;
 import com.flashdrop.delivery.domain.exception.NoActiveRouteException;
@@ -62,6 +65,21 @@ public class GlobalExceptionHandler {
             DeliveryPersonAlreadyExistsException ex) {
         log.error("Delivery person already exists: {}", ex.getMessage());
         return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(DeliveryUserNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleDeliveryUserNotFound(DeliveryUserNotFoundException ex) {
+        return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(CourierRoleMissingException.class)
+    public ResponseEntity<Map<String, Object>> handleCourierRoleMissing(CourierRoleMissingException ex) {
+        return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(UserDirectoryUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleUserDirectoryUnavailable(UserDirectoryUnavailableException ex) {
+        return buildErrorResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
     @ExceptionHandler(RouteNotFoundException.class)

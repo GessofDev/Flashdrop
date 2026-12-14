@@ -1,7 +1,10 @@
 package com.flashdrop.catalog.infrastructure.adapter.outbound.persistence.jpa;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
@@ -37,6 +40,18 @@ public class JpaMerchantMemberRepositoryAdapter implements MerchantMemberReposit
         }
         return repository.findByMerchantIdAndUserId(merchantId, userId)
                 .map(MerchantMemberEntity::toDomain);
+    }
+
+    @Override
+    public Map<Long, Long> findOwnerUserIds(Collection<Long> merchantIds) {
+        if (merchantIds == null || merchantIds.isEmpty()) {
+            return Map.of();
+        }
+        return repository.findByMerchantIdInAndRoleOrderByCreatedAtAscIdAsc(merchantIds, MerchantRole.DUEÑO)
+                .stream()
+                .map(MerchantMemberEntity::toDomain)
+                .collect(Collectors.toMap(
+                        MerchantMember::getMerchantId, MerchantMember::getUserId, (first, later) -> first));
     }
 
     @Override

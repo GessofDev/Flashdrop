@@ -16,12 +16,12 @@ public record AdminRestaurantResponse(
         BigDecimal latitude,
         BigDecimal longitude
 ) {
-    public static AdminRestaurantResponse fromDomain(Restaurant restaurant, LocalDateTime now) {
+    public static AdminRestaurantResponse fromDomain(Restaurant restaurant, Long ownerUserId, LocalDateTime now) {
         return new AdminRestaurantResponse(
                 restaurant.getId(),
                 restaurant.getName(),
                 restaurant.getAddress(),
-                restaurant.getUserId(),
+                ownerUserId,
                 restaurant.isAcceptingOrders(),
                 restaurant.isOpenAt(now),
                 restaurant.getLatitude(),
