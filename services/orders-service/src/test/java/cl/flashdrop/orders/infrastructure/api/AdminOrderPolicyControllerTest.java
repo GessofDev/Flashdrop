@@ -103,7 +103,9 @@ class AdminOrderPolicyControllerTest {
 
         mockMvc.perform(put("/api/admin/order-policy").contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("\"courierWaitMinutes\":30", "\"courierWaitMinutes\":0")))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("La espera de repartidor debe estar entre 1 y 1440 minutos"));
         mockMvc.perform(put("/api/admin/order-policy").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"courierWaitMinutes\":8}"))
                 .andExpect(status().isBadRequest());

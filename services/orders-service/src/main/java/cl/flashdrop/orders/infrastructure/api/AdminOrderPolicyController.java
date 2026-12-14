@@ -34,12 +34,24 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AdminOrderPolicyController {
 
+    private static final String RANGE = " debe estar entre " + OrderPolicy.MIN_MINUTES
+            + " y " + OrderPolicy.MAX_MINUTES + " minutos";
+    private static final String PAYMENT = "El plazo para pagar" + RANGE;
+    private static final String CANCEL_WINDOW =
+            "La ventana de cancelaci\u00f3n debe estar entre 0 y " + OrderPolicy.MAX_MINUTES + " minutos";
+    private static final String COURIER_WAIT = "La espera de repartidor" + RANGE;
+    private static final String STORE_RESPONSE = "El plazo de respuesta de la tienda" + RANGE;
+
     public record PolicyBody(
-            @NotNull @Min(OrderPolicy.MIN_MINUTES) @Max(OrderPolicy.MAX_MINUTES) Integer paymentExpirationMinutes,
-            @NotNull @Min(0) @Max(OrderPolicy.MAX_MINUTES) Integer customerCancelWindowMinutes,
-            @NotNull @Min(OrderPolicy.MIN_MINUTES) @Max(OrderPolicy.MAX_MINUTES) Integer courierWaitMinutes,
+            @NotNull(message = PAYMENT) @Min(value = OrderPolicy.MIN_MINUTES, message = PAYMENT)
+            @Max(value = OrderPolicy.MAX_MINUTES, message = PAYMENT) Integer paymentExpirationMinutes,
+            @NotNull(message = CANCEL_WINDOW) @Min(value = 0, message = CANCEL_WINDOW)
+            @Max(value = OrderPolicy.MAX_MINUTES, message = CANCEL_WINDOW) Integer customerCancelWindowMinutes,
+            @NotNull(message = COURIER_WAIT) @Min(value = OrderPolicy.MIN_MINUTES, message = COURIER_WAIT)
+            @Max(value = OrderPolicy.MAX_MINUTES, message = COURIER_WAIT) Integer courierWaitMinutes,
             // Opcional para no romper a quien ya usa la API: sin valor se conserva el actual.
-            @Min(OrderPolicy.MIN_MINUTES) @Max(OrderPolicy.MAX_MINUTES) Integer storeResponseMinutes) {
+            @Min(value = OrderPolicy.MIN_MINUTES, message = STORE_RESPONSE)
+            @Max(value = OrderPolicy.MAX_MINUTES, message = STORE_RESPONSE) Integer storeResponseMinutes) {
     }
 
     private final OrderPolicyRepositoryPort policies;
