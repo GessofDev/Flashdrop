@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { asApiError, courierApi } from '@/api';
 import type { ApiError, DeliveryRoute } from '@/api';
+import { useSilentRefresh } from '@/lib/useSilentRefresh';
 
 export interface CourierRoutesState {
   /** Routes returned by the backend. */
@@ -12,8 +13,16 @@ export interface CourierRoutesState {
   loading: boolean;
 }
 
-/** Load the routes of the authenticated courier. */
-export function useCourierRoutes(): CourierRoutesState & { reload: () => void } {
+const readRoutes = (): Promise<DeliveryRoute[]> => courierApi.listRoutes();
+
+/**
+ * Load the routes of the authenticated courier, and read them again every 30
+ * seconds: the store or the customer can change an order on the way.
+ */
+export function useCourierRoutes(): CourierRoutesState & {
+  reload: () => void;
+  refreshFailed: boolean;
+} {
   const [routes, setRoutes] = useState<DeliveryRoute[]>([]);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
@@ -49,5 +58,11 @@ export function useCourierRoutes(): CourierRoutesState & { reload: () => void } 
     setReloadToken((token) => token + 1);
   }, []);
 
-  return { routes, error, loading, reload };
+  const applyRefresh = useCallback((answer: DeliveryRoute[]) => {
+    setRoutes(answer);
+    setError(null);
+  }, []);
+  const refreshFailed = useSilentRefresh(readRoutes, applyRefresh, !loading);
+
+  return { routes, error, loading, reload, refreshFailed };
 }

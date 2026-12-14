@@ -2,6 +2,7 @@ import type { OrderDetail } from '@/api';
 import { Badge } from '@/components/ui';
 import type { BadgeVariant } from '@/components/ui';
 import { formatOrderDate } from '@/lib/format';
+import { isClosedOrderStatus } from '@/lib/orderStatus';
 
 /**
  * Reception and cancellation of an order (spec S8).
@@ -108,18 +109,22 @@ export interface OrderReceptionPanelProps {
  *
  * It shows the reception mode the backend sent, the verification code of a
  * secure order — only when the answer carries one, because the backend
- * sends it to the owner of the order, in the secure mode and while the order
- * is not delivered — and the reason of a cancellation with its date.
+ * sends it to the owner of the order, in the secure mode — while the order is
+ * still open, and the reason of a cancellation with its date.
  */
 export function OrderReceptionPanel({ order }: OrderReceptionPanelProps) {
   const reception = orderReception(order);
+
+  // A closed order has nothing left to deliver: the backend still sends the code of a
+  // cancelled one, and dictating it would be of no use.
+  const deliveryCode = isClosedOrderStatus(order.status) ? null : reception.deliveryCode;
 
   const cancelled =
     reception.cancelReason !== null ||
     reception.cancelReasonMessage !== null ||
     reception.cancelledAt !== null;
 
-  if (reception.modeLabel === null && reception.deliveryCode === null && !cancelled) {
+  if (reception.modeLabel === null && deliveryCode === null && !cancelled) {
     return null;
   }
 
@@ -143,11 +148,11 @@ export function OrderReceptionPanel({ order }: OrderReceptionPanelProps) {
         </dl>
       ) : null}
 
-      {reception.deliveryCode !== null ? (
+      {deliveryCode !== null ? (
         <div className="flex flex-col gap-1 rounded-control bg-canvas p-4">
           <span className="label-code text-xs text-foreground-muted">Código de verificación</span>
           <p className="nums-tabular font-display text-4xl font-bold tracking-[0.3em] text-foreground">
-            {reception.deliveryCode}
+            {deliveryCode}
           </p>
           <p className="text-sm text-foreground-secondary">
             Este es el código que dictas al repartidor para confirmar la entrega.

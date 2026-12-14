@@ -126,6 +126,8 @@ describe('photo of the profile (spec S9)', () => {
 
     expect(photoCall).toBeDefined();
     expect(photoCall?.headers.authorization).toBe('Bearer access-1');
+    // JSON accepted too, so the service can answer 404 when there is no photo
+    expect(photoCall?.headers.accept).toBe('image/*, application/json');
   });
 
   it('uploads the photo as multipart and shows the new picture', async () => {

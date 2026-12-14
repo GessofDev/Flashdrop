@@ -162,6 +162,28 @@ describe('courier console', () => {
     });
   });
 
+  it('shows the profile form without the technical text in English of the service', async () => {
+    const state = courierMockState();
+
+    state.claimResponse = () =>
+      jsonResponse(
+        { status: 404, error: 'NOT_FOUND', message: 'Delivery person not found for user ID: 9' },
+        404,
+      );
+
+    mockFetch((call: RecordedCall) => courierResponse(call, state));
+    renderApp('/repartidor/pedidos');
+
+    await screen.findByRole('list', { name: 'Pedidos disponibles' });
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar pedido FD-50' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tomar 1 pedido' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Crear perfil de repartidor' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Delivery person not found/)).not.toBeInTheDocument();
+  });
+
   it('offers pickup and delivery transitions and sends the Spanish order labels', async () => {
     const state = courierMockState();
     const fetchMock = mockFetch((call: RecordedCall) => courierResponse(call, state));

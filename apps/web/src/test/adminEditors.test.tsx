@@ -104,6 +104,29 @@ describe('administration editors', () => {
     });
   });
 
+  it('offers the vehicles of the tariff and sends the bicycle as the service names it', async () => {
+    const { fetchMock, tariff } = await openAdmin();
+    const view = within(tariff);
+
+    await userEvent.click(await view.findByRole('button', { name: 'Agregar tramo por dimensión' }));
+    const select = view.getByLabelText('Vehículo tramo 1');
+
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Moto',
+      'Bicicleta',
+      'Auto',
+    ]);
+
+    await userEvent.selectOptions(select, 'Bicicleta');
+    await userEvent.type(view.getByLabelText('Precio dimensión 1'), '1000');
+    await userEvent.click(view.getByRole('button', { name: 'Guardar tarifa' }));
+
+    await view.findByRole('status');
+    expect(puts(fetchMock.calls)[0]?.body).toMatchObject({
+      dimensionRanges: [{ vehicle: 'BICI' }],
+    });
+  });
+
   it('removes a row and does not send a range without price', async () => {
     const { fetchMock, tariff } = await openAdmin();
     const view = within(tariff);

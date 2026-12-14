@@ -1,4 +1,5 @@
-export { adminApi } from './admin';
+export { adminApi, TARIFF_VEHICLES } from './admin';
+export type { TariffVehicle } from './admin';
 export type {
   AdminRestaurantResponse,
   AdminUserResponse,
