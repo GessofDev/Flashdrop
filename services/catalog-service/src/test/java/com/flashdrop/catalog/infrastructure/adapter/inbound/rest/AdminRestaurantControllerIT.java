@@ -140,10 +140,40 @@ class AdminRestaurantControllerIT {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":61}"))
                 .andExpect(status().isNotFound());
 
-        // Assigning an owner who already owns another store succeeds without OwnerAlreadyAssignedException
+        // Reassigning the same owner is a no-op
         mockMvc.perform(put("/api/catalog/admin/restaurants/3/owner").with(admin())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":1}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":60}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(3));
+                .andExpect(jsonPath("$.ownerUserId").value(60));
+    }
+
+    @Test
+    void assignOwner_toAStoreOwnedBySomeoneElse_is409AndGrantsNothing() throws Exception {
+        mockMvc.perform(post("/api/catalog/admin/restaurants").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Otra Sucursal\",\"ownerUserId\":1}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ownerUserId").value(1));
+
+        mockMvc.perform(put("/api/catalog/admin/restaurants/1/owner").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":77}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(
+                        "El local ya tiene dueño (usuario 1). Para cambiarlo hay que traspasar la marca."));
+
+        mockMvc.perform(get("/api/catalog/my/restaurants").with(user(77L, "Restaurante")))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void list_showsTheOwnerOfEachStore() throws Exception {
+        mockMvc.perform(post("/api/catalog/admin/restaurants").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content(NEW_STORE))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/catalog/admin/restaurants").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name == 'Nueva Tienda')].ownerUserId", hasItem(50)))
+                .andExpect(jsonPath("$[?(@.id == 1)].ownerUserId", hasItem(1)));
     }
 }

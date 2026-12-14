@@ -1,7 +1,7 @@
 package com.flashdrop.catalog.domain.exception;
 
 /**
- * El usuario ya es dueño de otro restaurante (un usuario, un restaurante). Extiende
+ * El local ya tiene otro dueño. Extiende
  * {@link IllegalArgumentException} para no romper a quien ya la captura; el handler REST la
  * traduce a 409.
  */

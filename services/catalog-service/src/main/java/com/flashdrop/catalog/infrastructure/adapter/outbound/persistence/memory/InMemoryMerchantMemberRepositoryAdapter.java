@@ -2,9 +2,12 @@ package com.flashdrop.catalog.infrastructure.adapter.outbound.persistence.memory
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
@@ -44,6 +47,18 @@ public class InMemoryMerchantMemberRepositoryAdapter implements MerchantMemberRe
         return members.stream()
                 .filter(member -> member.getMerchantId().equals(merchantId) && member.getUserId().equals(userId))
                 .findFirst();
+    }
+
+    @Override
+    public Map<Long, Long> findOwnerUserIds(Collection<Long> merchantIds) {
+        if (merchantIds == null) {
+            return Map.of();
+        }
+        return members.stream()
+                .filter(member -> member.getRole() == MerchantRole.DUEÑO)
+                .filter(member -> merchantIds.contains(member.getMerchantId()))
+                .collect(Collectors.toMap(
+                        MerchantMember::getMerchantId, MerchantMember::getUserId, (first, later) -> first));
     }
 
     @Override

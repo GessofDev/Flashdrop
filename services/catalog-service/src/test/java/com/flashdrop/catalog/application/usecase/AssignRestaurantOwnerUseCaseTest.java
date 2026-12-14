@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import com.flashdrop.catalog.application.port.outbound.MerchantMemberRepositoryPort;
 import com.flashdrop.catalog.application.port.outbound.MerchantRepositoryPort;
 import com.flashdrop.catalog.application.port.outbound.RestaurantRepositoryPort;
+import com.flashdrop.catalog.domain.exception.OwnerAlreadyAssignedException;
 import com.flashdrop.catalog.domain.exception.ResourceNotFoundException;
 import com.flashdrop.catalog.domain.model.Merchant;
 import com.flashdrop.catalog.domain.model.MerchantMember;
@@ -78,6 +81,32 @@ class AssignRestaurantOwnerUseCaseTest {
         assertThat(result.getMerchantId()).isEqualTo(30L);
         verify(merchantMembers).addMember(30L, 60L, MerchantRole.DUEÑO);
         verify(restaurants).assignMerchant(3L, 30L);
+    }
+
+    @Test
+    void executeUnlessOwnedByAnother_withAnotherOwner_rejectsAndAddsNobody() {
+        Restaurant existing = new Restaurant(3L, null, 10L, "Sucursal", "Calle 1",
+                LocalDateTime.now(), false, List.of(), null, null, null);
+        when(restaurants.findById(3L)).thenReturn(Optional.of(existing));
+        when(merchantMembers.findOwnerUserIds(List.of(10L))).thenReturn(Map.of(10L, 5L));
+
+        assertThatThrownBy(() -> useCase.executeUnlessOwnedByAnother(3L, 60L))
+                .isInstanceOf(OwnerAlreadyAssignedException.class)
+                .hasMessage("El local ya tiene dueño (usuario 5). Para cambiarlo hay que traspasar la marca.");
+        verify(merchantMembers, never()).addMember(any(), any(), any());
+    }
+
+    @Test
+    void executeUnlessOwnedByAnother_withTheSameOwnerOrNone_assigns() {
+        Restaurant existing = new Restaurant(3L, null, 10L, "Sucursal", "Calle 1",
+                LocalDateTime.now(), false, List.of(), null, null, null);
+        when(restaurants.findById(3L)).thenReturn(Optional.of(existing));
+        when(merchantMembers.findOwnerUserIds(List.of(10L))).thenReturn(Map.of(10L, 60L), Map.of());
+
+        useCase.executeUnlessOwnedByAnother(3L, 60L);
+        useCase.executeUnlessOwnedByAnother(3L, 60L);
+
+        verify(merchantMembers, times(2)).addMember(10L, 60L, MerchantRole.DUEÑO);
     }
 
     @Test

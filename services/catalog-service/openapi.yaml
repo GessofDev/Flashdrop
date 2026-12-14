@@ -422,7 +422,7 @@ paths:
         '404':
           description: El restaurante no existe
         '409':
-          description: El usuario ya tiene asignado otro comercio
+          description: El local ya tiene otro dueno; no se cambia nada
   /api/catalog/my/restaurant:
     get:
       tags: [Restaurants]

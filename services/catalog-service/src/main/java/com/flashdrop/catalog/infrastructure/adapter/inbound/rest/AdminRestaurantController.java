@@ -20,8 +20,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.flashdrop.catalog.application.usecase.AssignRestaurantOwnerUseCase;
 import com.flashdrop.catalog.application.usecase.CreateRestaurantUseCase;
+import com.flashdrop.catalog.application.usecase.FindRestaurantOwnersUseCase;
 import com.flashdrop.catalog.application.usecase.ListRestaurantsUseCase;
 import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.AdminRestaurantResponse;
+import com.flashdrop.catalog.domain.model.Restaurant;
 import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.AssignRestaurantOwnerRequest;
 import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.CreateRestaurantRequest;
 
@@ -40,25 +42,30 @@ public class AdminRestaurantController {
     private final CreateRestaurantUseCase createRestaurantUseCase;
     private final AssignRestaurantOwnerUseCase assignRestaurantOwnerUseCase;
     private final ListRestaurantsUseCase listRestaurantsUseCase;
+    private final FindRestaurantOwnersUseCase findRestaurantOwnersUseCase;
     private final Clock clock;
 
     public AdminRestaurantController(
             CreateRestaurantUseCase createRestaurantUseCase,
             AssignRestaurantOwnerUseCase assignRestaurantOwnerUseCase,
             ListRestaurantsUseCase listRestaurantsUseCase,
+            FindRestaurantOwnersUseCase findRestaurantOwnersUseCase,
             Clock clock
     ) {
         this.createRestaurantUseCase = createRestaurantUseCase;
         this.assignRestaurantOwnerUseCase = assignRestaurantOwnerUseCase;
         this.listRestaurantsUseCase = listRestaurantsUseCase;
+        this.findRestaurantOwnersUseCase = findRestaurantOwnersUseCase;
         this.clock = clock;
     }
 
     @GetMapping
     public List<AdminRestaurantResponse> list() {
         LocalDateTime now = LocalDateTime.now(clock);
-        return listRestaurantsUseCase.execute().stream()
-                .map(restaurant -> AdminRestaurantResponse.fromDomain(restaurant, now))
+        var restaurants = listRestaurantsUseCase.execute();
+        var owners = findRestaurantOwnersUseCase.execute(restaurants);
+        return restaurants.stream()
+                .map(restaurant -> AdminRestaurantResponse.fromDomain(restaurant, owners.get(restaurant.getId()), now))
                 .toList();
     }
 
@@ -71,9 +78,8 @@ public class AdminRestaurantController {
                 request.name(), request.address(), request.ownerUserId(),
                 request.latitude(), request.longitude());
         log.info("ADMIN_CREATE_RESTAURANT actor={} restaurantId={} ownerUserId={}",
-                actor(admin), restaurant.getId(), restaurant.getUserId());
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(AdminRestaurantResponse.fromDomain(restaurant, LocalDateTime.now(clock)));
+                actor(admin), restaurant.getId(), request.ownerUserId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(restaurant));
     }
 
     @PutMapping("/{restaurantId}/owner")
@@ -82,10 +88,15 @@ public class AdminRestaurantController {
             @PathVariable Long restaurantId,
             @Valid @RequestBody AssignRestaurantOwnerRequest request
     ) {
-        var restaurant = assignRestaurantOwnerUseCase.execute(restaurantId, request.userId());
+        var restaurant = assignRestaurantOwnerUseCase.executeUnlessOwnedByAnother(restaurantId, request.userId());
         log.info("ADMIN_ASSIGN_RESTAURANT_OWNER actor={} restaurantId={} ownerUserId={}",
                 actor(admin), restaurantId, request.userId());
-        return AdminRestaurantResponse.fromDomain(restaurant, LocalDateTime.now(clock));
+        return toResponse(restaurant);
+    }
+
+    private AdminRestaurantResponse toResponse(Restaurant restaurant) {
+        Long owner = findRestaurantOwnersUseCase.execute(List.of(restaurant)).get(restaurant.getId());
+        return AdminRestaurantResponse.fromDomain(restaurant, owner, LocalDateTime.now(clock));
     }
 
     private static String actor(Jwt admin) {
