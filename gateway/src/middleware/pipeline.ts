@@ -34,6 +34,26 @@ export interface GatewayPlugin {
   getLifecycleHooks?(): ProxyLifecycleHooks;
 }
 
+/**
+ * Encadena dos hooks del mismo nombre, en orden de registro, en lugar de que el
+ * segundo reemplace al primero.
+ */
+function chain<A, B>(
+  first: ((a: A, b: B) => void | Promise<void>) | undefined,
+  next: ((a: A, b: B) => void | Promise<void>) | undefined,
+): ((a: A, b: B) => void | Promise<void>) | undefined {
+  if (!first) {
+    return next;
+  }
+  if (!next) {
+    return first;
+  }
+  return async (a: A, b: B) => {
+    await first(a, b);
+    await next(a, b);
+  };
+}
+
 export class MiddlewarePipeline {
   private readonly plugins: GatewayPlugin[];
   private lifecycleHooks: ProxyLifecycleHooks = {};
@@ -51,8 +71,9 @@ export class MiddlewarePipeline {
       if (plugin.getLifecycleHooks) {
         const hooks = plugin.getLifecycleHooks();
         this.lifecycleHooks = {
-          ...this.lifecycleHooks,
-          ...hooks,
+          onBeforeRequest: chain(this.lifecycleHooks.onBeforeRequest, hooks.onBeforeRequest),
+          onBeforeResponse: chain(this.lifecycleHooks.onBeforeResponse, hooks.onBeforeResponse),
+          onError: chain(this.lifecycleHooks.onError, hooks.onError),
         };
       }
     }
