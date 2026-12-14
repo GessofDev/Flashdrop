@@ -35,12 +35,20 @@ async function fakeOrders(t: test.TestContext) {
     if (failWith) return void res.status(failWith).json({ message: "falla simulada " + failWith });
     next();
   });
+  // Como el real: cursor (updatedAt, id) y resúmenes SIN mensajes; la conversación solo viene en el detalle.
   app.get("/api/internal/support/tickets", (req, res) => {
+    const since = String(req.query.since ?? "");
     const afterId = Number(req.query.afterId ?? 0);
     const limit = Number(req.query.limit ?? 100);
-    const page = [...tickets.values()].filter((item) => item.id > afterId).sort((a, b) => a.id - b.id).slice(0, limit);
+    const page = [...tickets.values()]
+      .filter((item) => item.updatedAt > since || (item.updatedAt === since && item.id > afterId))
+      .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id - b.id)
+      .slice(0, limit);
     const last = page.at(-1);
-    res.json({ tickets: page, nextSince: last?.updatedAt ?? req.query.since ?? null, nextAfterId: last?.id ?? afterId });
+    res.json({
+      tickets: page.map((item) => ({ ...item, messages: [] })),
+      nextSince: last?.updatedAt ?? (since || null), nextAfterId: last?.id ?? afterId,
+    });
   });
   app.get("/api/internal/support/tickets/:id", (req, res) => {
     const item = tickets.get(Number(req.params.id));
@@ -171,6 +179,28 @@ test("Responder y tomar un reporte usan el correo del agente y actualizan la cop
 
   const audit = (await p.call("/api/snapshot", "GET", undefined, p.admin)).data.audit.map((item: { action: string }) => item.action);
   assert.ok(audit.includes("app_ticket_reply") && audit.includes("app_ticket_update"));
+});
+
+test("Sincronizar no borra la conversación y trae la respuesta del usuario", async (t) => {
+  const orders = await fakeOrders(t);
+  const p = await portal(t, { baseUrl: orders.url, apiKey: API_KEY });
+  await p.call("/api/app-tickets/sync", "POST", {}, p.admin);
+  const reply = await p.call("/api/app-tickets/1/messages", "POST", { body: "Hola, ¿ves esta respuesta?" }, p.admin);
+  assert.equal(reply.status, 201, JSON.stringify(reply.data));
+
+  // El usuario contesta desde la app: el ticket cambia en orders y entra en la siguiente página de sync.
+  const current = orders.tickets.get(1)!;
+  orders.tickets.set(1, {
+    ...current, status: "EN_ATENCION", version: current.version + 1, updatedAt: "2026-12-11T14:00:00Z",
+    messages: [...current.messages, { id: 2, authorType: "USUARIO", author: null, body: "Sí, la veo", createdAt: "2026-12-11T14:00:00Z" }],
+  } as AppTicket);
+  const sync = await p.call("/api/app-tickets/sync", "POST", {}, p.admin);
+  assert.equal(sync.status, 200, JSON.stringify(sync.data));
+  assert.equal(sync.data.received, 1);
+
+  const cached = (await p.call("/api/app-tickets", "GET", undefined, p.admin)).data.tickets.find((item: AppTicket) => item.id === 1);
+  assert.equal(cached.status, "EN_ATENCION");
+  assert.deepEqual(cached.messages.map((m: { body: string }) => m.body), ["Hola, ¿ves esta respuesta?", "Sí, la veo"]);
 });
 
 test("Un conflicto de versión devuelve 409 y deja la copia local al día", async (t) => {

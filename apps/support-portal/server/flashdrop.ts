@@ -192,7 +192,9 @@ export function createTicketSync(client: FlashdropClient, cache: TicketCache, no
     try {
       for (let page = 0; page < maxPages; page++) {
         const result = await client.sync(since, afterId, pageSize);
-        result.tickets.forEach((ticket) => cache.upsert(ticket));
+        // La página de sync trae resúmenes sin mensajes: se pide el detalle de cada ticket cambiado
+        // para no borrar la conversación de la copia local ni perder lo que escribió el usuario.
+        for (const summary of result.tickets) cache.upsert(await client.get(summary.id));
         received += result.tickets.length;
         since = result.nextSince ?? since;
         afterId = Number.isInteger(result.nextAfterId) ? result.nextAfterId : afterId;
