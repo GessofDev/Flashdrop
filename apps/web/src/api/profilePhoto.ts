@@ -70,7 +70,9 @@ export const profilePhotoApi = {
    */
   async read(): Promise<Blob | null> {
     const tokens = sessionStore.getTokens();
-    const headers: Record<string, string> = { Accept: 'image/jpeg' };
+    // JSON is accepted too: without it the service cannot answer "no photo" (404) and the
+    // answer turns into a 403.
+    const headers: Record<string, string> = { Accept: 'image/*, application/json' };
 
     if (tokens !== null) {
       headers.Authorization = `Bearer ${tokens.accessToken}`;
