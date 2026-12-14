@@ -23,7 +23,7 @@ function adminResponder() {
       id: 1,
       name: 'La Maestranza Burgers',
       address: 'Av. Providencia 1234',
-      ownerUserId: 10,
+      ownerUserId: null,
       acceptingOrders: true,
       open: true,
       latitude: -33.44,
