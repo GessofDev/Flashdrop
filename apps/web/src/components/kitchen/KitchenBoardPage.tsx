@@ -7,7 +7,7 @@ import { useStoreContext } from '@/components/store';
 import { Button, Skeleton } from '@/components/ui';
 import { createKitchenChime } from '@/lib/kitchenChime';
 import type { KitchenChime } from '@/lib/kitchenChime';
-import { isKitchenStatus, KITCHEN_COLUMNS, matchesKitchenColumn, nextKitchenTransition } from '@/lib/kitchenStatus';
+import { isKitchenStatus, KITCHEN_COLUMNS, KITCHEN_STATUSES, matchesKitchenColumn, nextKitchenTransition } from '@/lib/kitchenStatus';
 import { useSession } from '@/session';
 import type { Role } from '@/session';
 
@@ -117,8 +117,11 @@ export function KitchenBoardPage() {
     setDetailErrors({});
     setState((current) => ({ ...current, loading: true, error: null }));
 
+    // The board only shows the active statuses, so the backend answers with those
+    // alone: asking for the whole history made the kitchen wait for orders it
+    // discarded afterwards.
     ordersApi
-      .listOrders('restaurant')
+      .listOrders('restaurant', { statuses: KITCHEN_STATUSES })
       .then((orders) => {
         if (active) {
           setState({ orders, error: null, loading: false });

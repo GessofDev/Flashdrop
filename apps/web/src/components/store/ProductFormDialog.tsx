@@ -33,6 +33,9 @@ interface FormValues {
 /** Types of file the catalog accepts as the picture of a product. */
 const ACCEPTED_IMAGE_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 
+/** Largest picture the catalog accepts: the backend refuses anything above 2 MB. */
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
 const INPUT_CLASSES =
   'h-10 w-full rounded-control border border-border bg-surface px-3 text-sm text-foreground placeholder:text-foreground-muted';
 
@@ -169,6 +172,15 @@ export function ProductFormDialog({
           status: 400,
           kind: 'badRequest',
         }),
+      );
+
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      event.target.value = '';
+      setUploadError(
+        new ApiError('La foto no puede superar 2 MB.', { status: 400, kind: 'badRequest' }),
       );
 
       return;

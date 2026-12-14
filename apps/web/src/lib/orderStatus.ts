@@ -76,6 +76,9 @@ export function isKnownOrderStatus(status: string): boolean {
   return status.trim().toLowerCase() in COMPLETED_STEPS_BY_STATUS;
 }
 
+/** Labels of the statuses that close an order, as the backend spells them. */
+export const CLOSED_ORDER_STATUSES = ['Entregado', 'Cancelado', 'Rechazado'] as const;
+
 /**
  * Whether the order is over: delivered, cancelled or rejected.
  *

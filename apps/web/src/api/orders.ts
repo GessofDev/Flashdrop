@@ -34,6 +34,22 @@ const ORDER_LIST_TIMEOUT_MS = 60_000;
 export type OrderListView = 'client' | 'restaurant';
 
 /**
+ * Narrowing of the listing of orders.
+ *
+ * Without options the backend answers with every order of the view, which is
+ * what the customer sees. The store asks for what it needs instead: the
+ * kitchen only the active statuses and the history one page at a time.
+ */
+export interface OrderListOptions {
+  /** Labels of the `OrderStatus` of the backend the answer is limited to. */
+  statuses?: readonly string[];
+  /** Page to read, counted from 0. The backend only accepts it with `size`. */
+  page?: number;
+  /** Orders per page, from 1 to 100. */
+  size?: number;
+}
+
+/**
  * Literal message of `orders-service` for an order without products.
  *
  * It is the message of the rule `Order.validateSingleRestaurant` of the
@@ -58,15 +74,26 @@ export const ordersApi = {
    * user id: the backend rejects the request with a 403 when the id of the
    * query does not match the one of the token.
    */
-  listOrders(view: OrderListView = 'client'): Promise<OrderListItem[]> {
+  listOrders(
+    view: OrderListView = 'client',
+    options: OrderListOptions = {},
+  ): Promise<OrderListItem[]> {
+    const { statuses, page, size } = options;
+    const narrowed = (statuses !== undefined && statuses.length > 0) || size !== undefined;
+
     return request<unknown>({
       path: '/api/orders',
       method: 'GET',
       responseShape: 'envelope',
-      query: { view },
-      // A store with a long history gets every order in one answer, which can take
-      // longer than the default deadline: waiting longer beats an empty board.
-      timeoutMs: ORDER_LIST_TIMEOUT_MS,
+      query: {
+        view,
+        ...(statuses !== undefined && statuses.length > 0 ? { status: statuses.join(',') } : {}),
+        ...(size !== undefined ? { size, page: page ?? 0 } : {}),
+      },
+      // Without a filter a store with a long history gets every order in one
+      // answer, which can take longer than the default deadline. A narrowed
+      // listing is small, so it keeps the default one.
+      ...(narrowed ? {} : { timeoutMs: ORDER_LIST_TIMEOUT_MS }),
     }).then((answer) => asList<OrderListItem>(answer));
   },
 

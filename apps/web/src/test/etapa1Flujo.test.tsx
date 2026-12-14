@@ -93,7 +93,7 @@ describe('simulated payment of the customer', () => {
                 paymentStatus: 'PENDIENTE',
                 paymentId: 5,
                 paymentUrl,
-                paymentExpiresAt: '2026-10-28T22:15:00Z',
+                paymentExpiresAt: '2099-12-31T22:15:00Z',
               },
         });
       }
@@ -140,6 +140,88 @@ describe('simulated payment of the customer', () => {
 
       expect(call?.body).toEqual({ outcome: 'REJECTED' });
     });
+  });
+
+  it('shows a notice instead of the payment buttons once the deadline passed', async () => {
+    mockFetch((call: RecordedCall) => {
+      const { pathname } = new URL(call.url, 'http://flashdrop.test');
+
+      if (pathname.endsWith('/payments')) {
+        return jsonResponse({
+          success: true,
+          message: 'Pago consultado',
+          data: {
+            orderStatus: 'Pendiente de pago',
+            paymentStatus: 'PENDIENTE',
+            paymentId: 5,
+            paymentUrl: 'fake://flashdrop-pay/tx-77',
+            paymentExpiresAt: '2020-01-01T00:00:00Z',
+          },
+        });
+      }
+
+      if (pathname.startsWith('/api/orders/')) {
+        return orderDetailResponse({ ...ORDER_DETAIL, status: 'Pendiente de pago' });
+      }
+
+      return orderListResponse();
+    });
+    renderApp(`/pedidos/${ORDER_ID}`);
+
+    const panel = await screen.findByRole('region', { name: 'Pago del pedido' });
+
+    expect(await within(panel).findByText('El plazo para pagar venció.')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Aprobar pago' })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Rechazar pago' })).not.toBeInTheDocument();
+  });
+
+  it('shows the message of the backend and reads the order again when the approval is refused', async () => {
+    let paymentReads = 0;
+    const fetchMock = mockFetch((call: RecordedCall) => {
+      const { pathname } = new URL(call.url, 'http://flashdrop.test');
+
+      if (pathname === '/api/payments/fake/tx-77/resolve') {
+        return jsonResponse(
+          {
+            status: 400,
+            error: 'BAD_REQUEST',
+            message: 'El plazo para pagar este pedido ya venció',
+          },
+          400,
+        );
+      }
+
+      if (pathname.endsWith('/payments')) {
+        paymentReads += 1;
+
+        return jsonResponse({
+          success: true,
+          message: 'Pago consultado',
+          data: {
+            orderStatus: 'Pendiente de pago',
+            paymentStatus: 'PENDIENTE',
+            paymentId: 5,
+            paymentUrl: 'fake://flashdrop-pay/tx-77',
+            paymentExpiresAt: '2099-12-31T22:15:00Z',
+          },
+        });
+      }
+
+      if (pathname.startsWith('/api/orders/')) {
+        return orderDetailResponse({ ...ORDER_DETAIL, status: 'Pendiente de pago' });
+      }
+
+      return orderListResponse();
+    });
+    renderApp(`/pedidos/${ORDER_ID}`);
+
+    const panel = await screen.findByRole('region', { name: 'Pago del pedido' });
+
+    await userEvent.click(await within(panel).findByRole('button', { name: 'Aprobar pago' }));
+
+    expect(await screen.findByText('El plazo para pagar este pedido ya venció')).toBeInTheDocument();
+    await waitFor(() => expect(paymentReads).toBeGreaterThan(1));
+    expect(fetchMock.calls.some((call) => call.url.endsWith('/resolve'))).toBe(true);
   });
 
   it.each(['fake://', 'fake:///'])('offers no simulated payment for the empty url %s', async (emptyUrl) => {

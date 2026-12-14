@@ -64,6 +64,8 @@ export interface OrderPolicy {
   paymentExpirationMinutes: number;
   customerCancelWindowMinutes: number;
   courierWaitMinutes: number;
+  /** Time the store has to answer a paid order. Optional in the `PUT`: without it the current value stays. */
+  storeResponseMinutes?: number;
 }
 
 /**

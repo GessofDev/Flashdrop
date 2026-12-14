@@ -33,7 +33,7 @@ export type {
   ReportCourierLocationRequest,
 } from './delivery';
 export { ordersApi, EMPTY_ORDER_MESSAGE, PAYMENT_METHODS } from './orders';
-export type { OrderListView } from './orders';
+export type { OrderListOptions, OrderListView } from './orders';
 export { profilePhotoApi } from './profilePhoto';
 export {
   isRatingTargetType,
