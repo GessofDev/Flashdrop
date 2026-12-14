@@ -151,26 +151,28 @@ export function AdminRestaurantsPanel() {
                   ID {restaurant.id} · Dueño: {restaurant.ownerUserId ?? 'Sin asignar'}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  aria-label={`ID de dueño para ${restaurant.name}`}
-                  placeholder="ID usuario"
-                  value={ownerDrafts[restaurant.id] ?? ''}
-                  onChange={(e) =>
-                    setOwnerDrafts((prev) => ({ ...prev, [restaurant.id]: e.target.value }))
-                  }
-                  className="w-32 rounded-control border border-border bg-surface px-2.5 py-1.5 text-sm text-foreground"
-                />
-                <button
-                  type="button"
-                  aria-label={`Asignar dueño a ${restaurant.name}`}
-                  onClick={() => void handleAssignOwner(restaurant.id)}
-                  className="inline-flex h-9 items-center justify-center rounded-control border border-border bg-surface px-3 text-xs font-semibold text-foreground hover:bg-surface-hover"
-                >
-                  Asignar dueño
-                </button>
-              </div>
+              {restaurant.ownerUserId === null ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    aria-label={`ID de dueño para ${restaurant.name}`}
+                    placeholder="ID usuario"
+                    value={ownerDrafts[restaurant.id] ?? ''}
+                    onChange={(e) =>
+                      setOwnerDrafts((prev) => ({ ...prev, [restaurant.id]: e.target.value }))
+                    }
+                    className="w-32 rounded-control border border-border bg-surface px-2.5 py-1.5 text-sm text-foreground"
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Asignar dueño a ${restaurant.name}`}
+                    onClick={() => void handleAssignOwner(restaurant.id)}
+                    className="inline-flex h-9 items-center justify-center rounded-control border border-border bg-surface px-3 text-xs font-semibold text-foreground hover:bg-surface-hover"
+                  >
+                    Asignar dueño
+                  </button>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
