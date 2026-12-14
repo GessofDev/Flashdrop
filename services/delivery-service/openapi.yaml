@@ -196,8 +196,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           description: El token no es de un administrador
+        '404':
+          description: El usuario no existe en auth
         '409':
-          description: El usuario ya tiene perfil de repartidor
+          description: El usuario no tiene el rol Repartidor o ya tiene perfil
+        '503':
+          description: No se pudo verificar el usuario en auth; no se crea el perfil
 
   /api/internal/delivery-persons:
     get:

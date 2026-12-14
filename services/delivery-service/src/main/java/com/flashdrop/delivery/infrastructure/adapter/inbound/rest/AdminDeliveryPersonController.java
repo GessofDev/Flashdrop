@@ -13,7 +13,7 @@ import com.flashdrop.delivery.application.dto.AdminCreateDeliveryPersonRequest;
 import com.flashdrop.delivery.application.dto.ApiResponse;
 import com.flashdrop.delivery.application.dto.CreateDeliveryPersonRequest;
 import com.flashdrop.delivery.application.dto.DeliveryPersonResponse;
-import com.flashdrop.delivery.application.port.inbound.CreateDeliveryPersonUseCase;
+import com.flashdrop.delivery.application.usecase.RegisterCourierByAdminUseCase;
 import com.flashdrop.delivery.infrastructure.security.CurrentUserResolver;
 
 import jakarta.validation.Valid;
@@ -29,19 +29,19 @@ public class AdminDeliveryPersonController {
 
     private static final Logger log = LoggerFactory.getLogger(AdminDeliveryPersonController.class);
 
-    private final CreateDeliveryPersonUseCase createDeliveryPersonUseCase;
+    private final RegisterCourierByAdminUseCase registerCourierByAdminUseCase;
     private final CurrentUserResolver currentUserResolver;
 
-    public AdminDeliveryPersonController(CreateDeliveryPersonUseCase createDeliveryPersonUseCase,
+    public AdminDeliveryPersonController(RegisterCourierByAdminUseCase registerCourierByAdminUseCase,
                                          CurrentUserResolver currentUserResolver) {
-        this.createDeliveryPersonUseCase = createDeliveryPersonUseCase;
+        this.registerCourierByAdminUseCase = registerCourierByAdminUseCase;
         this.currentUserResolver = currentUserResolver;
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<DeliveryPersonResponse>> create(
             @Valid @RequestBody AdminCreateDeliveryPersonRequest request) {
-        DeliveryPersonResponse created = createDeliveryPersonUseCase.execute(
+        DeliveryPersonResponse created = registerCourierByAdminUseCase.execute(
                 request.userId(), new CreateDeliveryPersonRequest(request.vehicle()));
         log.info("ADMIN_CREATE_DELIVERY_PERSON actor={} userId={}",
                 currentUserResolver.requireCurrentUserId(), request.userId());

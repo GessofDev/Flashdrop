@@ -9,6 +9,6 @@ package com.flashdrop.delivery.domain.exception;
 public class DeliveryPersonAlreadyExistsException extends RuntimeException {
 
     public DeliveryPersonAlreadyExistsException(String userId) {
-        super("Delivery person profile already exists for user ID: " + userId);
+        super("El usuario " + userId + " ya tiene perfil de repartidor");
     }
 }

@@ -13,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,9 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import com.flashdrop.delivery.application.dto.CreateDeliveryPersonRequest;
 import com.flashdrop.delivery.application.dto.DeliveryPersonResponse;
 import com.flashdrop.delivery.application.port.inbound.CreateDeliveryPersonUseCase;
+import com.flashdrop.delivery.application.port.outbound.UserDirectoryPort;
+import com.flashdrop.delivery.application.usecase.RegisterCourierByAdminUseCase;
+import com.flashdrop.delivery.domain.exception.UserDirectoryUnavailableException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonAlreadyExistsException;
 import com.flashdrop.delivery.domain.valueobjects.VehicleType;
 import com.flashdrop.delivery.infrastructure.config.SecurityConfig;
@@ -41,7 +46,7 @@ import jakarta.servlet.FilterChain;
 
 /** F6: alta de repartidores por el administrador (usuario con los tres roles). */
 @WebMvcTest(controllers = AdminDeliveryPersonController.class)
-@Import({SecurityConfig.class, CurrentUserResolver.class})
+@Import({SecurityConfig.class, CurrentUserResolver.class, RegisterCourierByAdminUseCase.class})
 @TestPropertySource(properties = {
         "auth.issuer=flashdrop-auth",
         "auth.jwks-uri=http://auth-service:8081/auth/.well-known/jwks.json"
@@ -61,6 +66,14 @@ class AdminDeliveryPersonControllerTest {
 
     @MockBean
     private CreateDeliveryPersonUseCase createDeliveryPersonUseCase;
+
+    @MockBean
+    private UserDirectoryPort userDirectory;
+
+    @BeforeEach
+    void courierExists() {
+        when(userDirectory.findRoles(77L)).thenReturn(Optional.of(Set.of("Cliente", "Repartidor")));
+    }
 
     @BeforeEach
     void passThroughJwtFilter() throws Exception {
@@ -136,5 +149,39 @@ class AdminDeliveryPersonControllerTest {
         mockMvc.perform(post("/api/delivery/admin/persons").with(admin())
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void admin_whenTheUserDoesNotExist_is404AndCreatesNothing() throws Exception {
+        when(userDirectory.findRoles(77L)).thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/api/delivery/admin/persons").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("El usuario 77 no existe"));
+        verify(createDeliveryPersonUseCase, never()).execute(any(), any());
+    }
+
+    @Test
+    void admin_whenTheUserLacksTheCourierRole_is409AndCreatesNothing() throws Exception {
+        when(userDirectory.findRoles(77L)).thenReturn(Optional.of(Set.of("Cliente")));
+
+        mockMvc.perform(post("/api/delivery/admin/persons").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(
+                        "El usuario 77 no tiene el rol Repartidor. Asígnaselo antes de crear su perfil."));
+        verify(createDeliveryPersonUseCase, never()).execute(any(), any());
+    }
+
+    @Test
+    void admin_whenAuthDoesNotAnswer_is503AndCreatesNothing() throws Exception {
+        when(userDirectory.findRoles(77L))
+                .thenThrow(new UserDirectoryUnavailableException(new RuntimeException("sin conexion")));
+
+        mockMvc.perform(post("/api/delivery/admin/persons").with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isServiceUnavailable());
+        verify(createDeliveryPersonUseCase, never()).execute(any(), any());
     }
 }
