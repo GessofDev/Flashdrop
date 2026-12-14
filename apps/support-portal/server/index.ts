@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
-import { installHttpSecurity, consumeRate, ratePrincipal, matchesSecret, withScriptNonce } from "./security.ts";
+import { installHttpSecurity, allowedHostsFromEnv, consumeRate, ratePrincipal, matchesSecret, withScriptNonce } from "./security.ts";
 import { projectSnapshot } from "./projection.ts";
 import { openDatabase } from "./database.ts";
 import {
@@ -27,7 +27,7 @@ import {
 } from "../src/v1/model.ts";
 
 export function createApp(
-  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null } = {},
+  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; allowedHosts?: string[]; secureCookie?: boolean } = {},
 ) {
   const now = options.now ?? Date.now;
   const setupToken = options.setupToken ?? randomBytes(32).toString("hex");
@@ -46,7 +46,9 @@ export function createApp(
   const ticketSync = flashdrop ? createTicketSync(flashdrop, ticketCache, now, flashdropConfig?.pageSize) : null;
   const app = express();
   app.disable("x-powered-by");
-  installHttpSecurity(app);
+  installHttpSecurity(app, options.allowedHosts ?? allowedHostsFromEnv());
+  // Solo con HTTPS delante: por túnel SSH a http://localhost la cookie segura no se enviaría.
+  const secureCookie = options.secureCookie ?? process.env.FLASHDROP_COOKIE_SECURE === "true";
   app.use(["/api/setup","/api/login"], (req, _res, next) => {
     try { if(req.method==="POST") consumeRate(store,"auth-ip",ratePrincipal(req),40,now()); next(); }
     catch(error) { next(error); }
@@ -77,7 +79,7 @@ export function createApp(
     res.cookie("flashdrop_session", token, {
       httpOnly: true,
       sameSite: "strict",
-      secure: false,
+      secure: secureCookie,
       path: "/",
       maxAge: 8 * 3_600_000,
     });
@@ -442,7 +444,7 @@ async function start() {
   ) {
     requireThat(
       existsSync(resolve("dist/index.html")),
-      "Ejecuta npm run build antes de iniciar.",
+      "Ejecuta pnpm build antes de iniciar.",
     );
     app.use(express.static(resolve("dist")));
     app.get("*", (_req, res) => res.sendFile(resolve("dist/index.html")));
@@ -462,8 +464,11 @@ async function start() {
     closeFrontend = () => vite.close();
   }
   const port = Number(process.env.PORT || 3000);
-  listener.listen(port,"127.0.0.1",()=>{
-    console.log("FlashDrop V1 local · http://127.0.0.1:"+port);
+  // 127.0.0.1 por defecto. En la EC2 de Floci se usa HOST=0.0.0.0: la instancia no publica puertos
+  // (sin regla de ingreso CIDR), así que solo la alcanzan el host del VPS y su red Docker.
+  const host = process.env.HOST || "127.0.0.1";
+  listener.listen(port,host,()=>{
+    console.log("FlashDrop V1 · http://"+host+":"+port);
     if(store.userRows().length===0) console.log("Código para crear la primera cuenta (solo en este equipo): "+setupToken);
     if(demoMode) console.log("Modo demostración. PIN temporal de ejemplos: "+demoPin);
   });

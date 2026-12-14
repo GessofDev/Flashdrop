@@ -117,6 +117,11 @@ Configuración (en `.env`, nunca en el código):
 | `FLASHDROP_INTERNAL_API_KEY` | La misma `INTERNAL_API_KEY` del stack. Solo la usa el servidor del portal; el navegador nunca la recibe. |
 | `FLASHDROP_SYNC_MS` | Intervalo de sincronización (mínimo 5000). |
 | `FLASHDROP_TIMEOUT_MS` | Tiempo máximo por llamada a FlashDrop (8000 por defecto). |
+| `HOST` | Dirección de escucha (`127.0.0.1` por defecto; `0.0.0.0` solo en la EC2 de Floci). |
+| `FLASHDROP_ALLOWED_HOSTS` | Hosts extra aceptados además de `127.0.0.1`/`localhost`, separados por coma (por ejemplo `100.64.0.5:3000`). |
+| `FLASHDROP_COOKIE_SECURE` | `true` marca la cookie de sesión como `Secure`; solo con HTTPS delante. |
+
+Despliegue en el servidor: ver [deploy/floci-ec2/README.md](deploy/floci-ec2/README.md).
 
 Sin `FLASHDROP_ORDERS_URL` y `FLASHDROP_INTERNAL_API_KEY` la sección se muestra desactivada y el resto del portal funciona igual.
 
