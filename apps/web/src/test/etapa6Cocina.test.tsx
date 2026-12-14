@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sessionStore } from '@/session';
@@ -26,9 +26,13 @@ describe('kitchen board with a long history', () => {
 
     await screen.findByText('#FD-46');
 
-    const detailCalls = fetchMock.calls.filter((call) => /^\/api\/orders\/[^?/]+$/.test(call.url));
+    const detailCalls = (): RecordedCall[] =>
+      fetchMock.calls.filter((call) => /^\/api\/orders\/[^?/]+$/.test(call.url));
 
-    expect(detailCalls.some((call) => call.url.endsWith(KITCHEN_PENDING_ID))).toBe(true);
-    expect(detailCalls.some((call) => call.url.endsWith(KITCHEN_CLOSED_ID))).toBe(false);
+    // The details are asked for once the cards are on screen.
+    await waitFor(() =>
+      expect(detailCalls().some((call) => call.url.endsWith(KITCHEN_PENDING_ID))).toBe(true),
+    );
+    expect(detailCalls().some((call) => call.url.endsWith(KITCHEN_CLOSED_ID))).toBe(false);
   });
 });
