@@ -10,14 +10,19 @@ export function matchesSecret(candidate: unknown, secret: string) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export function installHttpSecurity(app: Express) {
+/** Hosts extra aceptados además de 127.0.0.1/localhost, como "portal.interno:3000" (FLASHDROP_ALLOWED_HOSTS, separados por coma). */
+export function allowedHostsFromEnv(env: NodeJS.ProcessEnv = process.env): string[] {
+  return (env.FLASHDROP_ALLOWED_HOSTS ?? "").split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
+}
+
+export function installHttpSecurity(app: Express, extraHosts: string[] = []) {
   app.use((req, res, next) => {
     const nonce = randomBytes(18).toString("base64");
     res.locals.cspNonce = nonce;
     const port = req.socket.localPort;
     const host = String(req.headers.host || "").toLowerCase();
     const suffix = port === 80 ? "" : ":" + port;
-    const authorities = new Set(["127.0.0.1" + suffix, "localhost" + suffix]);
+    const authorities = new Set(["127.0.0.1" + suffix, "localhost" + suffix, ...extraHosts]);
     const policy = [
       "default-src 'self'", "base-uri 'none'", "object-src 'none'",
       "frame-ancestors 'none'", "form-action 'self'",
