@@ -6,7 +6,7 @@ Panel de Administración y Soporte basado en el prototipo visual y las política
 
 Requiere Node.js 24 o superior y pnpm (como el resto del monorepo).
 
-> Estado: portal importado desde el prototipo original (repo `kk122139/Portal-administrador-flashdrop`). Todavía usa su propia base SQLite y **no está conectado** a FlashDrop; la integración con `orders-service` (`/api/internal/support`) es el siguiente paso.
+> Estado: portal importado desde el prototipo original (repo `kk122139/Portal-administrador-flashdrop`). Sus casos locales siguen en su propia base SQLite; los reportes que los usuarios crean en la app se ven en **Reportes de la app** (ver más abajo).
 
     cd apps/support-portal
     pnpm install
@@ -104,3 +104,26 @@ La cookie local usa HttpOnly y SameSite=Strict sobre HTTP de loopback. Para publ
 La revisión de esta iteración sigue el modo de orientación de https://github.com/cloudflare/security-audit-skill. No constituye una auditoría completa ni una garantía de aprobación. Se añadieron regresiones específicas; su ejecución y la compilación de esta iteración quedan pendientes porque Docker Desktop devuelve HTTP 500 al consultar su motor Linux. Los resultados anteriores al endurecimiento no validan estos cambios. La guía exige aislamiento del sistema operativo antes de ejecutar código del proyecto.
 
 Validación realizada en esta iteración: análisis de sintaxis con el parser confiable de Babel sobre 11 archivos modificados y comprobación de TypeScript eliminable para los archivos .ts del servidor y sus datos compartidos. Todos se analizaron sin errores de sintaxis. Esto no sustituye comprobación de tipos, compilación, pruebas funcionales ni auditoría de dependencias.
+
+## Reportes de la app (FlashDrop)
+
+La sección **Reportes de la app** muestra los reportes que clientes, repartidores y locales crean desde la app, guardados en `orders-service`. El servidor del portal los sincroniza cada `FLASHDROP_SYNC_MS` (30 s por defecto) contra `/api/internal/support/tickets` y guarda una copia en SQLite (`app_tickets`), así la lista carga aunque FlashDrop esté lento.
+
+Configuración (en `.env`, nunca en el código):
+
+| Variable | Uso |
+| --- | --- |
+| `FLASHDROP_ORDERS_URL` | URL de orders-service visible desde el portal, por ejemplo `http://orders-service:8083`. |
+| `FLASHDROP_INTERNAL_API_KEY` | La misma `INTERNAL_API_KEY` del stack. Solo la usa el servidor del portal; el navegador nunca la recibe. |
+| `FLASHDROP_SYNC_MS` | Intervalo de sincronización (mínimo 5000). |
+| `FLASHDROP_TIMEOUT_MS` | Tiempo máximo por llamada a FlashDrop (8000 por defecto). |
+
+Sin `FLASHDROP_ORDERS_URL` y `FLASHDROP_INTERNAL_API_KEY` la sección se muestra desactivada y el resto del portal funciona igual.
+
+Qué puede hacer el agente (perfiles Atención, Operaciones, Supervisión y Administración):
+
+- **Tomar caso**: queda como responsable con su correo de la cuenta del portal (se envía como `X-Support-Actor`).
+- **Responder**: el usuario lo ve en la app y el reporte pasa a "Esperando al usuario".
+- **Cambiar prioridad**, **marcar como resuelto** (con resumen), **reabrir** o **cerrar** un resuelto.
+
+Cada cambio envía la versión que el agente vio; si otro agente lo modificó antes, FlashDrop responde 409, la copia local se actualiza y el agente vuelve a revisar. Cada respuesta y cambio queda en la auditoría del portal (`app_ticket_reply`, `app_ticket_update`).

@@ -854,3 +854,16 @@
     padding: 17px;
   }
 }
+
+/* Reportes de la app (orders-service) */
+.fd-ticket-filters { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.fd-ticket-filters .fd-search { flex: 1; margin-bottom: 0; }
+.fd-ticket-layout { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 16px; align-items: start; }
+.fd-ticket-list { display: flex; flex-direction: column; gap: 10px; max-height: 75vh; overflow-y: auto; }
+.fd-ticket-item { text-align: left; cursor: pointer; width: 100%; font: inherit; color: inherit; }
+.fd-ticket-item.selected { outline: 2px solid #2563eb; }
+.fd-ticket-thread { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.fd-from-user { align-self: flex-start; max-width: 85%; }
+.fd-from-support { align-self: flex-end; max-width: 85%; background: #eef4ff; }
+.fd-inline { display: inline-flex; gap: 6px; align-items: center; flex-direction: row; }
+@media (max-width: 900px) { .fd-ticket-layout { grid-template-columns: 1fr; } }

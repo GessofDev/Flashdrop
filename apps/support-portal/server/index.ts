@@ -17,13 +17,17 @@ import {
 } from "./validation.ts";
 import { execute, applyPolicyTimers } from "./commands.ts";
 import {
+  createFlashdropClient, createTicketCache, createTicketSync, flashdropConfigFromEnv,
+  parseChange, parseTicketId, supportText, type FlashdropConfig,
+} from "./flashdrop.ts";
+import {
   PERMISSIONS, can,
   type User,
   type Action,
 } from "../src/v1/model.ts";
 
 export function createApp(
-  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string } = {},
+  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null } = {},
 ) {
   const now = options.now ?? Date.now;
   const setupToken = options.setupToken ?? randomBytes(32).toString("hex");
@@ -35,6 +39,11 @@ export function createApp(
       resolve("data/flashdrop.sqlite"),
     now, demoMode,
   );
+  // Reportes de la app (orders-service). Sin configuración, el portal sigue funcionando solo con sus casos locales.
+  const flashdropConfig = options.flashdrop === undefined ? flashdropConfigFromEnv() : options.flashdrop;
+  const ticketCache = createTicketCache(store.db);
+  const flashdrop = flashdropConfig ? createFlashdropClient(flashdropConfig) : null;
+  const ticketSync = flashdrop ? createTicketSync(flashdrop, ticketCache, now, flashdropConfig?.pageSize) : null;
   const app = express();
   app.disable("x-powered-by");
   installHttpSecurity(app);
@@ -317,6 +326,81 @@ export function createApp(
       next(error);
     }
   });
+  const TICKET_ROLES: User["role"][] = ["atencion", "operaciones", "supervision", "admin"];
+  function ticketActor(res: express.Response) {
+    const actor = res.locals.user as User;
+    requireThat(TICKET_ROLES.includes(actor.role), "Tu perfil no tiene permiso para esta acción.", 403);
+    return actor;
+  }
+  function requireFlashdrop() {
+    requireThat(flashdrop && ticketSync, "La conexión con la app no está configurada en este portal.", 503);
+    return { client: flashdrop, sync: ticketSync };
+  }
+  app.get("/api/app-tickets", (_req, res, next) => {
+    try {
+      ticketActor(res);
+      const cursor = ticketCache.cursor();
+      res.json({
+        enabled: Boolean(flashdrop),
+        lastSyncAt: cursor.lastOk,
+        lastError: cursor.lastError,
+        tickets: flashdrop ? ticketCache.list() : [],
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/app-tickets/sync", async (_req, res, next) => {
+    try {
+      ticketActor(res);
+      const { sync } = requireFlashdrop();
+      const received = await sync.syncNow();
+      res.json({ ok: true, received });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/app-tickets/:id/messages", async (req, res, next) => {
+    try {
+      const actor = ticketActor(res);
+      const { client } = requireFlashdrop();
+      const id = parseTicketId(req.params.id);
+      const body = supportText(req.body.body, "Respuesta", 2);
+      const ticket = await client.reply(id, actor.email, body);
+      ticketCache.upsert(ticket);
+      store.audit(actor.name, "app_ticket_reply", ticket.code, "Respuesta enviada al usuario de la app.");
+      res.status(201).json(ticket);
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/app-tickets/:id/changes", async (req, res, next) => {
+    try {
+      const actor = ticketActor(res);
+      const { client } = requireFlashdrop();
+      const id = parseTicketId(req.params.id);
+      const change = parseChange(req.body, actor.email);
+      try {
+        const ticket = await client.update(id, actor.email, change);
+        ticketCache.upsert(ticket);
+        const summary = [
+          change.status && "estado " + change.status,
+          change.priority && "prioridad " + change.priority,
+          change.assignedTo && "tomado por " + actor.email,
+        ].filter(Boolean).join(", ");
+        store.audit(actor.name, "app_ticket_update", ticket.code, "Cambio en reporte de la app: " + (summary || "resumen de resolución"));
+        res.json(ticket);
+      } catch (error) {
+        // Otro agente lo cambió: refrescamos la copia local para que la vista muestre la versión vigente.
+        if ((error as { status?: number }).status === 409) {
+          await client.get(id).then((fresh) => ticketCache.upsert(fresh)).catch(() => undefined);
+        }
+        throw error;
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
   app.use("/api", (_req, res) =>
     res.status(404).json({ error: "Ruta no encontrada." }),
   );
@@ -344,11 +428,11 @@ export function createApp(
         });
     },
   );
-  return { app, store, timers, setupToken, demoPin, demoMode };
+  return { app, store, timers, setupToken, demoPin, demoMode, ticketSync, ticketCache };
 }
 
 async function start() {
-  const { app, store, timers, setupToken, demoPin, demoMode } = createApp({demoMode:process.env.FLASHDROP_DEMO==="true"});
+  const { app, store, timers, setupToken, demoPin, demoMode, ticketSync } = createApp({demoMode:process.env.FLASHDROP_DEMO==="true"});
   const listener=createHttpServer(app);
   listener.requestTimeout=15000; listener.headersTimeout=10000; listener.keepAliveTimeout=5000; listener.maxHeadersCount=40; listener.maxRequestsPerSocket=100;
   let closeFrontend: (() => Promise<void>) | undefined;
@@ -393,8 +477,20 @@ async function start() {
       );
     }
   }, 5000);
+  const syncEvery = Math.max(5000, Number(process.env.FLASHDROP_SYNC_MS) || 30000);
+  const syncTickets = () => {
+    ticketSync?.syncNow().catch((error) =>
+      console.error("No se pudieron sincronizar los reportes de la app.", (error as Error).message),
+    );
+  };
+  if (ticketSync) {
+    console.log("Reportes de la app: sincronizando cada " + syncEvery / 1000 + " s.");
+    syncTickets();
+  } else console.log("Reportes de la app: sin configurar (FLASHDROP_ORDERS_URL y FLASHDROP_INTERNAL_API_KEY).");
+  const ticketJob = ticketSync ? setInterval(syncTickets, syncEvery) : undefined;
   const shutdown = () => {
     clearInterval(policyJob);
+    clearInterval(ticketJob);
     listener.close(async () => {
       await closeFrontend?.();
       store.db.close();
