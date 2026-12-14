@@ -83,6 +83,20 @@ describe('Gateway config desplegado (docker/gateway.yaml)', () => {
     expect(registry.match('/api/internal/support/tickets')?.route.prefix).not.toBe('/api/support');
   });
 
+  it('enruta /api/admin a orders-service con JWT sin tapar el admin de otros servicios', () => {
+    const route = routeByPrefix('/api/admin');
+    expect(route.target).toBe('http://orders-service:8083');
+    expect(route.stripPrefix).toBe(false);
+    expect(route.jwt?.enabled).not.toBe(false);
+    expect((config.jwtOverrides ?? []).find((o) => o.path.startsWith('/api/admin'))).toBeUndefined();
+
+    const registry = new RouteRegistry(config);
+    expect(registry.match('/api/admin/delivery-tariff')?.route.prefix).toBe('/api/admin');
+    expect(registry.match('/api/admin/order-policy')?.route.prefix).toBe('/api/admin');
+    expect(registry.match('/api/catalog/admin/restaurants')?.route.prefix).toBe('/api/catalog');
+    expect(registry.match('/api/delivery/admin/persons')?.route.prefix).toBe('/api/delivery');
+  });
+
   it('deja publico POST /auth/email/confirm para el enlace del correo', () => {
     const override = (config.jwtOverrides ?? []).find(
       (o) => o.path === '/auth/email/confirm',
