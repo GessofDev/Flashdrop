@@ -193,6 +193,10 @@ export function CourierAvailablePage() {
 
   const showProfileForm =
     actionError !== null && isMissingCourierProfile(actionError.message);
+  // The service answers a missing profile with a technical text in English. The
+  // profile form already says what to do, so that text is not repeated.
+  const hideActionError =
+    showProfileForm && actionError.message.startsWith('Delivery person not found');
   const selectedCount = selectedOrderIds.size;
   const claimButtonLabel =
     selectedCount === 1 ? 'Tomar 1 pedido' : `Tomar ${selectedCount} pedidos`;
@@ -239,7 +243,7 @@ export function CourierAvailablePage() {
         </div>
       ) : null}
 
-      {actionError !== null ? (
+      {actionError !== null && !hideActionError ? (
         <div className="mb-6">
           <ApiErrorNotice
             error={actionError}
