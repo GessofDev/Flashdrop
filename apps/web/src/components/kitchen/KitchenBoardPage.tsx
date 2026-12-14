@@ -16,6 +16,9 @@ import { KitchenOrderCard } from './KitchenOrderCard';
 import { OrderDetailDrawer } from './OrderDetailDrawer';
 import { RejectOrderDialog } from './RejectOrderDialog';
 
+/** How often the board asks for the orders on its own. */
+const REFRESH_INTERVAL_MS = 30_000;
+
 interface KitchenState {
   /** Orders the backend answered with. */
   orders: OrderListItem[];
@@ -73,7 +76,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
  * courier —, the elapsed time of every card measured from its creation, the
  * chime of a new order and the keyboard shortcut that advances a card.
  *
- * The board reads the orders of the restaurant with `view=restaurant`, and it
+ * The board reads the orders of the restaurant with `view=restaurant`, again
+ * every 30 seconds so a new order rings without anybody touching it, and it
  * moves them with the only two statuses the role may set.
  */
 export function KitchenBoardPage() {
@@ -93,6 +97,7 @@ export function KitchenBoardPage() {
   const [muted, setMuted] = useState(false);
   const [chime] = useState<KitchenChime>(() => createKitchenChime());
   const [reloadToken, setReloadToken] = useState(0);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<OrderListItem | null>(null);
   const [rejectError, setRejectError] = useState<ApiError | null>(null);
 
@@ -112,6 +117,9 @@ export function KitchenBoardPage() {
 
   useEffect(() => {
     let active = true;
+    // A refresh never overlaps the first load nor the previous refresh.
+    let busy = true;
+    setRefreshFailed(false);
     requestedDetails.current.clear();
     setDetails({});
     setDetailErrors({});
@@ -120,8 +128,10 @@ export function KitchenBoardPage() {
     // The board only shows the active statuses, so the backend answers with those
     // alone: asking for the whole history made the kitchen wait for orders it
     // discarded afterwards.
-    ordersApi
-      .listOrders('restaurant', { statuses: KITCHEN_STATUSES })
+    const readOrders = () =>
+      ordersApi.listOrders('restaurant', { statuses: KITCHEN_STATUSES });
+
+    readOrders()
       .then((orders) => {
         if (active) {
           setState({ orders, error: null, loading: false });
@@ -135,10 +145,39 @@ export function KitchenBoardPage() {
             loading: false,
           }));
         }
+      })
+      .finally(() => {
+        busy = false;
       });
+
+    // The refresh is silent: no skeleton, and a failure keeps the orders on screen.
+    const timer = setInterval(() => {
+      if (busy) {
+        return;
+      }
+
+      busy = true;
+
+      readOrders()
+        .then((orders) => {
+          if (active) {
+            setState({ orders, error: null, loading: false });
+            setRefreshFailed(false);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setRefreshFailed(true);
+          }
+        })
+        .finally(() => {
+          busy = false;
+        });
+    }, REFRESH_INTERVAL_MS);
 
     return () => {
       active = false;
+      clearInterval(timer);
     };
   }, [reloadToken, selectedStoreId]);
 
@@ -330,7 +369,8 @@ export function KitchenBoardPage() {
         <div className="flex flex-col gap-1">
           <h1 className="font-display text-2xl font-bold text-foreground">Monitor de cocina</h1>
           <p className="text-sm text-foreground-secondary">
-            Los pedidos de tu local, de la recepción a la entrega al repartidor.
+            Los pedidos de tu local, de la recepción a la entrega al repartidor. Se actualiza
+            sola cada 30 segundos.
           </p>
         </div>
 
@@ -379,6 +419,12 @@ export function KitchenBoardPage() {
       {notice !== null ? (
         <p role="status" className="mb-6 text-sm font-medium text-success">
           {notice}
+        </p>
+      ) : null}
+
+      {refreshFailed ? (
+        <p role="alert" className="mb-6 text-sm font-medium text-destructive">
+          No se pudo actualizar la cocina. Se volverá a intentar en 30 segundos.
         </p>
       ) : null}
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -442,6 +442,73 @@ describe('kitchen display board', () => {
     expect(await screen.findByText('#FD-46')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Chime KDS: Silenciado' })).toBeInTheDocument();
     expect(audio.starts()).toBe(0);
+  });
+
+  it('brings a new order and rings on its own, every 30 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const audio = stubAudioContext();
+    const state = kitchenMockState();
+
+    state.orders = KITCHEN_ORDERS.filter((order) => order.status !== 'Nuevo pedido');
+
+    mockFetch((call: RecordedCall) => kitchenResponse(call, state));
+    renderApp(KDS_PATH);
+
+    await screen.findByRole('region', { name: 'Columna EN COCINA' });
+    expect(audio.starts()).toBe(0);
+
+    state.orders = KITCHEN_ORDERS;
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(await screen.findByText('#FD-46')).toBeInTheDocument();
+    await waitFor(() => expect(audio.starts()).toBeGreaterThan(0));
+  });
+
+  it('keeps the orders on screen when a refresh fails, and recovers on the next one', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let failing = false;
+
+    mockFetch((call: RecordedCall) =>
+      failing
+        ? jsonResponse({ status: 500, message: 'Error interno' }, 500)
+        : kitchenResponse(call, kitchenMockState()),
+    );
+    renderApp(KDS_PATH);
+
+    await screen.findByText('#FD-46');
+
+    failing = true;
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(await screen.findByText(/No se pudo actualizar la cocina/)).toBeInTheDocument();
+    expect(screen.getByText('#FD-46')).toBeInTheDocument();
+
+    failing = false;
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    await waitFor(() =>
+      expect(screen.queryByText(/No se pudo actualizar la cocina/)).not.toBeInTheDocument(),
+    );
+  });
+
+  it('stops asking for orders when the board is left', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = mockFetch((call: RecordedCall) => kitchenResponse(call, kitchenMockState()));
+    const view = render(
+      <SessionProvider>
+        <MemoryRouter>
+          <KitchenBoardPage />
+        </MemoryRouter>
+      </SessionProvider>,
+    );
+
+    await screen.findByText('#FD-46');
+    view.unmount();
+    const calls = fetchMock.calls.length;
+
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+
+    expect(fetchMock.calls.length).toBe(calls);
   });
 
   it('shows the literal message of the backend when the listing fails', async () => {
