@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { adminApi, asApiError, COURIER_VEHICLES } from '@/api';
-import type { ApiError, CourierVehicle, DeliveryTariff } from '@/api';
+import { adminApi, asApiError, TARIFF_VEHICLES } from '@/api';
+import type { ApiError, DeliveryTariff, TariffVehicle } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Button, Skeleton } from '@/components/ui';
 
@@ -13,7 +13,7 @@ interface DimensionRow {
   id: number;
   min: string;
   max: string;
-  vehicle: CourierVehicle;
+  vehicle: TariffVehicle;
   price: string;
 }
 
@@ -28,6 +28,8 @@ interface Draft {
   dimensions: DimensionRow[];
   distances: DistanceRow[];
 }
+
+const VEHICLE_LABELS: Record<TariffVehicle, string> = { MOTO: 'Moto', BICI: 'Bicicleta', AUTO: 'Auto' };
 
 const text = (value: number | null): string => (value === null || value === undefined ? '' : String(value));
 const limit = (value: string): number | null => (value.trim() === '' ? null : Number(value));
@@ -189,11 +191,11 @@ export function AdminTariffPanel() {
                 <select
                   aria-label={`Vehículo tramo ${index + 1}`}
                   value={row.vehicle}
-                  onChange={(e) => editDimension(row.id, { vehicle: e.target.value as CourierVehicle })}
+                  onChange={(e) => editDimension(row.id, { vehicle: e.target.value as TariffVehicle })}
                   className="rounded-control border border-border bg-canvas px-2.5 py-1.5 text-sm text-foreground"
                 >
-                  {COURIER_VEHICLES.map((v) => (
-                    <option key={v} value={v}>{v}</option>
+                  {TARIFF_VEHICLES.map((v) => (
+                    <option key={v} value={v}>{VEHICLE_LABELS[v]}</option>
                   ))}
                 </select>
                 <input

@@ -2,6 +2,14 @@ import { asList } from './asList';
 import { request } from './client';
 import type { CourierVehicle, DeliveryPerson } from './delivery';
 
+/**
+ * Vehicles of the delivery tariff (`orders-service`, enum `Vehicle`). It is not the
+ * list of the courier profile (`delivery-service`): that one has other values.
+ */
+export const TARIFF_VEHICLES = ['MOTO', 'BICI', 'AUTO'] as const;
+
+export type TariffVehicle = (typeof TARIFF_VEHICLES)[number];
+
 /** `auth-service` — `AdminUserResponse`. */
 export interface AdminUserResponse {
   id: number;
@@ -42,7 +50,7 @@ export interface CreateAdminRestaurantRequest {
 export interface TariffDimensionRange {
   minDimension: number;
   maxDimension: number | null;
-  vehicle: CourierVehicle;
+  vehicle: TariffVehicle;
   price: number;
 }
 
