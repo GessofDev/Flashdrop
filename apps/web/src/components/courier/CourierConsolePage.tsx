@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { asApiError, courierApi, ordersApi } from '@/api';
 import type { ApiError, DeliveryRoute } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
+import { RefreshFailedNotice } from '@/components/errors/RefreshFailedNotice';
 import { Badge, Skeleton } from '@/components/ui';
 import {
   isCompletedCourierRoute,
@@ -53,7 +54,7 @@ const LOCATION_REPORT_INTERVAL_MS = 10_000;
  */
 export function CourierConsolePage() {
   const { activeRole, session } = useSession();
-  const { routes, error, loading, reload } = useCourierRoutes();
+  const { routes, error, loading, reload, refreshFailed } = useCourierRoutes();
   const [actionError, setActionError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingOrderId, setPendingOrderId] = useState<number | null>(null);
@@ -320,6 +321,8 @@ export function CourierConsolePage() {
           {notice}
         </p>
       ) : null}
+
+      {refreshFailed ? <RefreshFailedNotice /> : null}
 
       {error !== null ? (
         <div className="mb-6">

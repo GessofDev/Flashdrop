@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 
 import { ApiError, asApiError, ordersApi } from '@/api';
 import type { OpenOrderPayment, OrderPayment } from '@/api/types';
@@ -114,6 +114,8 @@ function isPendingPaymentOrder(orderStatus: string): boolean {
 export interface OrderPaymentPanelProps {
   /** Id of the order whose payment is shown. */
   orderId: string;
+  /** Status of the order; the payment is read again when it changes. */
+  trackedStatus: string;
   /** Called after the simulated payment was resolved, so the order can reload. */
   onPaymentResolved?: () => void;
 }
@@ -200,7 +202,11 @@ function PaymentDetails({ statusName, paymentId, expiresAt }: PaymentDetailsProp
  * there is no payment gateway behind it, so the app shows the state and the
  * deadline, never a link to pay.
  */
-export function OrderPaymentPanel({ orderId, onPaymentResolved }: OrderPaymentPanelProps) {
+export function OrderPaymentPanel({
+  orderId,
+  trackedStatus,
+  onPaymentResolved,
+}: OrderPaymentPanelProps) {
   const [state, setState] = useState<PaymentPanelState>(INITIAL_STATE);
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<ApiError | null>(null);
@@ -247,6 +253,34 @@ export function OrderPaymentPanel({ orderId, onPaymentResolved }: OrderPaymentPa
       active = false;
     };
   }, [orderId, reloadKey]);
+
+  // A cancellation or an expiry also changes the payment: read it again, keeping
+  // what is on screen until the answer arrives.
+  const readStatus = useRef(trackedStatus);
+
+  useEffect(() => {
+    if (readStatus.current === trackedStatus) {
+      return;
+    }
+
+    readStatus.current = trackedStatus;
+    let active = true;
+
+    ordersApi
+      .getOrderPayment(orderId)
+      .then((payment) => {
+        if (active) {
+          setState({ ...INITIAL_STATE, payment, loading: false });
+        }
+      })
+      .catch(() => {
+        // The panel keeps what it already shows.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [orderId, trackedStatus]);
 
   const retry = useCallback(() => {
     setState((previous) => ({ ...previous, retrying: true, retryError: null }));

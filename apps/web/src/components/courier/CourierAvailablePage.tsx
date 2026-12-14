@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   asApiError,
@@ -9,7 +9,9 @@ import {
 } from '@/api';
 import type { ApiError, AvailableDeliveryOrder, CourierVehicle, DeliveryPerson, RestaurantResponse } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
+import { RefreshFailedNotice } from '@/components/errors/RefreshFailedNotice';
 import { Button, Skeleton } from '@/components/ui';
+import { useSilentRefresh } from '@/lib/useSilentRefresh';
 import { useSession } from '@/session';
 
 import { AvailableOrderCard } from './AvailableOrderCard';
@@ -122,6 +124,25 @@ export function CourierAvailablePage() {
       active = false;
     };
   }, [reloadToken, restaurantsLoading, selectedRestaurantId]);
+
+  // An order gets ready, or another courier takes it, while this screen is open.
+  const readQueue = useCallback(
+    () => courierApi.listAvailableOrders(selectedRestaurantId ?? 0),
+    [selectedRestaurantId],
+  );
+  const applyQueue = useCallback((orders: AvailableDeliveryOrder[]) => {
+    setQueue({ orders, error: null, loading: false });
+    setSelectedOrderIds((current) => {
+      const stillThere = [...current].filter((id) => orders.some((order) => order.orderId === id));
+
+      return stillThere.length === current.size ? current : new Set(stillThere);
+    });
+  }, []);
+  const refreshFailed = useSilentRefresh(
+    readQueue,
+    applyQueue,
+    selectedRestaurantId !== null && !restaurantsLoading && !queue.loading && !claiming,
+  );
 
   const selectedRestaurant = useMemo(
     () => restaurants.find((restaurant) => restaurant.id === selectedRestaurantId) ?? null,
@@ -285,6 +306,8 @@ export function CourierAvailablePage() {
           />
         </div>
       ) : null}
+
+      {refreshFailed ? <RefreshFailedNotice /> : null}
 
       {restaurantsLoading || queue.loading ? (
         <Skeleton label="Cargando pedidos disponibles" blocks={3} height="h-40" />

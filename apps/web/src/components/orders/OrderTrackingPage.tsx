@@ -5,8 +5,10 @@ import { ApiError, asApiError, ordersApi } from '@/api';
 import type { OrderDetail } from '@/api';
 import { routePaths } from '@/app/routePaths';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
+import { RefreshFailedNotice } from '@/components/errors/RefreshFailedNotice';
 import { Skeleton } from '@/components/ui';
 import { isCancellableByCustomer, isClosedOrderStatus, isDeliveredStatus } from '@/lib/orderStatus';
+import { useSilentRefresh } from '@/lib/useSilentRefresh';
 
 import { CancelOrderControl } from './CancelOrderControl';
 import { CourierCard } from './CourierCard';
@@ -103,6 +105,18 @@ export function OrderTrackingPage() {
       });
   }, [orderId]);
 
+  // The store and the courier move the order while the customer watches it. A
+  // closed order does not change any more.
+  const readOrder = useCallback(() => ordersApi.getOrder(orderId), [orderId]);
+  const applyOrder = useCallback((order: OrderDetail) => {
+    setState({ order, error: null, loading: false });
+  }, []);
+  const refreshFailed = useSilentRefresh(
+    readOrder,
+    applyOrder,
+    state.order !== null && !isClosedOrderStatus(state.order.status),
+  );
+
   const order = state.order;
 
   return (
@@ -118,6 +132,8 @@ export function OrderTrackingPage() {
           </>
         ) : null}
       </nav>
+
+      {refreshFailed ? <RefreshFailedNotice /> : null}
 
       {state.error !== null ? (
         <ApiErrorNotice error={state.error} />
@@ -182,7 +198,11 @@ export function OrderTrackingPage() {
 
             <div className="flex flex-col gap-6 lg:col-span-5">
               <OrderReceptionPanel order={order} />
-              <OrderPaymentPanel orderId={order.id} onPaymentResolved={refreshOrder} />
+              <OrderPaymentPanel
+                orderId={order.id}
+                trackedStatus={order.status}
+                onPaymentResolved={refreshOrder}
+              />
               <OrderSummary order={order} />
               <GuaranteeCard />
             </div>
