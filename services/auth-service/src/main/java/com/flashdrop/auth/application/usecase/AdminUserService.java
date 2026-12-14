@@ -39,7 +39,7 @@ public class AdminUserService implements AdminUserUseCase {
         requireAdmin(admin);
         Email normalized = new Email(email);
         User user = users.findByEmail(normalized)
-                .orElseThrow(() -> new UserNotFoundException("User not found with email: " + normalized.value()));
+                .orElseThrow(() -> new UserNotFoundException("No existe un usuario con el correo " + normalized.value()));
         return new AdminUserResponse(user.id(), user.name(), user.lastName(), user.email().value(),
                 user.roles().stream().map(Role::name).toList());
     }
