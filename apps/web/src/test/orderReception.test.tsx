@@ -135,6 +135,25 @@ describe('reception and cancellation of an order', () => {
     expect(within(panel).queryByText('Código de verificación')).toBeNull();
   });
 
+  it.each(['Cancelado', 'Rechazado', 'Entregado'])(
+    'hides the code of an order that is already %s, even when the backend sends it',
+    async (status) => {
+      mockFetch(
+        ordersResponseWith({
+          ...ORDER_DETAIL,
+          status,
+          receptionMode: 'SEGURO',
+          deliveryCode: DELIVERY_CODE,
+        }),
+      );
+      renderApp(`/pedidos/${ORDER_ID}`);
+
+      const panel = await screen.findByRole('region', { name: 'Recepción del pedido' });
+
+      expect(within(panel).queryByText(DELIVERY_CODE)).not.toBeInTheDocument();
+    },
+  );
+
   it('shows the reason and the date of the cancellation', async () => {
     mockFetch(
       ordersResponseWith({
