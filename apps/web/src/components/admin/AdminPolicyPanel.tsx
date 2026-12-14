@@ -1,57 +1,79 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { adminApi, asApiError } from '@/api';
 import type { ApiError, OrderPolicy } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
-import { Skeleton } from '@/components/ui';
+import { Button, Skeleton } from '@/components/ui';
+
+const FIELDS = [
+  { key: 'paymentExpirationMinutes', label: 'Vencimiento de pago (min)' },
+  { key: 'storeResponseMinutes', label: 'Respuesta de la tienda (min)' },
+  { key: 'customerCancelWindowMinutes', label: 'Ventana cancelación cliente (min)' },
+  { key: 'courierWaitMinutes', label: 'Espera de repartidor (min)' },
+] as const;
+
+type FieldKey = (typeof FIELDS)[number]['key'];
+type Draft = Partial<Record<FieldKey, string>>;
+
+/** Only the fields that the service answered are shown and sent back. */
+function toDraft(policy: OrderPolicy): Draft {
+  const draft: Draft = {};
+
+  for (const { key } of FIELDS) {
+    const value = policy[key];
+    if (value !== undefined && value !== null) draft[key] = String(value);
+  }
+
+  return draft;
+}
 
 /**
  * Admin panel for reading and updating global order timing policies (`GET|PUT /api/admin/order-policy`, S11).
+ *
+ * The form only exists once the current values were read: saving over a failed load would replace
+ * them with made-up ones.
  */
 export function AdminPolicyPanel() {
-  const [policy, setPolicy] = useState<OrderPolicy>({
-    paymentExpirationMinutes: 15,
-    customerCancelWindowMinutes: 10,
-    courierWaitMinutes: 20,
-  });
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
+  const load = useCallback(async (): Promise<void> => {
+    setLoading(true);
+    setError(null);
 
-    adminApi
-      .getOrderPolicy()
-      .then((data) => {
-        if (active) {
-          setPolicy(data);
-          setLoading(false);
-        }
-      })
-      .catch((cause: unknown) => {
-        if (active) {
-          setError(asApiError(cause));
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
+    try {
+      setDraft(toDraft(await adminApi.getOrderPolicy()));
+    } catch (cause: unknown) {
+      setError(asApiError(cause));
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const handleSave = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
+    if (draft === null) return;
+
     setSaving(true);
     setError(null);
     setNotice(null);
 
+    const body: Partial<Record<FieldKey, number>> = {};
+    for (const { key } of FIELDS) {
+      const value = draft[key];
+      if (value !== undefined) body[key] = Number(value);
+    }
+
     try {
-      const updated = await adminApi.replaceOrderPolicy(policy);
-      setPolicy(updated);
+      setDraft(toDraft(await adminApi.replaceOrderPolicy(body as OrderPolicy)));
       setNotice('Plazos globales actualizados.');
     } catch (cause: unknown) {
       setError(asApiError(cause));
@@ -73,51 +95,30 @@ export function AdminPolicyPanel() {
 
       {loading ? (
         <Skeleton label="Cargando política" blocks={1} height="h-24" />
+      ) : draft === null ? (
+        <div>
+          <Button variant="secondary" size="sm" onClick={() => void load()}>
+            Reintentar
+          </Button>
+        </div>
       ) : (
-        <form onSubmit={(e) => void handleSave(e)} className="grid gap-4 sm:grid-cols-3">
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-foreground">Vencimiento de pago (min)</span>
-            <input
-              type="number"
-              aria-label="Vencimiento de pago (min)"
-              value={policy.paymentExpirationMinutes}
-              onChange={(e) =>
-                setPolicy({ ...policy, paymentExpirationMinutes: Number(e.target.value) })
-              }
-              disabled={saving}
-              className="rounded-control border border-border bg-canvas px-3 py-2 text-sm text-foreground"
-            />
-          </label>
+        <form onSubmit={(e) => void handleSave(e)} className="grid gap-4 sm:grid-cols-2">
+          {FIELDS.filter(({ key }) => draft[key] !== undefined).map(({ key, label }) => (
+            <label key={key} className="flex flex-col gap-1 text-sm">
+              <span className="font-medium text-foreground">{label}</span>
+              <input
+                type="number"
+                required
+                aria-label={label}
+                value={draft[key]}
+                onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                disabled={saving}
+                className="rounded-control border border-border bg-canvas px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+          ))}
 
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-foreground">Ventana cancelación cliente (min)</span>
-            <input
-              type="number"
-              aria-label="Ventana cancelación cliente (min)"
-              value={policy.customerCancelWindowMinutes}
-              onChange={(e) =>
-                setPolicy({ ...policy, customerCancelWindowMinutes: Number(e.target.value) })
-              }
-              disabled={saving}
-              className="rounded-control border border-border bg-canvas px-3 py-2 text-sm text-foreground"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-foreground">Espera de repartidor (min)</span>
-            <input
-              type="number"
-              aria-label="Espera de repartidor (min)"
-              value={policy.courierWaitMinutes}
-              onChange={(e) =>
-                setPolicy({ ...policy, courierWaitMinutes: Number(e.target.value) })
-              }
-              disabled={saving}
-              className="rounded-control border border-border bg-canvas px-3 py-2 text-sm text-foreground"
-            />
-          </label>
-
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             <button
               type="submit"
               disabled={saving}
