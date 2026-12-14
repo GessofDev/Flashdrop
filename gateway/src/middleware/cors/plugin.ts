@@ -1,6 +1,6 @@
 import type { Logger } from 'pino';
 import type { GatewayPlugin, RequestContext } from '../pipeline.js';
-import type { ProxyLifecycleHooks } from '../../proxy/types.js';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { extractOrigin, matchOrigin } from './origins.js';
 import {
   buildActualResponseHeaders,
@@ -14,12 +14,11 @@ import type { CorsDecision } from './types.js';
 /**
  * Plugin CORS para el Gateway.
  *
- * Decisiones tomadas en onRequest, aplicadas via lifecycle hook onBeforeResponse.
+ * Decisiones tomadas en onRequest, aplicadas al enviar la respuesta.
  *
  * - Preflights (OPTIONS con Origin permitido) se responden 204 sin pasar al backend.
  * - Requests normales desde origins permitidos pasan al backend; los headers CORS
- *   se agregan en onBeforeResponse (lifecycle hook) para que estén listos ANTES
- *   de que el proxy envíe la respuesta al cliente.
+ *   se agregan en el `onSend` de Fastify (ver applyCorsResponseHeaders).
  * - Origins no permitidos pasan al backend sin headers CORS.
  * - Requests sin Origin (server-to-server) no son afectados.
  *
@@ -123,7 +122,7 @@ export class CorsPlugin implements GatewayPlugin {
       return;
     }
 
-    // 5. Request normal con origin permitido → guardar decisión para onBeforeResponse
+    // 5. Request normal con origin permitido → guardar decisión para el onSend
     const decision: CorsDecision = {
       kind: 'allowed',
       origin,
@@ -144,39 +143,38 @@ export class CorsPlugin implements GatewayPlugin {
     recordCorsDecision('allowed');
     // NO enviar respuesta: el pipeline continúa hacia rate-limit, jwt-auth y el proxy
   }
+}
 
-  /**
-   * Hook ejecutado después del proxy. El pipeline del proxy ya llamó
-   * `reply.send()` antes de invocar onResponse, por lo que este hook es
-   * un no-op para CORS — los headers se agregan en onBeforeResponse (lifecycle hook).
-   * Se mantiene por contrato de la interfaz GatewayPlugin.
-   */
-  public async onResponse(): Promise<void> {
-    // No-op: los headers CORS se aplican en getLifecycleHooks().onBeforeResponse,
-    // que se ejecuta ANTES de que el proxy envíe la respuesta al cliente.
+/**
+ * Agrega las cabeceras CORS a una respuesta real (no preflight). Se llama desde
+ * el hook `onSend` de Fastify, así cubre lo que se reenvía desde un backend y
+ * lo que genera el propio gateway (401, 429, 502, 503, 504).
+ *
+ * Si la respuesta ya trae `Access-Control-Allow-Origin` (el backend la puso),
+ * no se toca: así nunca hay dos valores ni se cambia lo que ya funciona.
+ */
+export function applyCorsResponseHeaders(request: FastifyRequest, reply: FastifyReply): void {
+  const decision = request.gatewayContext?.corsDecision;
+  if (!decision || decision.kind !== 'allowed') {
+    return;
   }
 
-  /**
-   * Lifecycle hooks del proxy. Se usan para:
-   * - onBeforeResponse: agregar headers CORS a la respuesta del backend ANTES
-   *   de que se envíe al cliente (el onResponse del plugin se llama demasiado tarde).
-   */
-  public getLifecycleHooks(): ProxyLifecycleHooks {
-    return {
-      onBeforeResponse: async ({ headers }, context) => {
-        const decision = context.request.gatewayContext?.corsDecision;
-        if (!decision || decision.kind !== 'allowed') {
-          return;
-        }
-        const corsHeaders = buildActualResponseHeaders(decision);
-        for (const [name, value] of Object.entries(corsHeaders)) {
-          headers[name] = value;
-        }
-        // Métrica de duración: desde inicio de onRequest hasta este punto
-        if (decision.startTimeMs !== undefined) {
-          recordCorsDecisionDuration('allowed', decision.startTimeMs);
-        }
-      },
-    };
+  // Métrica de duración: desde inicio de onRequest hasta el envío
+  if (decision.startTimeMs !== undefined) {
+    recordCorsDecisionDuration('allowed', decision.startTimeMs);
+  }
+
+  if (reply.getHeader('access-control-allow-origin') !== undefined) {
+    return;
+  }
+
+  for (const [name, value] of Object.entries(buildActualResponseHeaders(decision))) {
+    // Vary se suma al que ya traiga la respuesta en lugar de reemplazarlo
+    const previousVary = name === 'Vary' ? reply.getHeader('vary') : undefined;
+    if (previousVary === undefined) {
+      reply.header(name, value);
+    } else if (!String(previousVary).toLowerCase().includes(value.toLowerCase())) {
+      reply.header(name, `${String(previousVary)}, ${value}`);
+    }
   }
 }

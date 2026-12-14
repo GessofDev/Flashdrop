@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, Mocked } from 'vitest';
 import { pino } from 'pino';
 import { FastifyRequest, FastifyReply } from 'fastify';
-import { CorsPlugin } from '../../../../src/middleware/cors/plugin.js';
+import { CorsPlugin, applyCorsResponseHeaders } from '../../../../src/middleware/cors/plugin.js';
 import type { RequestContext } from '../../../../src/middleware/pipeline.js';
 import { resetCorsMetrics } from '../../../../src/middleware/cors/metrics.js';
 import type { CorsConfig } from '../../../../src/config/types.js';
@@ -82,6 +82,22 @@ describe('CorsPlugin', () => {
     } as RequestContext;
   }
 
+  // Aplica las cabeceras de respuesta y devuelve las que se escribieron
+  function responseHeadersFor(
+    request: FastifyRequest,
+    existing: Record<string, string> = {},
+  ): Record<string, string> {
+    const written: Record<string, string> = {};
+    const reply = {
+      getHeader: (name: string) => existing[name.toLowerCase()],
+      header: (name: string, value: string) => {
+        written[name] = value;
+      },
+    } as unknown as FastifyReply;
+    applyCorsResponseHeaders(request, reply);
+    return written;
+  }
+
   // ─────────────────────────────────────────────────────────────────────
   // Escenario 1: Request normal desde origin permitido
   // ─────────────────────────────────────────────────────────────────────
@@ -110,7 +126,7 @@ describe('CorsPlugin', () => {
       expect(mockReply.status).not.toHaveBeenCalled();
     });
 
-    it('onResponse es un no-op (los headers se aplican via lifecycle hook onBeforeResponse)', async () => {
+    it('debería agregar headers CORS a la respuesta', async () => {
       mockRequest.method = 'GET';
       mockRequest.headers = { origin: 'https://app.flashdrop.cl' };
       const plugin = new CorsPlugin(silentLogger);
@@ -118,33 +134,7 @@ describe('CorsPlugin', () => {
 
       await plugin.onRequest(ctx);
 
-      await plugin.onResponse();
-
-      // onResponse NO agrega headers — eso lo hace el lifecycle hook
-      expect(mockReply.header).not.toHaveBeenCalled();
-    });
-
-    it('getLifecycleHooks().onBeforeResponse debería agregar headers CORS a la respuesta del backend', async () => {
-      mockRequest.method = 'GET';
-      mockRequest.headers = { origin: 'https://app.flashdrop.cl' };
-      const plugin = new CorsPlugin(silentLogger);
-      const ctx = makeContext();
-
-      await plugin.onRequest(ctx);
-
-      // Simular el lifecycle hook con headers de respuesta del backend
-      const responseHeaders: Record<string, string | string[]> = {};
-      const hooks = plugin.getLifecycleHooks();
-      if (hooks.onBeforeResponse) {
-        await hooks.onBeforeResponse(
-          { statusCode: 200, headers: responseHeaders, backend: 'http://backend' },
-          {
-            request: ctx.request,
-            routeMatch: ctx.routeMatch,
-            startTime: BigInt(0),
-          },
-        );
-      }
+      const responseHeaders = responseHeadersFor(ctx.request);
 
       expect(responseHeaders['Access-Control-Allow-Origin']).toBe('https://app.flashdrop.cl');
       expect(responseHeaders['Access-Control-Allow-Methods']).toEqual(expect.any(String));
@@ -160,19 +150,7 @@ describe('CorsPlugin', () => {
 
       await plugin.onRequest(ctx);
 
-      // Verificar via lifecycle hook
-      const responseHeaders: Record<string, string | string[]> = {};
-      const hooks = plugin.getLifecycleHooks();
-      if (hooks.onBeforeResponse) {
-        await hooks.onBeforeResponse(
-          { statusCode: 200, headers: responseHeaders, backend: 'http://backend' },
-          {
-            request: ctx.request,
-            routeMatch: ctx.routeMatch,
-            startTime: BigInt(0),
-          },
-        );
-      }
+      const responseHeaders = responseHeadersFor(ctx.request);
 
       expect(responseHeaders['Access-Control-Allow-Credentials']).toBeUndefined();
     });
@@ -318,18 +296,7 @@ describe('CorsPlugin', () => {
 
       await plugin.onRequest(ctx);
 
-      const responseHeaders: Record<string, string | string[]> = {};
-      const hooks = plugin.getLifecycleHooks();
-      if (hooks.onBeforeResponse) {
-        await hooks.onBeforeResponse(
-          { statusCode: 200, headers: responseHeaders, backend: 'http://backend' },
-          {
-            request: ctx.request,
-            routeMatch: ctx.routeMatch,
-            startTime: BigInt(0),
-          },
-        );
-      }
+      const responseHeaders = responseHeadersFor(ctx.request);
 
       expect(responseHeaders['Vary']).toBeUndefined();
     });
@@ -542,17 +509,13 @@ describe('CorsPlugin', () => {
   });
 
   // ─────────────────────────────────────────────────────────────────────
-  // onResponse: comportamiento
+  // Respuesta: sin decisión "allowed" no se agrega nada
   // ─────────────────────────────────────────────────────────────────────
-  describe('onResponse', () => {
+  describe('Sin decisión allowed', () => {
     it('NO debería agregar headers si no hay corsDecision (e.g., preflight)', async () => {
       mockRequest.method = 'OPTIONS';
       mockRequest.gatewayContext = { routeMatch: undefined as unknown as RouteMatch };
-      const plugin = new CorsPlugin(silentLogger);
-
-      await plugin.onResponse();
-
-      expect(mockReply.header).not.toHaveBeenCalled();
+      expect(responseHeadersFor(mockRequest)).toEqual({});
     });
 
     it('NO debería agregar headers si corsDecision.kind=blocked', async () => {
@@ -566,11 +529,31 @@ describe('CorsPlugin', () => {
           effectiveCors: defaultCors,
         },
       };
-      const plugin = new CorsPlugin(silentLogger);
+      expect(responseHeadersFor(mockRequest)).toEqual({});
+    });
+  });
 
-      await plugin.onResponse();
+  describe('Respuestas que ya traen CORS', () => {
+    it('no toca Access-Control-Allow-Origin puesto por el backend', async () => {
+      mockRequest.headers = { origin: 'https://app.flashdrop.cl' };
+      const ctx = makeContext();
+      await new CorsPlugin(silentLogger).onRequest(ctx);
 
-      expect(mockReply.header).not.toHaveBeenCalled();
+      const written = responseHeadersFor(ctx.request, {
+        'access-control-allow-origin': 'https://app.flashdrop.cl',
+      });
+
+      expect(written).toEqual({});
+    });
+
+    it('suma Origin al Vary existente', async () => {
+      mockRequest.headers = { origin: 'https://app.flashdrop.cl' };
+      const ctx = makeContext();
+      await new CorsPlugin(silentLogger).onRequest(ctx);
+
+      const written = responseHeadersFor(ctx.request, { vary: 'Accept-Encoding' });
+
+      expect(written['Vary']).toBe('Accept-Encoding, Origin');
     });
   });
 });

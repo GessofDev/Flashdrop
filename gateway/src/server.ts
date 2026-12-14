@@ -8,6 +8,7 @@ import { MiddlewarePipeline, createProxyHandler } from './middleware/pipeline.js
 import { registerErrorHandler } from './errors/handler.js';
 import { MetricsPlugin } from './middleware/metrics/plugin.js';
 import { ConnectionPoolManager } from './proxy/pool.js';
+import { applyCorsResponseHeaders } from './middleware/cors/plugin.js';
 import { createHealthHandler } from './middleware/health/index.js';
 import { registerJsonParser, registerRawBodyParsers } from './server/raw-body-parser.js';
 
@@ -87,6 +88,13 @@ export function buildServer(
         routeMatch: match,
       };
     }
+  });
+
+  // 3.0.1. Cabeceras CORS en toda respuesta de un origen permitido, venga del
+  // backend o del propio gateway. Solo actúa si CorsPlugin tomó la decisión.
+  server.addHook('onSend', async (request: FastifyRequest, reply: FastifyReply, payload) => {
+    applyCorsResponseHeaders(request, reply);
+    return payload;
   });
 
   // 3.1. Registrar ganchos globales de métricas si están habilitados
