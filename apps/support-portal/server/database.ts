@@ -26,6 +26,13 @@ export function openDatabase(path: string, now: () => number, demoMode = false) 
       "CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, until_at INTEGER NOT NULL);",
     ].join("\n"),
   );
+  // 2FA (TOTP): clave activa, clave en proceso de activación y último paso usado (anti-reutilización).
+  const userColumns = new Set(
+    (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((column) => column.name),
+  );
+  if (!userColumns.has("totp_secret")) db.exec("ALTER TABLE users ADD COLUMN totp_secret TEXT");
+  if (!userColumns.has("totp_pending")) db.exec("ALTER TABLE users ADD COLUMN totp_pending TEXT");
+  if (!userColumns.has("totp_step")) db.exec("ALTER TABLE users ADD COLUMN totp_step INTEGER NOT NULL DEFAULT 0");
   if (!db.prepare("SELECT id FROM app_state WHERE id=1").get()) {
     const orders = structuredClone(INITIAL_ORDERS).map((order): V1Order => {
       const food = order.items.reduce(
@@ -101,9 +108,9 @@ export function openDatabase(path: string, now: () => number, demoMode = false) 
   function userRows(): User[] {
     return (
       db
-        .prepare("SELECT id,name,email,role,active FROM users ORDER BY name")
+        .prepare("SELECT id,name,email,role,active,totp_secret IS NOT NULL AS totp FROM users ORDER BY name")
         .all() as unknown as User[]
-    ).map((user) => ({ ...user, active: Boolean(user.active) }));
+    ).map((user) => ({ ...user, active: Boolean(user.active), totp: Boolean(user.totp) }));
   }
   function audit(
     actor: string,

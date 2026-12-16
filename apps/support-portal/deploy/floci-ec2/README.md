@@ -60,7 +60,8 @@ bash apps/support-portal/deploy/floci-ec2/deploy.sh
 - Primera vez: crea la instancia `flashdrop-support-portal` y espera el bootstrap (unos minutos).
 - Siguientes: reutiliza la instancia, respalda la base en `~/backups/support-portal/` y activa la versión nueva (quedan las 3 últimas en la instancia).
 - Solo despliega commits: si `apps/support-portal` tiene cambios sin commit, se detiene.
-- Variables opcionales: `STACK_ENV` (otro `.env`), `STACK_NETWORK`, `PORTAL_PORT`, `FLASHDROP_ALLOWED_HOSTS` (por ejemplo `100.64.0.5:3000` para entrar por Tailscale).
+- Variables opcionales: `STACK_ENV` (otro `.env`), `STACK_NETWORK`, `PORTAL_PORT`, `FLASHDROP_ALLOWED_HOSTS` (dominio o host extra), `FLASHDROP_COOKIE_SECURE` y `FLASHDROP_TRUSTED_PROXIES` (publicación con HTTPS, §4) y `FLASHDROP_TOTP_ROLES`.
+- **2FA**: por defecto el perfil Administración debe activar el segundo factor (TOTP) la próxima vez que entre. `FLASHDROP_TOTP_ROLES=admin,supervision` lo exige a más perfiles, `*` a todos y `FLASHDROP_TOTP_ROLES=` (vacío) a ninguno. Los demás perfiles pueden activarlo por su cuenta desde la barra superior. Si alguien pierde el celular, Administración lo reinicia en **Personal y accesos → Editar acceso**.
 
 Al terminar muestra el comando del túnel y cómo obtener el código de la primera cuenta:
 
@@ -83,3 +84,51 @@ docker exec "$C" pgrep -af "server/index.ts"                       # proceso viv
 - **Después de un stop/start** de la instancia, volver a correr `deploy.sh`: relanza el supervisor y reconecta la red si hiciera falta.
 - **Rollback**: `git checkout <commit anterior>` en el VPS y `deploy.sh` (exige árbol limpio en `apps/support-portal`), o restaurar el respaldo de la base si el problema son los datos.
 - **Rotar la clave interna**: actualizar `gateway/docker/.env`, recrear los servicios del stack y volver a correr `deploy.sh`.
+
+## 4. Publicar con HTTPS (nginx + Let's Encrypt)
+
+El navegador se conecta por HTTPS a nginx en el VPS; nginx termina el TLS y reenvía al portal por la red interna (`<ip-de-la-instancia>:3000`). La clave interna y la base no salen del servidor. Ejemplo con `soporte.gessof.cl`:
+
+1. **DNS**: registro A `soporte` → IP pública del VPS. Comprobar con `dig +short soporte.gessof.cl`.
+2. **Puertos de Floci cerrados**: aplicar la regla `DOCKER-USER` de §0.
+3. **Desplegar con el dominio** (el proxy de confianza se detecta solo):
+
+   ```bash
+   FLASHDROP_ALLOWED_HOSTS=soporte.gessof.cl FLASHDROP_COOKIE_SECURE=true \
+     bash apps/support-portal/deploy/floci-ec2/deploy.sh
+   ```
+
+4. **Sitio de nginx** en `/etc/nginx/sites-available/soporte` (reemplazar `<ip-de-la-instancia>`, la que muestra `deploy.sh`):
+
+   ```nginx
+   server {
+     listen 80;
+     server_name soporte.gessof.cl;
+     client_max_body_size 64k;
+     location / {
+       proxy_pass http://<ip-de-la-instancia>:3000;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $remote_addr;   # reemplaza, no agrega: el portal usa la última IP
+       proxy_set_header X-Forwarded-Proto $scheme;
+       proxy_read_timeout 30s;
+     }
+   }
+   ```
+
+   ```bash
+   sudo ln -s /etc/nginx/sites-available/soporte /etc/nginx/sites-enabled/soporte
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+5. **Certificado** (gratis, se renueva solo cada 90 días):
+
+   ```bash
+   sudo apt-get install -y certbot python3-certbot-nginx
+   sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
+   sudo certbot --nginx -d soporte.gessof.cl --redirect
+   sudo certbot renew --dry-run
+   ```
+
+6. **Comprobar desde fuera**: `http://` redirige a `https://`; el certificado es válido; la respuesta trae `Strict-Transport-Security` y la cookie `Secure; HttpOnly; SameSite=Strict`; Administración debe activar el 2FA antes de operar; `Test-NetConnection <ip-del-vps> -Port 2200` falla.
+
+El túnel SSH de §2 sigue funcionando como acceso de emergencia. **Vuelta atrás**: quitar el enlace de `sites-enabled`, recargar nginx y cerrar el 443; los datos no se tocan.

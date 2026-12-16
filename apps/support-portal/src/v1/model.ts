@@ -14,6 +14,8 @@ export interface User {
   email: string;
   role: Role;
   active: boolean;
+  /** Tiene el segundo factor (2FA) activo. */
+  totp?: boolean;
 }
 export const PERMISSIONS = {
   sample_order_create: ["admin", "operaciones"],

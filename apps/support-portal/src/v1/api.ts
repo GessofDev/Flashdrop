@@ -6,6 +6,8 @@ export class RequestError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Cuerpo de la respuesta, por ejemplo { totpRequired: true }. */
+    public data: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -40,6 +42,7 @@ export async function request<T>(
     throw new RequestError(
       response.status,
       data.error || "No se pudo completar la solicitud.",
+      data,
     );
   return data;
 }

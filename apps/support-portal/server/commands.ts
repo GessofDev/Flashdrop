@@ -188,7 +188,7 @@ export function execute(
     "Tu perfil no tiene permiso para esta acción.",
     403,
   );
-  const reason = text(body.reason, "Motivo o antecedentes");
+  let reason = text(body.reason, "Motivo o antecedentes");
   const find = <T extends { id: string }>(items: T[], value: unknown): T => {
     const found = items.find((item) => item.id === value);
     requireThat(found, "El registro no existe.", 404);
@@ -1165,6 +1165,13 @@ export function execute(
         store.db
           .prepare("UPDATE users SET password=? WHERE id=?")
           .run(hashPassword(body.password), user.id);
+      // Por ejemplo, si perdió el celular: al volver a entrar deberá activar el 2FA de nuevo.
+      if (body.resetTotp === true) {
+        store.db
+          .prepare("UPDATE users SET totp_secret=NULL,totp_pending=NULL,totp_step=0 WHERE id=?")
+          .run(user.id);
+        reason += " Se reinició el segundo factor (2FA).";
+      }
       store.db.prepare("DELETE FROM sessions WHERE user_id=?").run(user.id);
       break;
     }
