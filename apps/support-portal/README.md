@@ -119,7 +119,13 @@ Configuración (en `.env`, nunca en el código):
 | `FLASHDROP_TIMEOUT_MS` | Tiempo máximo por llamada a FlashDrop (8000 por defecto). |
 | `HOST` | Dirección de escucha (`127.0.0.1` por defecto; `0.0.0.0` solo en la EC2 de Floci). |
 | `FLASHDROP_ALLOWED_HOSTS` | Hosts extra aceptados además de `127.0.0.1`/`localhost`, separados por coma (por ejemplo `100.64.0.5:3000`). |
-| `FLASHDROP_COOKIE_SECURE` | `true` marca la cookie de sesión como `Secure`; solo con HTTPS delante. |
+| `FLASHDROP_COOKIE_SECURE` | `true` con HTTPS delante (nginx): cookie `Secure`, cabecera HSTS y se acepta el origen `https://` del host permitido. |
+| `FLASHDROP_TRUSTED_PROXIES` | IP del proxy (nginx) desde la que se acepta `X-Forwarded-For` para el límite de intentos por IP. Desde cualquier otra IP la cabecera se ignora. |
+| `FLASHDROP_TOTP_ROLES` | Perfiles que deben usar segundo factor (TOTP), separados por coma; `*` = todos. Vacío: opcional para todos. |
+
+### Segundo factor (2FA)
+
+TOTP (RFC 6238) con cualquier app de autenticación: Google Authenticator, Microsoft Authenticator o Authy. Se implementa con `node:crypto`, sin servicios externos ni SMS. Al entrar, si la contraseña es correcta y la cuenta tiene 2FA, se pide el código de 6 dígitos; cada código sirve una sola vez y se acepta ±30 s de desfase del reloj. Los intentos cuentan en el mismo límite por cuenta del login. Un perfil incluido en `FLASHDROP_TOTP_ROLES` sin 2FA solo puede activarlo (QR) o cerrar sesión. Administración puede reiniciar el 2FA de una cuenta desde **Personal y accesos** (cierra sus sesiones y queda en la auditoría). La clave TOTP se guarda en la base SQLite del portal, que solo vive dentro de la instancia.
 
 Despliegue en el servidor: ver [deploy/floci-ec2/README.md](deploy/floci-ec2/README.md).
 

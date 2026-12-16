@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
-import { installHttpSecurity, allowedHostsFromEnv, consumeRate, ratePrincipal, matchesSecret, withScriptNonce } from "./security.ts";
+import { installHttpSecurity, allowedHostsFromEnv, trustedProxiesFromEnv, consumeRate, ratePrincipal, matchesSecret, withScriptNonce } from "./security.ts";
+import { generateTotpSecret, totpRequiredFor, totpRolesFromEnv, totpUri, verifyTotp } from "./totp.ts";
 import { projectSnapshot } from "./projection.ts";
 import { openDatabase } from "./database.ts";
 import {
@@ -27,7 +28,7 @@ import {
 } from "../src/v1/model.ts";
 
 export function createApp(
-  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; allowedHosts?: string[]; secureCookie?: boolean } = {},
+  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; allowedHosts?: string[]; secureCookie?: boolean; trustedProxies?: string[]; totpRoles?: string[] } = {},
 ) {
   const now = options.now ?? Date.now;
   const setupToken = options.setupToken ?? randomBytes(32).toString("hex");
@@ -46,11 +47,14 @@ export function createApp(
   const ticketSync = flashdrop ? createTicketSync(flashdrop, ticketCache, now, flashdropConfig?.pageSize) : null;
   const app = express();
   app.disable("x-powered-by");
-  installHttpSecurity(app, options.allowedHosts ?? allowedHostsFromEnv());
-  // Solo con HTTPS delante: por túnel SSH a http://localhost la cookie segura no se enviaría.
+  // Solo con HTTPS delante (nginx). Los navegadores igual envían la cookie segura a http://localhost,
+  // así que el túnel SSH sigue sirviendo como acceso de emergencia.
   const secureCookie = options.secureCookie ?? process.env.FLASHDROP_COOKIE_SECURE === "true";
+  const trustedProxies = options.trustedProxies ?? trustedProxiesFromEnv();
+  const totpRoles = options.totpRoles ?? totpRolesFromEnv();
+  installHttpSecurity(app, options.allowedHosts ?? allowedHostsFromEnv(), { https: secureCookie });
   app.use(["/api/setup","/api/login"], (req, _res, next) => {
-    try { if(req.method==="POST") consumeRate(store,"auth-ip",ratePrincipal(req),40,now()); next(); }
+    try { if(req.method==="POST") consumeRate(store,"auth-ip",ratePrincipal(req,trustedProxies),40,now()); next(); }
     catch(error) { next(error); }
   });
   app.use(["/api/setup","/api/login"], express.json({limit:"8kb"}));
@@ -66,8 +70,15 @@ export function createApp(
   });
   const digest = (value: string) =>
     createHash("sha256").update(value).digest("hex");
+  function sessionToken(req: express.Request) {
+    return req.headers.cookie
+      ?.split(";")
+      .map((value) => value.trim())
+      .find((value) => value.startsWith("flashdrop_session="))
+      ?.slice("flashdrop_session=".length);
+  }
   function login(req: express.Request, res: express.Response, user: User) {
-    const previous=req.headers.cookie?.split(";").map(value=>value.trim()).find(value=>value.startsWith("flashdrop_session="))?.slice("flashdrop_session=".length);
+    const previous=sessionToken(req);
     if(previous) store.db.prepare("DELETE FROM sessions WHERE token=?").run(digest(previous));
     store.db.prepare("DELETE FROM sessions WHERE expires<=?").run(now());
     store.db.prepare("DELETE FROM sessions WHERE user_id=? AND token NOT IN (SELECT token FROM sessions WHERE user_id=? ORDER BY expires DESC LIMIT 4)").run(user.id,user.id);
@@ -83,18 +94,22 @@ export function createApp(
       path: "/",
       maxAge: 8 * 3_600_000,
     });
-    return { user, csrf, needsSetup: false, demoMode };
+    return { user, csrf, needsSetup: false, demoMode, totpSetupRequired: totpPending(user) };
+  }
+  function hasTotp(userId: string) {
+    const row = store.db.prepare("SELECT totp_secret IS NOT NULL AS enabled FROM users WHERE id=?").get(userId) as { enabled: number } | undefined;
+    return Boolean(row?.enabled);
+  }
+  /** Su perfil exige 2FA y todavía no lo activa: solo puede activarlo o cerrar sesión. */
+  function totpPending(user: User) {
+    return totpRequiredFor(user.role, totpRoles) && !hasTotp(user.id);
   }
   function session(req: express.Request) {
-    const cookie = req.headers.cookie
-      ?.split(";")
-      .map((value) => value.trim())
-      .find((value) => value.startsWith("flashdrop_session="));
-    if (!cookie) return null;
-    const token = cookie.slice("flashdrop_session=".length);
+    const token = sessionToken(req);
+    if (!token) return null;
     const row = store.db
       .prepare(
-        "SELECT s.user_id,s.csrf,s.expires,u.name,u.email,u.role,u.active FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?",
+        "SELECT s.user_id,s.csrf,s.expires,u.name,u.email,u.role,u.active,u.totp_secret IS NOT NULL AS totp FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?",
       )
       .get(digest(token)) as
       | {
@@ -105,6 +120,7 @@ export function createApp(
           email: string;
           role: User["role"];
           active: number;
+          totp: number;
         }
       | undefined;
     if (!row || !row.active || row.expires <= now()) return null;
@@ -115,8 +131,10 @@ export function createApp(
         email: row.email,
         role: row.role,
         active: true,
+        totp: Boolean(row.totp),
       },
       csrf: row.csrf,
+      totpSetupRequired: totpRequiredFor(row.role, totpRoles) && !row.totp,
     };
   }
   function timers() {
@@ -202,7 +220,22 @@ export function createApp(
       // Password verification yields; re-read to honor concurrent deactivation or password changes.
       const fresh=user ? store.db.prepare("SELECT * FROM users WHERE id=?").get(user.id) as (User & {password:string}) | undefined : undefined;
       requireThat(valid && fresh?.active && fresh.password===user?.password,"Correo o contraseña incorrectos.",401);
-      res.json(login(req,res,{id:fresh.id,name:fresh.name,email:fresh.email,role:fresh.role,active:true}));
+      const second=store.db.prepare("SELECT totp_secret,totp_step FROM users WHERE id=?").get(fresh.id) as {totp_secret:string|null;totp_step:number};
+      if(second.totp_secret) {
+        // Contraseña correcta: falta el código. Los intentos cuentan en el mismo límite por cuenta (10 cada 15 min).
+        if(typeof req.body.code!=="string" || !req.body.code.trim()) {
+          res.status(401).json({error:"Ingresa el código de 6 dígitos de tu app de autenticación.",totpRequired:true});
+          return;
+        }
+        const step=verifyTotp(second.totp_secret,req.body.code,now(),second.totp_step);
+        // Se guarda el paso de forma atómica: dos inicios simultáneos con el mismo código no pasan ambos.
+        const used=step!==null && store.db.prepare("UPDATE users SET totp_step=? WHERE id=? AND totp_step<?").run(step,fresh.id,step).changes===1;
+        if(!used) {
+          res.status(401).json({error:"Código incorrecto o ya usado. Espera el siguiente código de la app.",totpRequired:true});
+          return;
+        }
+      }
+      res.json(login(req,res,{id:fresh.id,name:fresh.name,email:fresh.email,role:fresh.role,active:true,totp:Boolean(second.totp_secret)}));
     } catch(error) { next(error); }
   });
   app.use("/api", (req, res, next) => {
@@ -216,17 +249,51 @@ export function createApp(
       return;
     }
     res.locals.user = auth.user;
+    if (auth.totpSetupRequired && !["/totp/setup", "/totp/enable", "/logout"].includes(req.path)) {
+      res.status(403).json({ error: "Activa el segundo factor (2FA) para continuar.", totpSetupRequired: true });
+      return;
+    }
     next();
   });
+  // Activación del 2FA: primero se genera una clave pendiente (QR) y se confirma con un código válido.
+  app.post("/api/totp/setup", (_req, res, next) => {
+    try {
+      const user = res.locals.user as User;
+      requireThat(!hasTotp(user.id), "El segundo factor ya está activo. Para cambiarlo, pide a Administración que lo reinicie.", 409);
+      const secret = generateTotpSecret();
+      store.db.prepare("UPDATE users SET totp_pending=? WHERE id=?").run(secret, user.id);
+      res.json({ secret, uri: totpUri("FlashDrop Soporte", user.email, secret) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/totp/enable", (req, res, next) => {
+    try {
+      const user = res.locals.user as User;
+      consumeRate(store, "totp-enable", user.id, 10, now());
+      const row = store.db.prepare("SELECT totp_secret,totp_pending FROM users WHERE id=?").get(user.id) as { totp_secret: string | null; totp_pending: string | null };
+      requireThat(!row.totp_secret, "El segundo factor ya está activo.", 409);
+      requireThat(row.totp_pending, "Primero genera el código QR.", 409);
+      const step = verifyTotp(row.totp_pending, req.body.code, now());
+      requireThat(step !== null, "Código incorrecto. Revisa que la hora del celular esté al día y usa el código vigente.", 400);
+      const current = sessionToken(req);
+      store.transaction(() => {
+        const changed = store.db
+          .prepare("UPDATE users SET totp_secret=totp_pending,totp_pending=NULL,totp_step=? WHERE id=? AND totp_pending=? AND totp_secret IS NULL")
+          .run(step, user.id, row.totp_pending).changes;
+        requireThat(changed === 1, "La activación cambió mientras tanto. Vuelve a intentarlo.", 409);
+        // Las demás sesiones se abrieron sin segundo factor: se cierran y solo queda la que lo activó.
+        store.db.prepare("DELETE FROM sessions WHERE user_id=? AND token!=?").run(user.id, current ? digest(current) : "");
+        store.audit(user.name, "totp_activado", user.email, "Segundo factor (2FA) activado; se cerraron las demás sesiones.");
+      });
+      res.json({ ok: true, user: { ...user, totp: true }, totpSetupRequired: false });
+    } catch (error) {
+      next(error);
+    }
+  });
   app.post("/api/logout", (req, res) => {
-    const token = req.headers.cookie
-      ?.split(";")
-      .map((value) => value.trim())
-      .find((value) => value.startsWith("flashdrop_session="));
-    if (token)
-      store.db
-        .prepare("DELETE FROM sessions WHERE token=?")
-        .run(digest(token.slice("flashdrop_session=".length)));
+    const token = sessionToken(req);
+    if (token) store.db.prepare("DELETE FROM sessions WHERE token=?").run(digest(token));
     res.clearCookie("flashdrop_session", { path: "/" });
     res.json({ ok: true });
   });

@@ -30,6 +30,7 @@ import {
   type Stage,
 } from "./v1/model";
 import { request, RequestError, setCsrf } from "./v1/api";
+import { TotpSetup } from "./components/TotpSetup";
 import "./v1/style.css";
 
 type Values = Record<string, string | number | boolean>;
@@ -56,7 +57,7 @@ type Form = {
   fields?: Field[];
   preview?: (values: Values) => string;
 };
-type Auth = { user?: User; csrf?: string; needsSetup: boolean };
+type Auth = { user?: User; csrf?: string; needsSetup: boolean; totpSetupRequired?: boolean };
 const options = (values: Record<string, string>) =>
   Object.entries(values).map(([value, label]) => ({ value, label }));
 const date = (value: number | string) =>
@@ -284,7 +285,9 @@ function Login({
   onReady: (auth: Auth) => void;
 }) {
   const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    // La contraseña fue correcta y la cuenta tiene 2FA: se pide además el código de la app.
+    [needCode, setNeedCode] = useState(false);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -299,7 +302,9 @@ function Login({
         ),
       );
     } catch (error) {
-      setError((error as Error).message);
+      const failure = error as RequestError;
+      if (failure.data?.totpRequired) setNeedCode(true);
+      setError(failure.message);
     } finally {
       setBusy(false);
     }
@@ -346,7 +351,14 @@ function Login({
         )}
         <label className="fd-field">
           <span>Correo</span>
-          <input name="email" type="email" required autoComplete="username" />
+          <input
+            name="email"
+            type="email"
+            required
+            autoComplete="username"
+            // Otra cuenta puede no tener 2FA: se vuelve a preguntar al servidor.
+            onChange={() => needCode && setNeedCode(false)}
+          />
         </label>
         <label className="fd-field">
           <span>Contraseña</span>
@@ -359,6 +371,20 @@ function Login({
             autoComplete={auth.needsSetup ? "new-password" : "current-password"}
           />
         </label>
+        {needCode && (
+          <label className="fd-field">
+            <span>Código de verificación (6 dígitos de tu app de autenticación)</span>
+            <input
+              name="code"
+              required
+              autoFocus
+              inputMode="numeric"
+              pattern="[0-9 ]{6,7}"
+              maxLength={7}
+              autoComplete="one-time-code"
+            />
+          </label>
+        )}
         {auth.needsSetup && <><label className="fd-field"><span>Código de instalación mostrado en la terminal</span><input name="setupToken" type="password" required maxLength={256} autoComplete="off" /></label><small>Usa al menos 12 caracteres para la contraseña.</small></>}
         {error && (
           <p className="fd-error" role="alert">
@@ -402,7 +428,9 @@ export default function App() {
     [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [tab, setTab] = useState<Tab>("triage"),
     [form, setForm] = useState<Form | null>(null),
-    [orderId, setOrderId] = useState<string | null>(null);
+    [orderId, setOrderId] = useState<string | null>(null),
+    // Activación voluntaria del 2FA desde la barra superior.
+    [totpOpen, setTotpOpen] = useState(false);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [query, setQuery] = useState("");
@@ -411,11 +439,16 @@ export default function App() {
       const data = await request<Snapshot>("/api/snapshot");
       setSnapshot(data);
     } catch (error) {
-      if ((error as RequestError).status === 401) {
+      const failure = error as RequestError;
+      if (failure.status === 401) {
         setAuth({ needsSetup: false });
+        setTotpOpen(false);
         setSnapshot(null);
         setForm(null);
         setOrderId(null);
+      } else if (failure.status === 403 && failure.data?.totpSetupRequired) {
+        setAuth((current) => (current ? { ...current, totpSetupRequired: true } : current));
+        setSnapshot(null);
       } else throw error;
     }
   }
@@ -424,18 +457,18 @@ export default function App() {
       .then((value) => {
         setCsrf(value.csrf || "");
         setAuth(value);
-        if (value.user) load().catch((error) => setError(error.message));
+        if (value.user && !value.totpSetupRequired) load().catch((error) => setError(error.message));
       })
       .catch((error) => setError(error.message));
   }, []);
   useEffect(() => {
-    if (!auth?.user) return;
+    if (!auth?.user || auth.totpSetupRequired) return;
     const timer = setInterval(
       () => load().catch((error) => setError(error.message)),
       10000,
     );
     return () => clearInterval(timer);
-  }, [auth?.user?.id]);
+  }, [auth?.user?.id, auth?.totpSetupRequired]);
   const role = snapshot?.user.role || auth?.user?.role;
   const navigation: {
     id: Tab;
@@ -531,14 +564,24 @@ export default function App() {
       setBusy(false);
     }
   }
-  async function logout() {
+  /** Cierra la sesión; si falla, lanza el error para que quien llama lo muestre. */
+  async function endSession() {
     try {
       await request("/api/logout", "POST", {});
-      setCsrf("");
-      setAuth({ needsSetup: false });
-      setSnapshot(null);
-      setForm(null);
-      setOrderId(null);
+    } catch (error) {
+      // 401: la sesión ya no existe en el servidor (expiró o se revocó); basta con volver al acceso.
+      if ((error as RequestError).status !== 401) throw error;
+    }
+    setCsrf("");
+    setTotpOpen(false);
+    setAuth({ needsSetup: false });
+    setSnapshot(null);
+    setForm(null);
+    setOrderId(null);
+  }
+  async function logout() {
+    try {
+      await endSession();
     } catch (error) {
       setError((error as Error).message);
     }
@@ -583,8 +626,22 @@ export default function App() {
         onReady={(value) => {
           setCsrf(value.csrf || "");
           setAuth(value);
+          setTotpOpen(false);
+          if (!value.totpSetupRequired) load().catch((error) => setError(error.message));
+        }}
+      />
+    );
+  if (auth.totpSetupRequired || (totpOpen && !auth.user.totp))
+    return (
+      <TotpSetup
+        required={Boolean(auth.totpSetupRequired)}
+        onDone={() => {
+          setTotpOpen(false);
+          setAuth({ ...auth, totpSetupRequired: false, user: auth.user && { ...auth.user, totp: true } });
           load().catch((error) => setError(error.message));
         }}
+        onCancel={() => setTotpOpen(false)}
+        onLogout={endSession}
       />
     );
   if (!snapshot)
@@ -647,6 +704,15 @@ export default function App() {
               <b>{snapshot.user.name}</b>
               <small>{ROLE_LABELS[snapshot.user.role]}</small>
             </span>
+            {!snapshot.user.totp && (
+              <button
+                className="fd-button"
+                title="Protege tu cuenta con un código de tu celular"
+                onClick={() => setTotpOpen(true)}
+              >
+                <ShieldCheck size={16} /> Activar 2FA
+              </button>
+            )}
             <button
               className="fd-icon"
               aria-label="Actualizar datos"
@@ -1493,6 +1559,9 @@ export default function App() {
                       <span className="fd-badge">
                         {ROLE_LABELS[user.role]} ·{" "}
                         {user.active ? "Activo" : "Desactivado"}
+                      </span>{" "}
+                      <span className={"fd-badge " + (user.totp ? "green" : "amber")}>
+                        {user.totp ? "2FA activo" : "Sin 2FA"}
                       </span>
                     </div>
                     {action("Editar acceso", {
@@ -1520,6 +1589,17 @@ export default function App() {
                           type: "password",
                           required: false,
                         },
+                        ...(user.totp
+                          ? [
+                              {
+                                key: "resetTotp",
+                                label:
+                                  "Reiniciar el 2FA (por ejemplo, si perdió el celular). Deberá activarlo de nuevo al entrar",
+                                type: "checkbox" as const,
+                                value: false,
+                              },
+                            ]
+                          : []),
                       ],
                     })}
                   </div>

@@ -14,6 +14,12 @@ NAME_TAG="${NAME_TAG:-flashdrop-support-portal}"
 STACK_ENV="${STACK_ENV:-$REPO/gateway/docker/.env}"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/backups/support-portal}"
 ALLOWED_HOSTS="${FLASHDROP_ALLOWED_HOSTS:-}"
+# Publicación con HTTPS (nginx en el VPS delante del portal): FLASHDROP_COOKIE_SECURE=true y el dominio
+# en FLASHDROP_ALLOWED_HOSTS. El proxy de confianza se detecta solo (puerta de enlace de la red del stack).
+COOKIE_SECURE="${FLASHDROP_COOKIE_SECURE:-false}"
+TRUSTED_PROXIES="${FLASHDROP_TRUSTED_PROXIES:-}"
+# Perfiles que deben usar 2FA. Por defecto Administración; "*" = todos; vacío (FLASHDROP_TOTP_ROLES=) = ninguno.
+TOTP_ROLES="${FLASHDROP_TOTP_ROLES-admin}"
 DB_PATH=/var/lib/support-portal/flashdrop.sqlite
 
 require_tools
@@ -65,6 +71,12 @@ fi
 
 # 3. Red del stack (orders-service:8083)
 connect_stack_network "$C"
+if [ "$COOKIE_SECURE" = true ] && [ -z "$TRUSTED_PROXIES" ]; then
+  # nginx corre en el host: sus conexiones al portal salen desde la puerta de enlace de esta red.
+  TRUSTED_PROXIES="$(docker network inspect -f '{{range .IPAM.Config}}{{.Gateway}} {{end}}' "$STACK_NETWORK" | awk '{print $1}')"
+  [ -n "$TRUSTED_PROXIES" ] || fail "no pude detectar la puerta de enlace de $STACK_NETWORK; define FLASHDROP_TRUSTED_PROXIES"
+  log "proxy de confianza (nginx en el host): $TRUSTED_PROXIES"
+fi
 
 # 4. Respaldo de la base antes de tocar nada (VACUUM INTO deja una copia consistente)
 if docker exec "$C" test -f "$DB_PATH"; then
@@ -93,15 +105,21 @@ docker cp "$tmp/release.tgz" "$C:/opt/support-portal/incoming/release.tgz"
 key="$(grep -E '^INTERNAL_API_KEY=' "$STACK_ENV" | tail -n1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^"//' -e 's/"$//')"
 [ -n "$key" ] || fail "INTERNAL_API_KEY está vacía en $STACK_ENV"
 umask 077
+# run.sh hace "source" de este archivo: cada valor va escapado con %q para que espacios o símbolos
+# (p. ej. "admin, supervision") no se interpreten como comandos ni dejen la variable vacía.
+env_line() { printf '%s=%q\n' "$1" "$2"; }
 {
-  echo "NODE_ENV=production"
-  echo "HOST=0.0.0.0"
-  echo "PORT=$PORTAL_PORT"
-  echo "FLASHDROP_DB=$DB_PATH"
-  echo "FLASHDROP_ORDERS_URL=http://orders-service:8083"
-  echo "FLASHDROP_INTERNAL_API_KEY=$key"
-  echo "FLASHDROP_SYNC_MS=30000"
-  [ -n "$ALLOWED_HOSTS" ] && echo "FLASHDROP_ALLOWED_HOSTS=$ALLOWED_HOSTS"
+  env_line NODE_ENV production
+  env_line HOST 0.0.0.0
+  env_line PORT "$PORTAL_PORT"
+  env_line FLASHDROP_DB "$DB_PATH"
+  env_line FLASHDROP_ORDERS_URL http://orders-service:8083
+  env_line FLASHDROP_INTERNAL_API_KEY "$key"
+  env_line FLASHDROP_SYNC_MS 30000
+  if [ -n "$ALLOWED_HOSTS" ]; then env_line FLASHDROP_ALLOWED_HOSTS "$ALLOWED_HOSTS"; fi
+  env_line FLASHDROP_COOKIE_SECURE "$COOKIE_SECURE"
+  if [ -n "$TRUSTED_PROXIES" ]; then env_line FLASHDROP_TRUSTED_PROXIES "$TRUSTED_PROXIES"; fi
+  env_line FLASHDROP_TOTP_ROLES "$TOTP_ROLES"
 } > "$tmp/support-portal.env"
 unset key
 docker cp "$tmp/support-portal.env" "$C:/etc/support-portal.env"
