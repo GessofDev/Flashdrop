@@ -29,7 +29,7 @@ function normalizeIp(value: string) {
 
 /**
  * https: el portal está detrás de un proxy con HTTPS (nginx). Acepta el origen https:// del host
- * permitido y envía HSTS. El acceso por túnel (http://localhost) sigue funcionando.
+ * permitido y envía HSTS. El acceso por túnel (http://localhost) sigue funcionando; http:// en el dominio público se rechaza.
  */
 export function installHttpSecurity(app: Express, extraHosts: string[] = [], options: { https?: boolean } = {}) {
   app.use((req, res, next) => {
@@ -60,7 +60,9 @@ export function installHttpSecurity(app: Express, extraHosts: string[] = [], opt
     try {
       requireThat(authorities.has(host), "Host no permitido en esta instalación local.", 403);
       const origin = req.get("origin");
-      if (origin) requireThat(origin === "http://" + host || (options.https === true && origin === "https://" + host), "Origen no permitido.", 403);
+      // Con HTTPS, el origen http:// solo se acepta en loopback (túnel SSH); el dominio público debe llegar por https://.
+      const loopback = host === "127.0.0.1" + suffix || host === "localhost" + suffix;
+      if (origin) requireThat((origin === "http://" + host && (!options.https || loopback)) || (options.https === true && origin === "https://" + host), "Origen no permitido.", 403);
       if (req.path.startsWith("/api")) {
         requireThat(req.get("sec-fetch-site") !== "cross-site", "Solicitud de otro sitio rechazada.", 403);
         requireThat(["GET", "HEAD", "POST"].includes(req.method), "Método no permitido.", 405);

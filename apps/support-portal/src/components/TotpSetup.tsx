@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Activity, ArrowRight, LogOut, ShieldCheck } from "lucide-react";
-import { request } from "../v1/api";
+import { request, type RequestError } from "../v1/api";
 
 /**
  * Activación del segundo factor (TOTP): muestra el QR para la app de autenticación del celular
@@ -16,18 +16,30 @@ export function TotpSetup({
   required: boolean;
   onDone: () => void;
   onCancel: () => void;
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
 }) {
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    // Falló la generación del QR: se ofrece reintentar en vez de dejar la pantalla esperando.
+    [setupFailed, setSetupFailed] = useState(false);
 
   async function generate() {
     setError("");
+    setSetupFailed(false);
     try {
       setSetup(await request<{ secret: string; uri: string }>("/api/totp/setup", "POST", {}));
     } catch (error) {
+      setSetupFailed(true);
       setError((error as Error).message);
+    }
+  }
+  async function logout() {
+    setError("");
+    try {
+      await onLogout();
+    } catch (error) {
+      setError("No se pudo cerrar sesión: " + (error as Error).message);
     }
   }
   useEffect(() => {
@@ -43,6 +55,8 @@ export function TotpSetup({
       await request("/api/totp/enable", "POST", { code });
       onDone();
     } catch (error) {
+      // La sesión se cerró mientras tanto (p. ej. se activó el 2FA desde otra sesión): volver al acceso.
+      if ((error as RequestError).status === 401) return logout();
       setError((error as Error).message);
     } finally {
       setBusy(false);
@@ -91,6 +105,10 @@ export function TotpSetup({
         <div className="fd-totp-qr">
           {setup ? (
             <QRCodeSVG value={setup.uri} size={176} level="M" marginSize={2} title="Código QR para tu app de autenticación" />
+          ) : setupFailed ? (
+            <button type="button" className="fd-button" onClick={generate}>
+              Reintentar
+            </button>
           ) : (
             <span>Generando código…</span>
           )}
@@ -124,7 +142,7 @@ export function TotpSetup({
         </button>
         <div className="fd-totp-actions">
           {required ? (
-            <button type="button" className="fd-button" onClick={onLogout}>
+            <button type="button" className="fd-button" onClick={logout}>
               <LogOut size={16} /> Cerrar sesión
             </button>
           ) : (

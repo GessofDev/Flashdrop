@@ -105,18 +105,21 @@ docker cp "$tmp/release.tgz" "$C:/opt/support-portal/incoming/release.tgz"
 key="$(grep -E '^INTERNAL_API_KEY=' "$STACK_ENV" | tail -n1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^"//' -e 's/"$//')"
 [ -n "$key" ] || fail "INTERNAL_API_KEY está vacía en $STACK_ENV"
 umask 077
+# run.sh hace "source" de este archivo: cada valor va escapado con %q para que espacios o símbolos
+# (p. ej. "admin, supervision") no se interpreten como comandos ni dejen la variable vacía.
+env_line() { printf '%s=%q\n' "$1" "$2"; }
 {
-  echo "NODE_ENV=production"
-  echo "HOST=0.0.0.0"
-  echo "PORT=$PORTAL_PORT"
-  echo "FLASHDROP_DB=$DB_PATH"
-  echo "FLASHDROP_ORDERS_URL=http://orders-service:8083"
-  echo "FLASHDROP_INTERNAL_API_KEY=$key"
-  echo "FLASHDROP_SYNC_MS=30000"
-  [ -n "$ALLOWED_HOSTS" ] && echo "FLASHDROP_ALLOWED_HOSTS=$ALLOWED_HOSTS"
-  echo "FLASHDROP_COOKIE_SECURE=$COOKIE_SECURE"
-  [ -n "$TRUSTED_PROXIES" ] && echo "FLASHDROP_TRUSTED_PROXIES=$TRUSTED_PROXIES"
-  echo "FLASHDROP_TOTP_ROLES=$TOTP_ROLES"
+  env_line NODE_ENV production
+  env_line HOST 0.0.0.0
+  env_line PORT "$PORTAL_PORT"
+  env_line FLASHDROP_DB "$DB_PATH"
+  env_line FLASHDROP_ORDERS_URL http://orders-service:8083
+  env_line FLASHDROP_INTERNAL_API_KEY "$key"
+  env_line FLASHDROP_SYNC_MS 30000
+  if [ -n "$ALLOWED_HOSTS" ]; then env_line FLASHDROP_ALLOWED_HOSTS "$ALLOWED_HOSTS"; fi
+  env_line FLASHDROP_COOKIE_SECURE "$COOKIE_SECURE"
+  if [ -n "$TRUSTED_PROXIES" ]; then env_line FLASHDROP_TRUSTED_PROXIES "$TRUSTED_PROXIES"; fi
+  env_line FLASHDROP_TOTP_ROLES "$TOTP_ROLES"
 } > "$tmp/support-portal.env"
 unset key
 docker cp "$tmp/support-portal.env" "$C:/etc/support-portal.env"

@@ -151,6 +151,20 @@ test("Un perfil con 2FA obligatorio debe activarlo antes de operar y luego lo us
   assert.equal(badPassword.data.totpRequired, undefined);
 });
 
+test("Al activar el 2FA se cierran las demás sesiones abiertas solo con contraseña", async (t) => {
+  const app = await start(t, { totpRoles: ["admin"] });
+  // Primera sesión (la de instalación) queda bloqueada esperando 2FA; se abre una segunda con contraseña.
+  const second = await app.call("/api/login", "POST", { email: "admin@qa.test", password });
+  assert.equal(second.status, 200);
+  const other: Session = { cookie: second.cookie!, csrf: second.data.csrf };
+  assert.equal((await app.call("/api/snapshot", "GET", undefined, app.admin)).status, 403);
+  await enroll(app, other);
+  // La sesión previa no validó el segundo factor: ya no existe. La que lo activó sigue operando.
+  assert.equal((await app.call("/api/snapshot", "GET", undefined, app.admin)).status, 401);
+  assert.equal((await app.call("/api/snapshot", "GET", undefined, other)).status, 200);
+  assert.ok(app.store.auditRows().some((row) => row.action === "totp_activado" && row.reason.includes("demás sesiones")));
+});
+
 test("Administración reinicia el 2FA de una cuenta y los perfiles sin obligación entran sin código", async (t) => {
   const app = await start(t, { totpRoles: ["admin"] });
   await enroll(app, app.admin);
@@ -215,9 +229,13 @@ test("Con HTTPS delante se acepta el origen https del dominio y se envía HSTS",
   assert.equal((await get(https.port, { Host: "evil.example", Origin: "https://evil.example" })).status, 403);
   // El túnel SSH (http://localhost) sigue sirviendo como acceso de emergencia.
   assert.equal((await get(https.port, { Host: "localhost:" + https.port, Origin: "http://localhost:" + https.port })).status, 200);
+  // En el dominio público, con HTTPS activo, un origen http:// se rechaza.
+  assert.equal((await get(https.port, { Host: "soporte.gessof.cl", Origin: "http://soporte.gessof.cl" })).status, 403);
 
   const plain = await start(t, { allowedHosts: ["soporte.gessof.cl"] });
   const noHttps = await get(plain.port, { Host: "soporte.gessof.cl", Origin: "https://soporte.gessof.cl" });
   assert.equal(noHttps.status, 403);
   assert.equal(noHttps.hsts, undefined);
+  // Sin HTTPS (instalación por http) el origen http:// del host permitido sigue valiendo.
+  assert.equal((await get(plain.port, { Host: "soporte.gessof.cl", Origin: "http://soporte.gessof.cl" })).status, 200);
 });

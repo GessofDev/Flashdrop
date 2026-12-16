@@ -351,7 +351,14 @@ function Login({
         )}
         <label className="fd-field">
           <span>Correo</span>
-          <input name="email" type="email" required autoComplete="username" />
+          <input
+            name="email"
+            type="email"
+            required
+            autoComplete="username"
+            // Otra cuenta puede no tener 2FA: se vuelve a preguntar al servidor.
+            onChange={() => needCode && setNeedCode(false)}
+          />
         </label>
         <label className="fd-field">
           <span>Contraseña</span>
@@ -435,6 +442,7 @@ export default function App() {
       const failure = error as RequestError;
       if (failure.status === 401) {
         setAuth({ needsSetup: false });
+        setTotpOpen(false);
         setSnapshot(null);
         setForm(null);
         setOrderId(null);
@@ -556,15 +564,24 @@ export default function App() {
       setBusy(false);
     }
   }
-  async function logout() {
+  /** Cierra la sesión; si falla, lanza el error para que quien llama lo muestre. */
+  async function endSession() {
     try {
       await request("/api/logout", "POST", {});
-      setCsrf("");
-      setTotpOpen(false);
-      setAuth({ needsSetup: false });
-      setSnapshot(null);
-      setForm(null);
-      setOrderId(null);
+    } catch (error) {
+      // 401: la sesión ya no existe en el servidor (expiró o se revocó); basta con volver al acceso.
+      if ((error as RequestError).status !== 401) throw error;
+    }
+    setCsrf("");
+    setTotpOpen(false);
+    setAuth({ needsSetup: false });
+    setSnapshot(null);
+    setForm(null);
+    setOrderId(null);
+  }
+  async function logout() {
+    try {
+      await endSession();
     } catch (error) {
       setError((error as Error).message);
     }
@@ -609,11 +626,12 @@ export default function App() {
         onReady={(value) => {
           setCsrf(value.csrf || "");
           setAuth(value);
+          setTotpOpen(false);
           if (!value.totpSetupRequired) load().catch((error) => setError(error.message));
         }}
       />
     );
-  if (auth.totpSetupRequired || totpOpen)
+  if (auth.totpSetupRequired || (totpOpen && !auth.user.totp))
     return (
       <TotpSetup
         required={Boolean(auth.totpSetupRequired)}
@@ -623,7 +641,7 @@ export default function App() {
           load().catch((error) => setError(error.message));
         }}
         onCancel={() => setTotpOpen(false)}
-        onLogout={logout}
+        onLogout={endSession}
       />
     );
   if (!snapshot)

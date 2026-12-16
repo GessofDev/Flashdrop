@@ -70,8 +70,15 @@ export function createApp(
   });
   const digest = (value: string) =>
     createHash("sha256").update(value).digest("hex");
+  function sessionToken(req: express.Request) {
+    return req.headers.cookie
+      ?.split(";")
+      .map((value) => value.trim())
+      .find((value) => value.startsWith("flashdrop_session="))
+      ?.slice("flashdrop_session=".length);
+  }
   function login(req: express.Request, res: express.Response, user: User) {
-    const previous=req.headers.cookie?.split(";").map(value=>value.trim()).find(value=>value.startsWith("flashdrop_session="))?.slice("flashdrop_session=".length);
+    const previous=sessionToken(req);
     if(previous) store.db.prepare("DELETE FROM sessions WHERE token=?").run(digest(previous));
     store.db.prepare("DELETE FROM sessions WHERE expires<=?").run(now());
     store.db.prepare("DELETE FROM sessions WHERE user_id=? AND token NOT IN (SELECT token FROM sessions WHERE user_id=? ORDER BY expires DESC LIMIT 4)").run(user.id,user.id);
@@ -98,12 +105,8 @@ export function createApp(
     return totpRequiredFor(user.role, totpRoles) && !hasTotp(user.id);
   }
   function session(req: express.Request) {
-    const cookie = req.headers.cookie
-      ?.split(";")
-      .map((value) => value.trim())
-      .find((value) => value.startsWith("flashdrop_session="));
-    if (!cookie) return null;
-    const token = cookie.slice("flashdrop_session=".length);
+    const token = sessionToken(req);
+    if (!token) return null;
     const row = store.db
       .prepare(
         "SELECT s.user_id,s.csrf,s.expires,u.name,u.email,u.role,u.active,u.totp_secret IS NOT NULL AS totp FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?",
@@ -273,25 +276,24 @@ export function createApp(
       requireThat(row.totp_pending, "Primero genera el código QR.", 409);
       const step = verifyTotp(row.totp_pending, req.body.code, now());
       requireThat(step !== null, "Código incorrecto. Revisa que la hora del celular esté al día y usa el código vigente.", 400);
-      const changed = store.db
-        .prepare("UPDATE users SET totp_secret=totp_pending,totp_pending=NULL,totp_step=? WHERE id=? AND totp_pending=?")
-        .run(step, user.id, row.totp_pending).changes;
-      requireThat(changed === 1, "La activación cambió mientras tanto. Vuelve a intentarlo.", 409);
-      store.audit(user.name, "totp_activado", user.email, "Segundo factor (2FA) activado.");
+      const current = sessionToken(req);
+      store.transaction(() => {
+        const changed = store.db
+          .prepare("UPDATE users SET totp_secret=totp_pending,totp_pending=NULL,totp_step=? WHERE id=? AND totp_pending=? AND totp_secret IS NULL")
+          .run(step, user.id, row.totp_pending).changes;
+        requireThat(changed === 1, "La activación cambió mientras tanto. Vuelve a intentarlo.", 409);
+        // Las demás sesiones se abrieron sin segundo factor: se cierran y solo queda la que lo activó.
+        store.db.prepare("DELETE FROM sessions WHERE user_id=? AND token!=?").run(user.id, current ? digest(current) : "");
+        store.audit(user.name, "totp_activado", user.email, "Segundo factor (2FA) activado; se cerraron las demás sesiones.");
+      });
       res.json({ ok: true, user: { ...user, totp: true }, totpSetupRequired: false });
     } catch (error) {
       next(error);
     }
   });
   app.post("/api/logout", (req, res) => {
-    const token = req.headers.cookie
-      ?.split(";")
-      .map((value) => value.trim())
-      .find((value) => value.startsWith("flashdrop_session="));
-    if (token)
-      store.db
-        .prepare("DELETE FROM sessions WHERE token=?")
-        .run(digest(token.slice("flashdrop_session=".length)));
+    const token = sessionToken(req);
+    if (token) store.db.prepare("DELETE FROM sessions WHERE token=?").run(digest(token));
     res.clearCookie("flashdrop_session", { path: "/" });
     res.json({ ok: true });
   });
