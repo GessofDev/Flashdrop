@@ -4,7 +4,16 @@ import { useEffect, useState } from 'react';
 export const REFRESH_INTERVAL_MS = 30_000;
 
 /**
- * Read again every 30 seconds, without skeleton, while `enabled`.
+ * How often the screens of the customer ask again for its orders.
+ *
+ * The customer waits for its order with the screen open, so the state has
+ * to arrive soon (QA de casos de borde, M04).
+ */
+export const CUSTOMER_REFRESH_INTERVAL_MS = 10_000;
+
+/**
+ * Read again every `intervalMs`, without skeleton, while `enabled`, and as
+ * soon as the person comes back to the tab.
  *
  * An answer that arrives after the screen moved on (another order, another
  * store, an action in flight) is dropped. A failure changes nothing on screen:
@@ -17,6 +26,7 @@ export function useSilentRefresh<T>(
   read: () => Promise<T>,
   apply: (value: T) => void,
   enabled: boolean,
+  intervalMs: number = REFRESH_INTERVAL_MS,
 ): boolean {
   const [failed, setFailed] = useState(false);
 
@@ -28,7 +38,7 @@ export function useSilentRefresh<T>(
     let active = true;
     let busy = false;
 
-    const timer = setInterval(() => {
+    const turn = (): void => {
       if (busy) {
         return;
       }
@@ -50,13 +60,26 @@ export function useSilentRefresh<T>(
         .finally(() => {
           busy = false;
         });
-    }, REFRESH_INTERVAL_MS);
+    };
+
+    const timer = setInterval(turn, intervalMs);
+
+    // A tab in the background may be throttled by the browser: coming back
+    // to it reads at once instead of waiting for the next turn.
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') {
+        turn();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisible);
 
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [read, apply, enabled]);
+  }, [read, apply, enabled, intervalMs]);
 
   return enabled && failed;
 }

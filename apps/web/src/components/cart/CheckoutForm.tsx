@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 
 import type { ApiError } from '@/api';
 import { PAYMENT_METHODS } from '@/api';
@@ -7,19 +7,16 @@ import type { DeliveryQuote } from '@/api/types';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Button } from '@/components/ui';
 import type { Coordinates } from '@/lib/geolocation';
-import { formatClp } from '@/lib/format';
+import { formatClp, formatDistanceKm } from '@/lib/format';
 
 import { useDeliveryLocation } from './useDeliveryLocation';
+import type { InitialLocation } from './useDeliveryLocation';
 
 export interface CheckoutValues {
   /** Delivery address; the backend rejects an empty one. */
   address: string;
   /** Payment method the customer declares. */
   paymentMethod: string;
-  /** Estimated distance in kilometres; empty when the customer leaves it out. */
-  distanceKm: string;
-  /** Estimated minutes of the dispatch; empty when the customer leaves it out. */
-  estimatedMinutes: string;
   /**
    * Coordinates of the destination, when the customer resolved them.
    *
@@ -48,6 +45,16 @@ export interface CheckoutFormProps {
   quote: DeliveryQuote | null;
   /** Literal message of the backend when the quote fails. */
   quoteError: string | null;
+  /** Address and place to start with, such as the ones of the last order. */
+  initialLocation?: InitialLocation | null;
+  /** The customer edited the address: an error about the old one is stale. */
+  onAddressEdit?: () => void;
+  /** The customer chose to type another address than the remembered one. */
+  onForgetAddress?: () => void;
+  /** Notices of the panel, shown right above the button. */
+  notices?: ReactNode;
+  /** Text of the button; "Confirmar pedido" by default. */
+  submitLabel?: string;
 }
 
 const INPUT_CLASSES =
@@ -72,12 +79,27 @@ export function CheckoutForm({
   onCoordinatesChange,
   quote,
   quoteError,
+  initialLocation = null,
+  onAddressEdit,
+  onForgetAddress,
+  notices,
+  submitLabel = 'Confirmar pedido',
 }: CheckoutFormProps) {
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState(initialLocation?.address ?? '');
   const [paymentMethod, setPaymentMethod] = useState<string>(PAYMENT_METHODS[0]);
-  const [distanceKm, setDistanceKm] = useState('');
-  const [estimatedMinutes, setEstimatedMinutes] = useState('');
-  const location = useDeliveryLocation(address, onCoordinatesChange);
+  const location = useDeliveryLocation(address, onCoordinatesChange, initialLocation);
+
+  const changeAddress = (next: string): void => {
+    setAddress(next);
+    onAddressEdit?.();
+  };
+
+  const forgetAddress = (): void => {
+    setAddress('');
+    location.reset();
+    onAddressEdit?.();
+    onForgetAddress?.();
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -85,8 +107,6 @@ export function CheckoutForm({
     onSubmit({
       address,
       paymentMethod,
-      distanceKm,
-      estimatedMinutes,
       coordinates: location.coordinates,
     });
   };
@@ -105,10 +125,15 @@ export function CheckoutForm({
           autoComplete="street-address"
           placeholder="Av. Pedro de Valdivia 1234, Providencia"
           value={address}
-          onChange={(event) => setAddress(event.target.value)}
+          onChange={(event) => changeAddress(event.target.value)}
           className={INPUT_CLASSES}
         />
         <div className="flex flex-wrap gap-2">
+          {address.length > 0 ? (
+            <Button variant="secondary" size="sm" onClick={forgetAddress}>
+              ✕ Usar otra dirección
+            </Button>
+          ) : null}
           <Button
             variant="secondary"
             size="sm"
@@ -170,50 +195,6 @@ export function CheckoutForm({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-1.5">
-          <label className={labelClasses} htmlFor="checkout-distance">
-            Distancia estimada (km)
-          </label>
-          <input
-            id="checkout-distance"
-            name="distance_km"
-            type="number"
-            min="0"
-            step="0.1"
-            value={distanceKm}
-            disabled={location.coordinates !== null}
-            onChange={(event) => setDistanceKm(event.target.value)}
-            className={INPUT_CLASSES}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className={labelClasses} htmlFor="checkout-minutes">
-            Tiempo estimado (min)
-          </label>
-          <input
-            id="checkout-minutes"
-            name="estimated_minutes"
-            type="number"
-            min="0"
-            step="1"
-            value={estimatedMinutes}
-            onChange={(event) => setEstimatedMinutes(event.target.value)}
-            className={INPUT_CLASSES}
-          />
-        </div>
-      </div>
-      {location.coordinates !== null ? (
-        <p className="text-xs text-foreground-muted">
-          La distancia la calcula el backend con tu ubicación, así que no la declares.
-        </p>
-      ) : (
-        <p className="text-xs text-foreground-muted">
-          La distancia y el tiempo son opcionales: si los dejas vacíos, el backend aplica sus
-          valores por defecto.
-        </p>
-      )}
-
       {quote !== null ? (
         <section
           aria-label="Cotización del envío"
@@ -227,6 +208,14 @@ export function CheckoutForm({
                 {formatClp(quote.subtotal)}
               </dd>
             </div>
+            {quote.distanceKm !== null ? (
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-foreground-secondary">Distancia</dt>
+                <dd className="nums-tabular font-semibold text-foreground">
+                  {formatDistanceKm(quote.distanceKm)}
+                </dd>
+              </div>
+            ) : null}
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-foreground-secondary">Envío</dt>
               <dd className="nums-tabular font-semibold text-foreground">
@@ -244,15 +233,20 @@ export function CheckoutForm({
       ) : null}
 
       {quoteError !== null ? (
-        <div role="alert" className="rounded-control border border-border bg-surface px-3 py-2">
-          <p className="text-sm text-destructive">{quoteError}</p>
+        <div
+          role="alert"
+          className="rounded-control border border-destructive bg-destructive-surface px-3 py-2"
+        >
+          <p className="text-sm font-semibold text-destructive">{quoteError}</p>
         </div>
       ) : null}
 
       {error !== null ? <ApiErrorNotice error={error} /> : null}
 
+      {notices}
+
       <Button type="submit" disabled={submitting}>
-        {submitting ? 'Enviando pedido...' : 'Confirmar pedido'}
+        {submitting ? 'Enviando pedido...' : submitLabel}
       </Button>
     </form>
   );

@@ -13,6 +13,11 @@ export function formatClp(amount: number): string {
   return `${sign}$${grouped}`;
 }
 
+/** Distance in kilometres with one decimal and a comma, the Chilean way: `1,4 km`. */
+export function formatDistanceKm(km: number): string {
+  return `${(Math.round(km * 10) / 10).toFixed(1).replace('.', ',')} km`;
+}
+
 /**
  * Average of the scores, in the Chilean format.
  *

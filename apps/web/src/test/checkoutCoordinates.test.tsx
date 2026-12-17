@@ -161,7 +161,9 @@ describe('checkout with the destination coordinates', () => {
     );
     await resolveBrowserLocation();
 
-    expect(within(cart).getByLabelText('Distancia estimada (km)')).toBeDisabled();
+    // QA de casos de borde, X09: no fields the customer cannot fill.
+    expect(within(cart).queryByLabelText('Distancia estimada (km)')).toBeNull();
+    expect(within(cart).queryByLabelText('Tiempo estimado (min)')).toBeNull();
 
     await userEvent.click(within(cart).getByRole('button', { name: 'Confirmar pedido' }));
 
@@ -325,7 +327,7 @@ describe('checkout with the destination coordinates', () => {
     ).toBeInTheDocument();
   });
 
-  it('creates the order without coordinates when the customer resolves no location', async () => {
+  it('does not create the order without a confirmed location', async () => {
     const fetchMock = mockFetch(checkoutResponder());
     renderApp('/');
 
@@ -339,25 +341,102 @@ describe('checkout with the destination coordinates', () => {
     );
     await userEvent.click(within(cart).getByRole('button', { name: 'Confirmar pedido' }));
 
-    await waitFor(() =>
-      expect(
-        fetchMock.calls.some((call) => call.method === 'POST' && call.url === '/api/orders'),
-      ).toBe(true),
-    );
-
-    const orderCall = fetchMock.calls.find(
-      (call) => call.method === 'POST' && call.url === '/api/orders',
-    );
-
-    expect(orderCall?.body).toEqual({
-      address: 'Av. Pedro de Valdivia 1234',
-      payment_method: 'Tarjeta',
-      items: [{ product_id: 10, quantity: 1 }],
-    });
-    expect(orderCall?.body).not.toHaveProperty('latitude');
-    expect(orderCall?.body).not.toHaveProperty('longitude');
     expect(
-      fetchMock.calls.some((call) => call.url === '/api/orders/delivery-quote'),
+      await within(cart).findByText(/Busca la dirección y confirma la ubicación/),
+    ).toBeInTheDocument();
+    expect(
+      fetchMock.calls.some((call) => call.method === 'POST' && call.url === '/api/orders'),
     ).toBe(false);
+  });
+
+  it('drops the place found when the address typed changes (X01)', async () => {
+    removeBrowserLocation();
+
+    const fetchMock = mockFetch(checkoutResponder());
+    renderApp('/');
+
+    await addProduct('Doble Smash Cheddar Bacon');
+
+    const cart = screen.getByRole('complementary', { name: 'Mi Carrito' });
+    const address = within(cart).getByLabelText('Dirección de entrega');
+
+    await userEvent.type(address, 'Av. Pajaritos 3030, Maipú');
+    await userEvent.click(within(cart).getByRole('button', { name: 'Buscar dirección' }));
+    await waitFor(() =>
+      expect(within(cart).getByText(/Ubicación confirmada/)).toBeInTheDocument(),
+    );
+
+    await userEvent.clear(address);
+    await userEvent.type(address, 'Plaza de Armas, Arica');
+
+    expect(within(cart).getByText(/presiona «Buscar dirección»/)).toBeInTheDocument();
+    expect(within(cart).queryByText(/Ubicación confirmada/)).toBeNull();
+
+    await userEvent.click(within(cart).getByRole('button', { name: 'Confirmar pedido' }));
+
+    expect(
+      await within(cart).findByText(/Busca la dirección y confirma la ubicación/),
+    ).toBeInTheDocument();
+    expect(
+      fetchMock.calls.some((call) => call.method === 'POST' && call.url === '/api/orders'),
+    ).toBe(false);
+  });
+
+  it('drops the previous place when a search finds nothing (X01)', async () => {
+    removeBrowserLocation();
+
+    let geocode = geocodeAnswer();
+    const fetchMock = mockFetch((call) => {
+      const { pathname } = new URL(call.url, 'http://flashdrop.test');
+
+      if (pathname === '/search') {
+        const answer = geocode;
+        geocode = jsonResponse([]);
+        return answer;
+      }
+
+      return checkoutResponder()(call);
+    });
+    renderApp('/');
+
+    await addProduct('Doble Smash Cheddar Bacon');
+
+    const cart = screen.getByRole('complementary', { name: 'Mi Carrito' });
+    const address = within(cart).getByLabelText('Dirección de entrega');
+
+    await userEvent.type(address, 'Av. Pajaritos 3030, Maipú');
+    await userEvent.click(within(cart).getByRole('button', { name: 'Buscar dirección' }));
+    await waitFor(() =>
+      expect(within(cart).getByText(/Ubicación confirmada/)).toBeInTheDocument(),
+    );
+
+    await userEvent.clear(address);
+    await userEvent.type(address, 'qqqq zzzz 99999');
+    await userEvent.click(within(cart).getByRole('button', { name: 'Buscar dirección' }));
+    await waitFor(() => expect(within(cart).queryByText(/Ubicación confirmada/)).toBeNull());
+
+    await userEvent.click(within(cart).getByRole('button', { name: 'Confirmar pedido' }));
+
+    expect(
+      await within(cart).findByText(/Busca la dirección y confirma la ubicación/),
+    ).toBeInTheDocument();
+    expect(
+      fetchMock.calls.some((call) => call.method === 'POST' && call.url === '/api/orders'),
+    ).toBe(false);
+  });
+
+  it('shows the distance of the quote (X09)', async () => {
+    stubBrowserLocation(-33.44, -70.66);
+
+    mockFetch(checkoutResponder());
+    renderApp('/');
+
+    await addProduct('Doble Smash Cheddar Bacon');
+    await resolveBrowserLocation();
+
+    const quote = await screen.findByRole('region', { name: 'Cotización del envío' });
+
+    expect(within(quote).getByText('Distancia')).toBeInTheDocument();
+    expect(within(quote).getByText('1,1 km')).toBeInTheDocument();
   });
 });

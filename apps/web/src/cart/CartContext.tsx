@@ -1,7 +1,10 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { ProductResponse } from '@/api';
+import { useSession } from '@/session';
+
+import { CART_STORAGE_PREFIX, readStoredCart, writeStoredCart } from './cartStorage';
 
 import { cartItemFromProduct, cartSubtotal } from './types';
 import type { CartItem } from './types';
@@ -25,6 +28,8 @@ export interface CartContextValue {
   removeItem: (productId: number) => void;
   /** Empty the cart. */
   clear: () => void;
+  /** Replace the unit prices of the dishes the catalog answered with again. */
+  updatePrices: (prices: ReadonlyMap<number, number>) => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -37,11 +42,67 @@ export interface CartProviderProps {
  * Cart of the customer.
  *
  * The state lives in the browser: the cart is not an order, and the backend
- * has no endpoint for it. It survives the navigation inside the app and dies
- * with the tab.
+ * has no endpoint for it. It is kept in `localStorage` per user, so a reload
+ * or a second tab does not empty it (QA de casos de borde, N03), and it is
+ * forgotten after a day. The prices are a preview: the checkout quotes the
+ * cart again before creating the order.
  */
 export function CartProvider({ children }: CartProviderProps) {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const { session } = useSession();
+  const userId = session?.userId ?? null;
+  const [items, setItems] = useState<CartItem[]>(() => readStoredCart(userId));
+  const loadedFor = useRef<string | null>(userId);
+  const skipNextWrite = useRef(false);
+
+  // Another user, or the same one after signing in: load its own cart. A
+  // visitor who signs in keeps what it added when its account has no cart.
+  useEffect(() => {
+    if (loadedFor.current === userId) {
+      return;
+    }
+
+    const wasGuest = loadedFor.current === null;
+    loadedFor.current = userId;
+    const stored = readStoredCart(userId);
+
+    setItems((current) => {
+      if (wasGuest && stored.length === 0 && current.length > 0) {
+        return current;
+      }
+
+      // The items on screen belong to the previous user: never store them
+      // under the new one.
+      skipNextWrite.current = true;
+      return stored;
+    });
+  }, [userId]);
+
+  useEffect(() => {
+    if (skipNextWrite.current) {
+      skipNextWrite.current = false;
+      return;
+    }
+
+    writeStoredCart(loadedFor.current, items);
+  }, [userId, items]);
+
+  // A second tab of the same user: follow its changes.
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+
+    const onStorage = (event: StorageEvent): void => {
+      if (event.key === `${CART_STORAGE_PREFIX}${userId ?? 'guest'}`) {
+        skipNextWrite.current = true;
+        setItems(readStoredCart(userId));
+      }
+    };
+
+    window.addEventListener('storage', onStorage);
+
+    return () => window.removeEventListener('storage', onStorage);
+  }, [userId]);
 
   const addItem = useCallback((product: ProductResponse) => {
     setItems((current) => {
@@ -93,6 +154,16 @@ export function CartProvider({ children }: CartProviderProps) {
     setItems([]);
   }, []);
 
+  const updatePrices = useCallback((prices: ReadonlyMap<number, number>) => {
+    setItems((current) =>
+      current.map((item) => {
+        const price = prices.get(item.productId);
+
+        return price === undefined || price === item.price ? item : { ...item, price };
+      }),
+    );
+  }, []);
+
   const value = useMemo<CartContextValue>(
     () => ({
       items,
@@ -104,8 +175,9 @@ export function CartProvider({ children }: CartProviderProps) {
       decreaseItem,
       removeItem,
       clear,
+      updatePrices,
     }),
-    [items, addItem, setQuantity, increaseItem, decreaseItem, removeItem, clear],
+    [items, addItem, setQuantity, increaseItem, decreaseItem, removeItem, clear, updatePrices],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

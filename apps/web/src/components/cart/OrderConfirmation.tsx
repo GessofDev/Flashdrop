@@ -5,10 +5,13 @@ import { asApiError, ordersApi } from '@/api';
 import type { ApiError, CreatedOrderResult } from '@/api';
 import { routePaths } from '@/app/routePaths';
 import { formatClp } from '@/lib/format';
+import { Button } from '@/components/ui';
 
 export interface OrderConfirmationProps {
   /** Order the backend created. */
   order: CreatedOrderResult;
+  /** Leave the confirmation and start another order. */
+  onNewOrder?: () => void;
 }
 
 /** State of the code of the order, read from the detail of the backend. */
@@ -31,7 +34,7 @@ type CodeState =
  * id of the order and the literal message of the backend instead of a code
  * nobody can verify.
  */
-export function OrderConfirmation({ order }: OrderConfirmationProps) {
+export function OrderConfirmation({ order, onNewOrder }: OrderConfirmationProps) {
   const [code, setCode] = useState<CodeState>({ status: 'loading' });
 
   useEffect(() => {
@@ -102,6 +105,12 @@ export function OrderConfirmation({ order }: OrderConfirmationProps) {
       >
         Ver mis pedidos
       </Link>
+
+      {onNewOrder !== undefined ? (
+        <Button variant="secondary" size="sm" onClick={onNewOrder}>
+          Hacer otro pedido
+        </Button>
+      ) : null}
     </div>
   );
 }

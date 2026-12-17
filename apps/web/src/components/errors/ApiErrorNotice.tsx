@@ -35,9 +35,9 @@ export function ApiErrorNotice({ error, onRetry, showUnauthorized = false }: Api
   return (
     <div
       role="alert"
-      className="rounded-container border border-border bg-surface p-4 text-sm text-foreground"
+      className="rounded-container border border-destructive bg-destructive-surface p-4 text-sm text-foreground"
     >
-      <p className="text-destructive">{error.message}</p>
+      <p className="font-semibold text-destructive">{error.message}</p>
       {outcome.kind === 'conflict' && onRetry !== undefined ? (
         <Button variant="secondary" size="sm" className="mt-3" onClick={onRetry}>
           Reintentar
