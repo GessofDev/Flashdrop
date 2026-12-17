@@ -224,6 +224,24 @@ describe('customer marketplace', () => {
     expect(within(products).queryByText('Doble Smash Cheddar Bacon')).toBeNull();
   });
 
+  it('finds dishes by their category and without accents (M09)', async () => {
+    mockFetch(catalogResponse);
+    renderApp('/');
+
+    const products = await screen.findByRole('region', { name: 'Platos Populares' });
+    await within(products).findByText('Doble Smash Cheddar Bacon');
+    const searchInput = screen.getByRole('searchbox', { name: /buscar restaurante o plato/i });
+
+    // "Doble Smash" does not say hamburguesa: its category does.
+    await userEvent.type(searchInput, 'HAMBURGUESA');
+    expect(within(products).getByText('Doble Smash Cheddar Bacon')).toBeInTheDocument();
+    expect(within(products).queryByText('Pizza Napolitana Da Luigi')).toBeNull();
+
+    await userEvent.clear(searchInput);
+    await userEvent.type(searchInput, 'rusticas');
+    expect(within(products).getByText('Papas Rústicas Trufadas')).toBeInTheDocument();
+  });
+
   it('says there are no dishes when the search matches none', async () => {
     mockFetch(catalogResponse);
     renderApp('/');

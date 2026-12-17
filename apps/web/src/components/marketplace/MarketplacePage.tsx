@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { matchesSearch, normalizeSearch } from '@/lib/search';
 
 import { catalogApi } from '@/api';
 import type { ProductResponse } from '@/api';
@@ -61,9 +62,14 @@ export function MarketplacePage() {
     }
   }, [selectedCategoryId, products.data]);
 
+  const categoryNames = useMemo(
+    () => new Map((categories.data ?? []).map((category) => [category.id, category.name])),
+    [categories.data],
+  );
+
   const filteredRestaurants = useMemo(() => {
     const list = restaurants.data ?? [];
-    const term = searchTerm.trim().toLowerCase();
+    const term = normalizeSearch(searchTerm);
     if (term === '') {
       return list;
     }
@@ -73,17 +79,19 @@ export function MarketplacePage() {
 
     const matchingRestaurantIds = new Set<number>();
     for (const product of productsToCheck) {
-      if (product.available && product.name.toLowerCase().includes(term)) {
+      if (
+        product.available &&
+        matchesSearch(term, product.name, categoryNames.get(product.categoryId))
+      ) {
         matchingRestaurantIds.add(product.restaurantId);
       }
     }
 
     return list.filter(
       (restaurant) =>
-        restaurant.name.toLowerCase().includes(term) ||
-        matchingRestaurantIds.has(restaurant.id),
+        matchesSearch(term, restaurant.name) || matchingRestaurantIds.has(restaurant.id),
     );
-  }, [restaurants.data, searchTerm, cachedAllProducts, products.data]);
+  }, [restaurants.data, searchTerm, cachedAllProducts, products.data, categoryNames]);
 
   const availableProducts = useMemo(
     () => (products.data ?? []).filter((product) => product.available),
@@ -100,20 +108,24 @@ export function MarketplacePage() {
     return names;
   }, [restaurants.data]);
 
-  // The search also narrows the dishes: by the name of the dish or of its local.
+  // The search also narrows the dishes: by the name of the dish, of its local
+  // or of its category, without minding accents or case.
   const visibleProducts = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
+    const term = normalizeSearch(searchTerm);
 
     if (term === '') {
       return availableProducts;
     }
 
-    return availableProducts.filter(
-      (product) =>
-        product.name.toLowerCase().includes(term) ||
-        (restaurantNames.get(product.restaurantId) ?? '').toLowerCase().includes(term),
+    return availableProducts.filter((product) =>
+      matchesSearch(
+        term,
+        product.name,
+        restaurantNames.get(product.restaurantId),
+        categoryNames.get(product.categoryId),
+      ),
     );
-  }, [availableProducts, restaurantNames, searchTerm]);
+  }, [availableProducts, restaurantNames, searchTerm, categoryNames]);
 
   const closedRestaurantIds = useMemo(
     () =>
