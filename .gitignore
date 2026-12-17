@@ -52,3 +52,6 @@ dependency-reduced-pom.xml
 
 # Design references / Stitch specs
 references/stitch_flashdrop_ui_design_specs/
+
+# Configuración local de Claude Code (proveedor o claves propias)
+**/.claude/settings.local.json
