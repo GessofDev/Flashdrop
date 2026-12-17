@@ -1,0 +1,131 @@
+name: Support Portal CD
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/support-portal/**'
+      - '.github/workflows/support-portal-cd.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        required: false
+        type: string
+        default: "dev"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Check, Test & Build Support Portal
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      # Server uses node:sqlite and executes TypeScript directly:
+      # requires Node 24.
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'pnpm'
+          cache-dependency-path: 'apps/support-portal/pnpm-lock.yaml'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: apps/support-portal
+
+      - name: Typecheck
+        run: pnpm check
+        working-directory: apps/support-portal
+
+      - name: Run API tests
+        run: pnpm test
+        working-directory: apps/support-portal
+
+      - name: Build
+        run: pnpm build
+        working-directory: apps/support-portal
+
+  deploy:
+    name: Deploy Support Portal to FloCI EC2
+    needs: test
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev' }}
+    concurrency:
+      group: deploy-support-portal
+      cancel-in-progress: false
+
+    steps:
+      # The SSH host key must be pinned. Without a fingerprint the SSH step
+      # accepts any host key, so a man-in-the-middle could take the deploy.
+      - name: "Guard: SSH host key fingerprint configured"
+        env:
+          VPS_SSH_FINGERPRINT: ${{ secrets.VPS_SSH_FINGERPRINT }}
+        if: ${{ env.VPS_SSH_FINGERPRINT == '' }}
+        run: |
+          echo "::error::VPS_SSH_FINGERPRINT is empty."
+          echo "The SSH host key must be pinned before deploying."
+          exit 1
+
+      - name: Resolve deploy host
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          resolved="$(getent hosts "$VPS_HOST" | awk '{print $1}' | head -n 1)"
+          if [ -n "$resolved" ]; then
+            echo "the deploy target resolves to: $resolved"
+          else
+            echo "the deploy target could not be resolved"
+          fi
+
+      - name: Deploy Support Portal on VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          fingerprint: ${{ secrets.VPS_SSH_FINGERPRINT }}
+          port: 22
+          envs: PORTAL_TOTP_ROLES,PORTAL_COOKIE_SECURE,PORTAL_ALLOWED_HOSTS
+          script: |
+            set -euo pipefail
+            REPO_DIR="$HOME/flashdrop_backend"
+            if [ ! -d "$REPO_DIR" ]; then
+              if [ -d "$HOME/Flashdrop" ]; then
+                REPO_DIR="$HOME/Flashdrop"
+              elif [ -d "$HOME/flashdrop" ]; then
+                REPO_DIR="$HOME/flashdrop"
+              fi
+            fi
+            cd "$REPO_DIR"
+            SHA="${{ github.sha }}"
+            git fetch --no-tags origin "$SHA" || git fetch --no-tags origin
+            if ! git cat-file -e "${SHA}^{commit}" 2>/dev/null; then
+              echo "::error::commit ${SHA} is unknown on the server"
+              exit 1
+            fi
+            git checkout --force --detach "$SHA"
+            if [ -n "${PORTAL_TOTP_ROLES:-}" ]; then
+              export FLASHDROP_TOTP_ROLES="$PORTAL_TOTP_ROLES"
+            fi
+            if [ -n "${PORTAL_COOKIE_SECURE:-}" ]; then
+              export FLASHDROP_COOKIE_SECURE="$PORTAL_COOKIE_SECURE"
+            fi
+            if [ -n "${PORTAL_ALLOWED_HOSTS:-}" ]; then
+              export FLASHDROP_ALLOWED_HOSTS="$PORTAL_ALLOWED_HOSTS"
+            fi
+            bash apps/support-portal/deploy/floci-ec2/deploy.sh
+        env:
+          PORTAL_TOTP_ROLES: ${{ vars.SUPPORT_PORTAL_TOTP_ROLES }}
+          PORTAL_COOKIE_SECURE: ${{ vars.SUPPORT_PORTAL_COOKIE_SECURE }}
+          PORTAL_ALLOWED_HOSTS: ${{ vars.SUPPORT_PORTAL_ALLOWED_HOSTS }}
