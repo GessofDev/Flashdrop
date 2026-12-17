@@ -96,7 +96,7 @@ public class SupportTicket {
             case CERRADO -> throw new TicketConflictException("El reporte está cerrado. Crea un reporte nuevo.");
             case RESUELTO -> {
                 if (resolvedAt == null || resolvedAt.plus(reopenWindow).isBefore(now)) {
-                    throw new TicketConflictException("El plazo para responder este reporte vencio. Crea un reporte nuevo.");
+                    throw new TicketConflictException("El plazo para responder este reporte venció. Crea un reporte nuevo.");
                 }
                 status = TicketStatus.EN_ATENCION;
                 resolvedAt = null;
@@ -133,7 +133,7 @@ public class SupportTicket {
     public void applySupportChange(long expectedVersion, TicketStatus newStatus, TicketPriority newPriority,
                                    String newAssignee, String newResolutionSummary, OffsetDateTime now) {
         if (expectedVersion != version) {
-            throw new TicketConflictException("Otro agente modifico este reporte. Vuelve a cargarlo.");
+            throw new TicketConflictException("Otro agente modificó este reporte. Vuelve a cargarlo.");
         }
         if (status == TicketStatus.CERRADO) {
             throw new TicketConflictException("El reporte está cerrado");

@@ -29,7 +29,10 @@ export function useUnsavedChangesGuard(dirty: boolean): void {
     };
 
     const onClick = (event: MouseEvent): void => {
-      if (event.defaultPrevented || event.button !== 0) {
+      // With a modifier the link opens elsewhere and this screen stays.
+      const elsewhere = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+
+      if (event.defaultPrevented || event.button !== 0 || elsewhere) {
         return;
       }
 

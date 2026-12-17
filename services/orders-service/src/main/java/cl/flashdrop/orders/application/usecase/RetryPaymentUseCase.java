@@ -46,7 +46,7 @@ public class RetryPaymentUseCase {
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
         if (order.getPaymentExpiresAt() != null && !order.getPaymentExpiresAt().isAfter(now)) {
-            throw new OrderDomainException("El plazo para pagar este pedido ya vencio");
+            throw new OrderDomainException("El plazo para pagar este pedido ya venció");
         }
 
         Payment open = paymentRepository.findByOrderId(orderId).stream()

@@ -25,8 +25,9 @@ function isCartItem(value: unknown): value is CartItem {
   return (
     typeof item.productId === 'number' &&
     typeof item.name === 'string' &&
-    typeof item.price === 'number' &&
+    Number.isFinite(item.price) &&
     typeof item.quantity === 'number' &&
+    Number.isFinite(item.quantity) &&
     item.quantity > 0 &&
     typeof item.restaurantId === 'number'
   );

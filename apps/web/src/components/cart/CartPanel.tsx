@@ -125,9 +125,21 @@ export function soldOutItems(message: string | null, items: readonly CartItem[])
     return [];
   }
 
-  const names = message.slice(message.indexOf(':') + 1);
+  // Longest names first, taking each one out of the list: "Pizza" must not
+  // match "Pizza Napolitana", and a name with a comma still matches whole.
+  let list = `, ${message.slice(message.indexOf(':') + 1).trim()}, `.toLowerCase();
+  const found = new Set<number>();
 
-  return items.filter((item) => names.includes(item.name));
+  for (const item of [...items].sort((a, b) => b.name.length - a.name.length)) {
+    const segment = `, ${item.name.trim().toLowerCase()}, `;
+
+    if (list.includes(segment)) {
+      found.add(item.productId);
+      list = list.replace(segment, ', ');
+    }
+  }
+
+  return items.filter((item) => found.has(item.productId));
 }
 
 /** Whether the local of the cart says it does not take orders now. */
@@ -135,9 +147,12 @@ function isClosed(restaurant: RestaurantResponse | undefined): boolean {
   return restaurant !== undefined && (restaurant.open === false || restaurant.acceptingOrders === false);
 }
 
-/** A change of the total between what the customer saw and the server. */
+/**
+ * A total the customer has to see before paying it: it changed, or there was
+ * no quote on screen (`from` is null).
+ */
 interface PriceChange {
-  from: number;
+  from: number | null;
   to: number;
 }
 
@@ -174,7 +189,6 @@ export function CartPanel({ restaurantNames }: CartPanelProps) {
   const [coordinates, setCoordinates] = useState<Coordinates | null>(null);
   const [priceChange, setPriceChange] = useState<PriceChange | null>(null);
   const [restaurants, setRestaurants] = useState<RestaurantResponse[] | null>(null);
-  const [lastAddress, setLastAddress] = useState(() => readLastAddress(userId));
   const { quote, quoteError, replaceQuote } = useDeliveryQuote(items, coordinates);
 
   // An error belongs to the cart and the place it was answered for: when
@@ -187,6 +201,23 @@ export function CartPanel({ restaurantNames }: CartPanelProps) {
       setError(null);
     }
   }, [items, coordinates]);
+
+  // The pending confirmation belongs to these dishes, quantities and place.
+  // New prices alone keep it: they arrive together with it.
+  const orderContext = `${items.map((item) => `${item.productId}x${item.quantity}`).join()}@${
+    coordinates?.latitude
+  },${coordinates?.longitude}`;
+
+  useEffect(() => {
+    setPriceChange(null);
+  }, [orderContext]);
+
+  // Read while rendering, so another user in the same tab never starts with
+  // the address of the previous one. The form only reads it when it mounts:
+  // for a new user and after an order.
+  // `createdOrder` is there to read again once an order was made.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lastAddress = useMemo(() => readLastAddress(userId), [userId, createdOrder]);
 
   // After an order, adding a dish starts the next one (QA de casos de borde, X02).
   useEffect(() => {
@@ -271,7 +302,6 @@ export function CartPanel({ restaurantNames }: CartPanelProps) {
 
   const handleForgetAddress = useCallback(() => {
     clearLastAddress(userId);
-    setLastAddress(null);
   }, [userId]);
 
   /** Read the prices of the local again, so the lines match the new total. */
@@ -312,8 +342,15 @@ export function CartPanel({ restaurantNames }: CartPanelProps) {
         longitude: values.coordinates.longitude,
       });
 
-      if (fresh !== null && quote !== null && fresh.total !== quote.total) {
-        setPriceChange({ from: quote.total, to: fresh.total });
+      if (fresh === null) {
+        setError(new ApiError(NO_QUOTE_MESSAGE, { status: 502, kind: 'serverError' }));
+        return;
+      }
+
+      // Nobody pays a total they did not see: without a quote on screen, or
+      // with a different one, the new total is shown and confirmed first.
+      if (quote === null || fresh.total !== quote.total) {
+        setPriceChange({ from: quote?.total ?? null, to: fresh.total });
         replaceQuote(fresh);
         await refreshPrices();
         return;
@@ -331,7 +368,6 @@ export function CartPanel({ restaurantNames }: CartPanelProps) {
 
       const remembered = { address: body.address, coordinates: values.coordinates };
       writeLastAddress(userId, remembered);
-      setLastAddress(remembered);
       setPriceChange(null);
       setCreatedOrder(order);
       clear();
@@ -343,7 +379,10 @@ export function CartPanel({ restaurantNames }: CartPanelProps) {
   };
 
   const soldOut = useMemo(
-    () => soldOutItems(error?.message ?? quoteError, items),
+    () => {
+      const fromError = soldOutItems(error?.message ?? null, items);
+      return fromError.length > 0 ? fromError : soldOutItems(quoteError, items);
+    },
     [error, quoteError, items],
   );
 
@@ -363,13 +402,24 @@ export function CartPanel({ restaurantNames }: CartPanelProps) {
           role="alert"
           className="flex flex-col gap-1 rounded-control border border-warning bg-warning-surface px-3 py-2 text-sm"
         >
-          <p className="font-semibold text-warning">El local cambió el precio de tu pedido.</p>
+          <p className="font-semibold text-warning">
+            {priceChange.from !== null
+              ? 'El local cambió el precio de tu pedido.'
+              : 'Revisa el total antes de confirmar.'}
+          </p>
           <p className="text-foreground">
-            Antes: <span className="nums-tabular">{formatClp(priceChange.from)}</span> · Nuevo
-            total: <span className="nums-tabular font-bold">{formatClp(priceChange.to)}</span>
+            {priceChange.from !== null ? (
+              <>
+                Antes: <span className="nums-tabular">{formatClp(priceChange.from)}</span> · Nuevo
+                total:{' '}
+              </>
+            ) : (
+              'Total: '
+            )}
+            <span className="nums-tabular font-bold">{formatClp(priceChange.to)}</span>
           </p>
           <p className="text-xs text-foreground-secondary">
-            Revisa el total y presiona el botón para confirmar con el precio nuevo.
+            Presiona el botón para confirmar con este total.
           </p>
         </div>
       ) : null}
@@ -453,6 +503,7 @@ export function CartPanel({ restaurantNames }: CartPanelProps) {
           )}
 
           <CheckoutForm
+            key={userId ?? 'guest'}
             onSubmit={handleSubmit}
             submitting={submitting}
             error={error}
@@ -463,7 +514,13 @@ export function CartPanel({ restaurantNames }: CartPanelProps) {
             onAddressEdit={handleAddressEdit}
             onForgetAddress={handleForgetAddress}
             notices={notices}
-            submitLabel={priceChange !== null ? 'Confirmar con el precio nuevo' : 'Confirmar pedido'}
+            submitLabel={
+              priceChange === null
+                ? 'Confirmar pedido'
+                : priceChange.from !== null
+                  ? 'Confirmar con el precio nuevo'
+                  : 'Confirmar este total'
+            }
           />
         </>
       )}
