@@ -6,7 +6,7 @@ import { ApiError, authApi } from '@/api';
 import { routePaths } from '@/app/routePaths';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { FlashDropMark } from '@/components/shell/FlashDropMark';
-import { Button } from '@/components/ui';
+import { Button, PasswordInput } from '@/components/ui';
 
 const INPUT_CLASSES =
   'h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-foreground placeholder:text-foreground-muted';
@@ -105,7 +105,10 @@ function RequestLinkForm() {
           autoComplete="username"
           placeholder="nombre@ejemplo.cl"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            setError(null);
+          }}
           className={INPUT_CLASSES}
         />
       </div>
@@ -202,12 +205,15 @@ function NewPasswordForm({ token, onRequestNewLink }: NewPasswordFormProps) {
         <label className="text-sm font-semibold text-foreground" htmlFor="recovery-password">
           Nueva contraseña
         </label>
-        <input
+        <PasswordInput
           id="recovery-password"
-          type="password"
           autoComplete="new-password"
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setProblem(null);
+            setError(null);
+          }}
           className={INPUT_CLASSES}
         />
       </div>
@@ -216,12 +222,15 @@ function NewPasswordForm({ token, onRequestNewLink }: NewPasswordFormProps) {
         <label className="text-sm font-semibold text-foreground" htmlFor="recovery-confirmation">
           Repite la contraseña
         </label>
-        <input
+        <PasswordInput
           id="recovery-confirmation"
-          type="password"
           autoComplete="new-password"
           value={confirmation}
-          onChange={(event) => setConfirmation(event.target.value)}
+          onChange={(event) => {
+            setConfirmation(event.target.value);
+            setProblem(null);
+            setError(null);
+          }}
           className={INPUT_CLASSES}
         />
       </div>

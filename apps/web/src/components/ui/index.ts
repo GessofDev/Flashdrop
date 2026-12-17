@@ -8,3 +8,5 @@ export { Skeleton } from './Skeleton';
 export type { SkeletonProps } from './Skeleton';
 export { ScrollRow } from './ScrollRow';
 export type { ScrollRowProps } from './ScrollRow';
+export { PasswordInput } from './PasswordInput';
+export type { PasswordInputProps } from './PasswordInput';

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 
 import { ApiError, asApiError, storeCatalogApi } from '@/api';
@@ -28,6 +28,41 @@ interface FormValues {
   available: boolean;
   /** Key of the object of the picture uploaded in this session. */
   imageObjectKey: string | null;
+}
+
+/** Label the server puts before the problem of each field. */
+const FIELD_OF_LABEL: Readonly<Record<string, (values: FormValues) => boolean>> = {
+  Nombre: (values) => values.name.trim() !== '',
+  Precio: (values) => values.price.trim() !== '',
+  Categoría: (values) => values.categoryId.trim() !== '',
+  Descripción: (values) => values.description.trim() !== '',
+};
+
+/**
+ * The problems of the last save that are still true.
+ *
+ * The server answers every problem at once ("Categoría: es obligatorio;
+ * Nombre: no puede estar vacío"). A field the person already filled drops
+ * its part, so the notice does not keep blaming a field that was fixed (QA de
+ * casos de borde, X08). Problems the web cannot check stay until the next
+ * save.
+ */
+function pendingProblems(error: ApiError, values: FormValues): ApiError | null {
+  const parts = error.message.split(/;\s+/);
+  const left = parts.filter((part) => {
+    const label = part.split(':')[0]?.trim() ?? '';
+    const filled = FIELD_OF_LABEL[label];
+
+    return filled === undefined || !filled(values) || !/obligatorio|vac[ií]o/i.test(part);
+  });
+
+  if (left.length === 0) {
+    return null;
+  }
+
+  return left.length === parts.length
+    ? error
+    : new ApiError(left.join('; '), { status: error.status, kind: error.kind });
 }
 
 /** Types of file the catalog accepts as the picture of a product. */
@@ -153,6 +188,10 @@ export function ProductFormDialog({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<ApiError | null>(null);
   const [submitError, setSubmitError] = useState<ApiError | null>(null);
+  const shownSubmitError = useMemo(
+    () => (submitError === null ? null : pendingProblems(submitError, values)),
+    [submitError, values],
+  );
   const [submitting, setSubmitting] = useState(false);
 
   const isEdit = mode === 'edit';
@@ -333,17 +372,28 @@ export function ProductFormDialog({
             <label className={LABEL_CLASSES} htmlFor="product-price">
               Precio (CLP)
             </label>
-            <input
-              id="product-price"
-              name="price"
-              type="text"
-              inputMode="numeric"
-              value={values.price}
-              onChange={(event) => setValues((current) => ({ ...current, price: event.target.value }))}
-              className={`${INPUT_CLASSES} nums-tabular`}
-            />
+            {/* Only digits can be typed, and the peso sign sits outside the box:
+                "$10990" used to answer "es obligatorio" (QA de casos de borde, N14). */}
+            <div className="flex items-center gap-2">
+              <span aria-hidden="true" className="font-display text-base font-bold text-foreground-secondary">
+                $
+              </span>
+              <input
+                id="product-price"
+                name="price"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="10990"
+                value={values.price}
+                onChange={(event) =>
+                  setValues((current) => ({ ...current, price: event.target.value.replace(/\D/g, '') }))
+                }
+                className={`${INPUT_CLASSES} nums-tabular`}
+              />
+            </div>
             <span className="text-xs text-foreground-muted">
-              El monto en pesos, sin puntos ni símbolos.
+              Solo números, en pesos: por ejemplo 10990.
             </span>
           </div>
 
@@ -360,7 +410,7 @@ export function ProductFormDialog({
             Producto disponible
           </label>
 
-          {submitError !== null ? <ApiErrorNotice error={submitError} /> : null}
+          {shownSubmitError !== null ? <ApiErrorNotice error={shownSubmitError} /> : null}
 
           <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
             <Button variant="secondary" onClick={onClose}>
