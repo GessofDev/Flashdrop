@@ -9,6 +9,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import com.flashdrop.delivery.application.port.outbound.UserNameSummary;
 import com.flashdrop.delivery.domain.exception.UserDirectoryUnavailableException;
 
 /** Contrato HTTP con auth-service: {@code GET /api/internal/users/{id}/roles}. */
@@ -70,5 +73,40 @@ class HttpUserDirectoryClientAdapterTest {
         server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.FORBIDDEN));
 
         assertThatThrownBy(() -> adapter.findRoles(77L)).isInstanceOf(UserDirectoryUnavailableException.class);
+    }
+
+    @Test
+    void findUsersByIds_returnsPublicNameFieldsIgnoringPii() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/users?ids=1,2"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("X-Internal-Api-Key", "test-internal-key"))
+                .andRespond(withSuccess("""
+                        [
+                          {"id":1,"name":"Ana","lastName":"Gomez","email":"ana@example.com","phone":"+56911111111"},
+                          {"id":2,"name":"Luis","lastName":null,"email":"luis@example.com","phone":null}
+                        ]
+                        """, MediaType.APPLICATION_JSON));
+
+        Map<Long, UserNameSummary> result = adapter.findUsersByIds(List.of(1L, 2L, 1L));
+
+        assertThat(result).containsOnlyKeys(1L, 2L);
+        assertThat(result.get(1L)).isEqualTo(new UserNameSummary(1L, "Ana", "Gomez"));
+        assertThat(result.get(2L)).isEqualTo(new UserNameSummary(2L, "Luis", null));
+        server.verify();
+    }
+
+    @Test
+    void findUsersByIds_whenEmpty_doesNotCallAuthService() {
+        assertThat(adapter.findUsersByIds(List.of())).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void findUsersByIds_whenAuthFails_throwsUnavailable() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/users?ids=77"))
+                .andRespond(withServerError());
+
+        assertThatThrownBy(() -> adapter.findUsersByIds(List.of(77L)))
+                .isInstanceOf(UserDirectoryUnavailableException.class);
     }
 }

@@ -1,9 +1,14 @@
 package com.flashdrop.delivery.infrastructure.adapter.outbound.persistence.jpa;
 
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonRepository;
+import com.flashdrop.delivery.application.port.outbound.PagedResult;
+import com.flashdrop.delivery.application.port.outbound.SupportDeliveryPersonView;
 import com.flashdrop.delivery.domain.model.DeliveryPerson;
 import com.flashdrop.delivery.domain.valueobjects.VehicleType;
 import com.flashdrop.delivery.infrastructure.adapter.outbound.persistence.jpa.entity.DeliveryPersonJpaEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,6 +61,33 @@ public class JpaDeliveryPersonRepositoryAdapter implements DeliveryPersonReposit
         DeliveryPersonJpaEntity entity = toEntity(deliveryPerson);
         DeliveryPersonJpaEntity saved = jpaRepository.save(entity);
         return toDomain(saved);
+    }
+
+    @Override
+    public PagedResult<SupportDeliveryPersonView> findSupportPage(int page, int size) {
+        Page<DeliveryPersonJpaEntity> result = jpaRepository.findAll(
+                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id")));
+        List<SupportDeliveryPersonView> items = result.getContent().stream()
+                .map(this::toSupportView)
+                .toList();
+        return new PagedResult<>(
+                items,
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages());
+    }
+
+    @Override
+    public Optional<SupportDeliveryPersonView> findSupportById(Long id) {
+        return jpaRepository.findById(id).map(this::toSupportView);
+    }
+
+    private SupportDeliveryPersonView toSupportView(DeliveryPersonJpaEntity entity) {
+        return new SupportDeliveryPersonView(
+                entity.getId(),
+                entity.getUserId(),
+                Boolean.TRUE.equals(entity.getActive()));
     }
 
     private DeliveryPerson toDomain(DeliveryPersonJpaEntity entity) {

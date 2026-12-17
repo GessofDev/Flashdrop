@@ -19,6 +19,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -526,6 +527,48 @@ class JpaRouteRepositoryAdapterTest {
 
             assertThatThrownBy(() -> adapter.closeRoute(1L, RouteStatus.CANCELADO))
                     .isInstanceOf(RouteReleaseConflictException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("Support aggregation queries")
+    class SupportAggregationQueries {
+
+        @Test
+        @DisplayName("countRoutesByDeliveryPersonIdsAndStatusSince aggregates counts and skips empty input")
+        void countRoutes_aggregatesAndSkipsEmpty() {
+            JpaRouteRepositoryAdapter adapter = new JpaRouteRepositoryAdapter(jpaRepository);
+            Instant since = Instant.parse("2026-03-16T00:00:00Z");
+
+            assertThat(adapter.countRoutesByDeliveryPersonIdsAndStatusSince(List.of(), RouteStatus.ENTREGADO, since))
+                    .isEmpty();
+            verifyNoInteractions(jpaRepository);
+
+            when(jpaRepository.countByDeliveryPersonIdsAndStatusSince(
+                    List.of(1L, 2L), "Entregado", since))
+                    .thenReturn(List.<Object[]>of(new Object[]{1L, 7L}));
+
+            Map<Long, Long> result = adapter.countRoutesByDeliveryPersonIdsAndStatusSince(
+                    List.of(1L, 2L), RouteStatus.ENTREGADO, since);
+            assertThat(result).containsExactlyEntriesOf(Map.of(1L, 7L));
+        }
+
+        @Test
+        @DisplayName("findActiveOrderIdsByDeliveryPersonIds keeps first active order per courier")
+        void findActiveOrderIds_keepsFirstPerCourier() {
+            JpaRouteRepositoryAdapter adapter = new JpaRouteRepositoryAdapter(jpaRepository);
+
+            assertThat(adapter.findActiveOrderIdsByDeliveryPersonIds(List.of())).isEmpty();
+            verifyNoInteractions(jpaRepository);
+
+            when(jpaRepository.findOrderIdsByDeliveryPersonIdsAndStatuses(
+                    List.of(1L, 2L), List.of("Asignado", "Listo para retiro", "En camino")))
+                    .thenReturn(List.<Object[]>of(
+                            new Object[]{1L, 901L},
+                            new Object[]{1L, 900L}));
+
+            Map<Long, Long> result = adapter.findActiveOrderIdsByDeliveryPersonIds(List.of(1L, 2L));
+            assertThat(result).containsExactlyEntriesOf(Map.of(1L, 901L));
         }
     }
 }

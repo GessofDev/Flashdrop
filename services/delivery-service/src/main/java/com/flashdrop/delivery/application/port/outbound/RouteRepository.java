@@ -3,7 +3,10 @@ package com.flashdrop.delivery.application.port.outbound;
 import com.flashdrop.delivery.domain.model.DeliveryRoute;
 import com.flashdrop.delivery.domain.valueobjects.RouteStatus;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface RouteRepository {
@@ -57,4 +60,11 @@ public interface RouteRepository {
 
     /** Deshace el vinculo de las rutas con un repartidor (por eliminacion de su cuenta). Idempotente. */
     int clearDeliveryPerson(Long deliveryPersonId);
+
+    Map<Long, Long> countRoutesByDeliveryPersonIdsAndStatusSince(
+            Collection<Long> deliveryPersonIds,
+            RouteStatus status,
+            Instant since);
+
+    Map<Long, Long> findActiveOrderIdsByDeliveryPersonIds(Collection<Long> deliveryPersonIds);
 }
