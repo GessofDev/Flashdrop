@@ -5,10 +5,12 @@ on:
     paths:
       - 'gateway/docker/scripts/**'
       - '.github/workflows/deploy-scripts-ci.yml'
+      - '.github/workflows/support-portal-cd.yml'
   pull_request:
     paths:
       - 'gateway/docker/scripts/**'
       - '.github/workflows/deploy-scripts-ci.yml'
+      - '.github/workflows/support-portal-cd.yml'
   workflow_dispatch:
 
 permissions:
@@ -27,3 +29,50 @@ jobs:
       # curl with fakes, so they need no Docker, no database and no network.
       - name: Run the deploy script tests
         run: bash gateway/docker/scripts/tests/run-tests.sh
+
+      - name: Test support-portal CD SSH script
+        run: |
+          set -euo pipefail
+          TMP="$(mktemp -d)"
+          trap 'rm -rf "$TMP"' EXIT
+          mkdir -p "$TMP/origin" "$TMP/home/flashdrop_backend"
+          git -C "$TMP/origin" init -q
+          git -C "$TMP/origin" config user.email "ci@example.com"
+          git -C "$TMP/origin" config user.name "CI"
+          D="$TMP/origin/apps/support-portal/deploy/floci-ec2"
+          mkdir -p "$D"
+          cat <<'STUB' > "$D/deploy.sh"
+          #!/usr/bin/env bash
+          echo "TOTP=${FLASHDROP_TOTP_ROLES-admin}"
+          echo "COOKIE=${FLASHDROP_COOKIE_SECURE:-false}"
+          echo "HOSTS=${FLASHDROP_ALLOWED_HOSTS:-}"
+          STUB
+          chmod +x "$D/deploy.sh"
+          git -C "$TMP/origin" add .
+          git -C "$TMP/origin" commit -q -m "init"
+          SHA="$(git -C "$TMP/origin" rev-parse HEAD)"
+          git clone -q "$TMP/origin" "$TMP/home/flashdrop_backend"
+          awk '
+            /script: \|/ { cap=1; next }
+            cap && /^        [^ ]/ { exit }
+            cap { sub(/^            /, ""); print }
+          ' .github/workflows/support-portal-cd.yml > "$TMP/raw.sh"
+          PAT='\$''{{ github.sha }}'
+          sed "s/$PAT/$SHA/g" "$TMP/raw.sh" > "$TMP/run.sh"
+          OUT1="$(HOME="$TMP/home" bash "$TMP/run.sh")"
+          echo "$OUT1" | grep -q "TOTP=admin"
+          echo "$OUT1" | grep -q "COOKIE=false"
+          OUT2="$(HOME="$TMP/home" \
+            PORTAL_TOTP_ROLES="*" \
+            PORTAL_COOKIE_SECURE="true" \
+            PORTAL_ALLOWED_HOSTS="soporte.gessof.cl" \
+            bash "$TMP/run.sh")"
+          echo "$OUT2" | grep -q "TOTP=\*"
+          echo "$OUT2" | grep -q "COOKIE=true"
+          echo "$OUT2" | grep -q "HOSTS=soporte.gessof.cl"
+          BAD_SHA="0000000000000000000000000000000000000000"
+          sed "s/$PAT/$BAD_SHA/g" "$TMP/raw.sh" > "$TMP/bad.sh"
+          if HOME="$TMP/home" bash "$TMP/bad.sh" >/dev/null 2>&1; then
+            echo "Expected failure on unknown SHA"
+            exit 1
+          fi
