@@ -22,13 +22,15 @@ Todo se ejecuta **en el VPS**, desde la raíz del repo, con un usuario que tenga
 - orders-service con la V17 aplicada (la aplica su CD).
 - **Cerrar hacia internet los puertos que publica Floci.** Floci publica el SSH de cada instancia en `0.0.0.0:2200-2299` aunque no lleve llave, y Docker se salta UFW. Se cierra en la cadena `DOCKER-USER` (lo aplica quien administra el VPS, con `sudo`); el tráfico local y el túnel SSH no se ven afectados:
 
-  ```bash
-  for t in iptables ip6tables; do
-    sudo $t -I DOCKER-USER -i eth0 -p tcp -m conntrack --ctorigdstport 2200:2299 --ctdir ORIGINAL -j DROP
-    sudo $t -I DOCKER-USER -i eth0 -p tcp -m conntrack --ctorigdstport 30000:30999 --ctdir ORIGINAL -j DROP
-  done
-  sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save   # para que sobreviva al reinicio
+  Las reglas se dejan en los archivos de UFW para que se carguen al arrancar. **No instalar `iptables-persistent`**: en Ubuntu desinstala UFW y deja el firewall sin filtrar. En `/etc/ufw/after.rules` y en `/etc/ufw/after6.rules` (respaldo antes con `sudo cp -a`), agregar estas líneas justo **antes del `COMMIT` final**:
+
+  ```text
+  :DOCKER-USER - [0:0]
+  -A DOCKER-USER -i eth0 -p tcp -m conntrack --ctorigdstport 2200:2299 --ctdir ORIGINAL -j DROP
+  -A DOCKER-USER -i eth0 -p tcp -m conntrack --ctorigdstport 30000:30999 --ctdir ORIGINAL -j DROP
   ```
+
+  Y aplicar: `sudo ufw reload`. Comprobar con `sudo iptables -S DOCKER-USER` y `sudo ip6tables -S DOCKER-USER` (deben aparecer las dos reglas DROP) y con `sudo ufw status` (activo, con 22, 80 y 443 permitidos).
 
   Comprobar desde fuera del VPS (tu equipo): `Test-NetConnection 76.13.168.23 -Port 2200` debe fallar.
 
@@ -61,7 +63,7 @@ bash apps/support-portal/deploy/floci-ec2/deploy.sh
 - Siguientes: reutiliza la instancia, respalda la base en `~/backups/support-portal/` y activa la versión nueva (quedan las 3 últimas en la instancia).
 - Solo despliega commits: si `apps/support-portal` tiene cambios sin commit, se detiene.
 - Variables opcionales: `STACK_ENV` (otro `.env`), `STACK_NETWORK`, `PORTAL_PORT`, `FLASHDROP_ALLOWED_HOSTS` (dominio o host extra), `FLASHDROP_COOKIE_SECURE` y `FLASHDROP_TRUSTED_PROXIES` (publicación con HTTPS, §4) y `FLASHDROP_TOTP_ROLES`.
-- **2FA**: por defecto el perfil Administración debe activar el segundo factor (TOTP) la próxima vez que entre. `FLASHDROP_TOTP_ROLES=admin,supervision` lo exige a más perfiles, `*` a todos y `FLASHDROP_TOTP_ROLES=` (vacío) a ninguno. Los demás perfiles pueden activarlo por su cuenta desde la barra superior. Si alguien pierde el celular, Administración lo reinicia en **Personal y accesos → Editar acceso**.
+- **2FA**: por defecto **todos los perfiles** deben activar el segundo factor (TOTP) la próxima vez que entren (`FLASHDROP_TOTP_ROLES=*`). `FLASHDROP_TOTP_ROLES=admin,supervision` lo exige solo a esos perfiles y `FLASHDROP_TOTP_ROLES=` (vacío) a ninguno; los perfiles no obligados pueden activarlo por su cuenta desde la barra superior. Si alguien pierde el celular, Administración lo reinicia en **Personal y accesos → Editar acceso**.
 
 Al terminar muestra el comando del túnel y cómo obtener el código de la primera cuenta:
 

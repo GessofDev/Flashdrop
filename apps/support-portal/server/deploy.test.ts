@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { request } from "node:http";
+import { readFileSync } from "node:fs";
 import { createApp } from "./index.ts";
 import { allowedHostsFromEnv } from "./security.ts";
 
-async function start(t: test.TestContext, options: { allowedHosts?: string[]; secureCookie?: boolean }) {
+async function start(t: test.TestContext, options: { allowedHosts?: string[]; secureCookie?: boolean; devServer?: boolean }) {
   const setupToken = randomUUID();
   const instance = createApp({ databasePath: ":memory:", setupToken, flashdrop: null, ...options });
   const server = instance.app.listen(0, "127.0.0.1");
@@ -62,4 +63,18 @@ test("La cookie de sesión lleva Secure solo cuando se pide", async (t) => {
     assert.match(cookie, /HttpOnly/i);
     assert.equal(/;\s*Secure/i.test(cookie), secureCookie);
   }
+});
+
+test("La CSP solo permite el websocket de Vite en desarrollo", async (t) => {
+  for (const devServer of [false, true]) {
+    const app = await start(t, { devServer });
+    const csp = (await fetch(app.base + "/api/health")).headers.get("content-security-policy") ?? "";
+    assert.match(csp, /connect-src 'self'/);
+    assert.equal(/ws:\/\//.test(csp), devServer, "devServer=" + devServer);
+  }
+});
+
+test("El despliegue exige 2FA a todos los perfiles salvo que se indique otra cosa", () => {
+  const script = readFileSync(new URL("../deploy/floci-ec2/deploy.sh", import.meta.url), "utf8");
+  assert.match(script, /^TOTP_ROLES="\$\{FLASHDROP_TOTP_ROLES-\*\}"$/m);
 });

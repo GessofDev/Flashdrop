@@ -475,15 +475,17 @@ export default function App() {
     label: string;
     icon: React.ElementType;
     roles: Role[];
+    /** Módulo que trabaja con datos locales de ejemplo: solo se muestra en modo demostración. */
+    demo?: boolean;
   }[] = [
     {
-      id: "triage",
+      id: "triage", demo: true,
       label: "Triage y pedidos",
       icon: Activity,
       roles: ["atencion", "operaciones", "supervision", "admin"],
     },
     {
-      id: "incidentes",
+      id: "incidentes", demo: true,
       label: "Incidentes",
       icon: ClipboardList,
       roles: ["atencion", "operaciones", "supervision", "admin"],
@@ -495,26 +497,26 @@ export default function App() {
       roles: ["atencion", "operaciones", "supervision", "admin"],
     },
     {
-      id: "aprobaciones",
+      id: "aprobaciones", demo: true,
       label: "Aprobaciones",
       icon: ShieldCheck,
       roles: ["operaciones", "supervision"],
     },
     {
-      id: "finanzas",
+      id: "finanzas", demo: true,
       label: "Finanzas",
       icon: Landmark,
       roles: ["atencion", "operaciones", "supervision", "admin", "finanzas"],
     },
-    { id: "campanas", label: "Campañas", icon: Store, roles: ["admin"] },
+    { id: "campanas", demo: true, label: "Campañas", icon: Store, roles: ["admin"] },
     {
-      id: "cortesias",
+      id: "cortesias", demo: true,
       label: "Cortesías",
       icon: ShieldCheck,
       roles: ["atencion", "supervision", "admin"],
     },
     {
-      id: "participantes",
+      id: "participantes", demo: true,
       label: "Participantes",
       icon: Store,
       roles: ["admin"],
@@ -532,14 +534,15 @@ export default function App() {
       roles: ["admin", "supervision"],
     },
     {
-      id: "metricas",
+      id: "metricas", demo: true,
       label: "Métricas",
       icon: Activity,
       roles: ["admin", "finanzas", "analisis", "supervision"],
     },
   ];
+  // Fuera del modo demostración solo quedan los módulos conectados a datos reales.
   const visible = navigation.filter(
-    (item) => role && item.roles.includes(role),
+    (item) => role && item.roles.includes(role) && (!item.demo || snapshot?.demoMode),
   );
   const active = visible.some((item) => item.id === tab) ? tab : visible[0]?.id;
   function open(value: Form) {
@@ -690,7 +693,11 @@ export default function App() {
         </nav>
         <div className="fd-sidebar-bottom">
           <span className="fd-online" />
-          Servidor local activo<small>Datos de ejemplo persistentes</small>
+          {snapshot.demoMode ? (
+            <>Servidor local activo<small>Datos de ejemplo persistentes</small></>
+          ) : (
+            <>Portal de soporte<small>Conectado a FlashDrop</small></>
+          )}
         </div>
       </aside>
       <div className="fd-main">
@@ -733,15 +740,20 @@ export default function App() {
         <main className="fd-content">
           <div className="fd-environment">
             <span className="fd-dot" />
-            {snapshot.demoMode ? "V1 local · modo demostración" : "V1 local"}
-            <span>Persistencia SQLite · pagos pendientes de integración</span>
+            {snapshot.demoMode ? "V1 local · modo demostración" : "Portal de soporte"}
+            {snapshot.demoMode && <span>Persistencia SQLite · pagos pendientes de integración</span>}
           </div>
           {error && (
             <div className="fd-error" role="alert">
               {error}
             </div>
           )}
-          <div className="fd-stats">
+          {!active && (
+            <div className="fd-empty">
+              Tu perfil todavía no tiene módulos disponibles en el portal. Pide a Administración que revise tu acceso.
+            </div>
+          )}
+          {snapshot.demoMode && <div className="fd-stats">
             {[
               [
                 "Pedidos activos",
@@ -770,7 +782,7 @@ export default function App() {
                 <small>{detail}</small>
               </div>
             ))}
-          </div>
+          </div>}
           {active === "triage" && snapshot.demoMode && (
             <div
               style={{
