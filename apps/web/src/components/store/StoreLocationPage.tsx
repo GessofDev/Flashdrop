@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard';
+
 import { asApiError, storeCatalogApi } from '@/api';
 import type { ApiError } from '@/api';
 import type { OwnerRestaurantResponse } from '@/api';
@@ -18,6 +20,9 @@ const LOCATION_FAILED_MESSAGE =
 const GEOCODE_FAILED_MESSAGE = 'No se pudo buscar la dirección. Inténtalo de nuevo.';
 
 /** Message shown when the coordinates typed are not numbers. */
+const LOCATION_SAVED_MESSAGE = 'Ubicación guardada.';
+const RADIUS_SAVED_MESSAGE = 'Radio de despacho guardado.';
+
 const INVALID_COORDINATES_MESSAGE = 'Ingresa una latitud y una longitud válidas.';
 
 /** Message shown when the radius typed is not a number. */
@@ -86,6 +91,26 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
     setLongitude(textOf(answer.longitude) ?? '');
     setRadius(textOf(answer.deliveryRadiusKm) ?? '');
   };
+
+  // A "guardado" is true only while the fields hold what the server has
+  // (QA de casos de borde, X04).
+  const locationDirty =
+    restaurant !== null &&
+    (latitude !== (textOf(restaurant.latitude) ?? '') ||
+      longitude !== (textOf(restaurant.longitude) ?? ''));
+  const radiusDirty =
+    restaurant !== null && radius !== (textOf(restaurant.deliveryRadiusKm) ?? '');
+
+  useUnsavedChangesGuard(locationDirty || radiusDirty);
+
+  const shownLocationStatus =
+    locationStatus !== null && locationStatus.message === LOCATION_SAVED_MESSAGE && locationDirty
+      ? null
+      : locationStatus;
+  const shownRadiusStatus =
+    radiusStatus !== null && radiusStatus.message === RADIUS_SAVED_MESSAGE && radiusDirty
+      ? null
+      : radiusStatus;
 
   useEffect(() => {
     let active = true;
@@ -198,7 +223,7 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
       const answer = await storeCatalogApi.setLocation(parsedLatitude, parsedLongitude);
 
       applyRestaurant(answer);
-      setLocationStatus({ message: 'Ubicación guardada.', failed: false });
+      setLocationStatus({ message: LOCATION_SAVED_MESSAGE, failed: false });
     } catch (cause) {
       setLocationError(asApiError(cause));
     } finally {
@@ -224,7 +249,7 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
       const answer = await storeCatalogApi.setDeliveryRadius(parsedRadius);
 
       applyRestaurant(answer);
-      setRadiusStatus({ message: 'Radio de despacho guardado.', failed: false });
+      setRadiusStatus({ message: RADIUS_SAVED_MESSAGE, failed: false });
     } catch (cause) {
       setRadiusError(asApiError(cause));
     } finally {
@@ -251,7 +276,7 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
         </h1>
         <p className="text-sm text-foreground-secondary">
           Define dónde está tu local y hasta dónde despachas. Sin coordenadas y sin radio de
-          despacho, el backend rechaza todos los pedidos de tu local: no puede calcular el envío
+          despacho, FlashDrop rechaza todos los pedidos de tu local: no puede calcular el envío
           ni validar la cobertura.
         </p>
       </header>
@@ -299,7 +324,7 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
                 Ubicación del local
               </h2>
               <p className="text-sm text-foreground-secondary">
-                Son las coordenadas con las que el backend calcula la distancia y valida la
+                Son las coordenadas con las que FlashDrop calcula la distancia y valida la
                 cobertura del local. Puedes tomarlas de tu navegador o buscarlas con la dirección
                 del local.
               </p>
@@ -364,16 +389,16 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
             </div>
 
             {locationError !== null ? <ApiErrorNotice error={locationError} /> : null}
-            {locationStatus !== null ? (
+            {shownLocationStatus !== null ? (
               <p
-                role={locationStatus.failed ? 'alert' : 'status'}
+                role={shownLocationStatus.failed ? 'alert' : 'status'}
                 className={`text-sm ${
-                  locationStatus.failed
+                  shownLocationStatus.failed
                     ? 'font-semibold text-destructive'
                     : 'font-medium text-success'
                 }`}
               >
-                {locationStatus.message}
+                {shownLocationStatus.message}
               </p>
             ) : null}
 
@@ -394,7 +419,7 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
                 Radio de despacho
               </h2>
               <p className="text-sm text-foreground-secondary">
-                Es la distancia máxima a la que despachas, en kilómetros. El backend lo valida
+                Es la distancia máxima a la que despachas, en kilómetros. FlashDrop lo acepta
                 entre 1 y 50 km, con hasta dos decimales, y lo usa para decidir si un pedido está
                 dentro de tu cobertura.
               </p>
@@ -418,16 +443,16 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
             </div>
 
             {radiusError !== null ? <ApiErrorNotice error={radiusError} /> : null}
-            {radiusStatus !== null ? (
+            {shownRadiusStatus !== null ? (
               <p
-                role={radiusStatus.failed ? 'alert' : 'status'}
+                role={shownRadiusStatus.failed ? 'alert' : 'status'}
                 className={`text-sm ${
-                  radiusStatus.failed
+                  shownRadiusStatus.failed
                     ? 'font-semibold text-destructive'
                     : 'font-medium text-success'
                 }`}
               >
-                {radiusStatus.message}
+                {shownRadiusStatus.message}
               </p>
             ) : null}
 

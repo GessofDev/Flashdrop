@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { ApiError, authApi } from '@/api';
@@ -83,6 +83,11 @@ export function LoginPage() {
     }
   };
 
+  // The answer of the server sits next to the button and leaves as soon as
+  // the person types again (QA de casos de borde, X07).
+  const errorNotice = error !== null ? <ApiErrorNotice error={error} showUnauthorized /> : null;
+  const clearError = useCallback(() => setError(null), []);
+
   const tabClasses = (tab: AuthMode): string =>
     [
       'rounded-control px-4 py-2 text-sm font-semibold transition-colors',
@@ -164,8 +169,6 @@ export function LoginPage() {
 
               <RoleDestinationPicker value={destination} onChange={setDestination} />
 
-              {error !== null ? <ApiErrorNotice error={error} showUnauthorized /> : null}
-
               {notice !== null ? (
                 <p role="status" className="rounded-control bg-success-surface px-3 py-2 text-sm text-success">
                   {notice}
@@ -173,9 +176,19 @@ export function LoginPage() {
               ) : null}
 
               {mode === 'login' ? (
-                <LoginForm onSubmit={handleLogin} submitting={submitting} />
+                <LoginForm
+                  onSubmit={handleLogin}
+                  submitting={submitting}
+                  error={errorNotice}
+                  onEdit={clearError}
+                />
               ) : (
-                <RegisterForm onSubmit={handleRegister} submitting={submitting} />
+                <RegisterForm
+                  onSubmit={handleRegister}
+                  submitting={submitting}
+                  error={errorNotice}
+                  onEdit={clearError}
+                />
               )}
 
               <div className="flex flex-col gap-3">
@@ -188,8 +201,7 @@ export function LoginPage() {
                 </div>
 
                 <p id="identity-not-available" className="text-xs text-foreground-secondary">
-                  ClaveÚnica, Google y Apple ID todavía no están disponibles en FlashDrop: el
-                  backend no integra proveedores de identidad federada.
+                  ClaveÚnica, Google y Apple ID todavía no están disponibles en FlashDrop.
                 </p>
 
                 <Button

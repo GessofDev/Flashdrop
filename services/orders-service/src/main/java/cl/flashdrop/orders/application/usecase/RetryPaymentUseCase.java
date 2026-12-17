@@ -42,11 +42,11 @@ public class RetryPaymentUseCase {
                 .orElseThrow(() -> new OrderDomainException("Pedido no encontrado"));
         requireOwner(order, currentUserId);
         if (order.getStatus() != OrderStatus.PENDIENTE_PAGO) {
-            throw new OrderDomainException("El pedido no esta pendiente de pago");
+            throw new OrderDomainException("El pedido no está pendiente de pago");
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
         if (order.getPaymentExpiresAt() != null && !order.getPaymentExpiresAt().isAfter(now)) {
-            throw new OrderDomainException("El plazo para pagar este pedido ya vencio");
+            throw new OrderDomainException("El plazo para pagar este pedido ya venció");
         }
 
         Payment open = paymentRepository.findByOrderId(orderId).stream()

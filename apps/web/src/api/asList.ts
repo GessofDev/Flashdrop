@@ -10,7 +10,7 @@ import { ApiError } from './ApiError';
  */
 export function asList<T>(answer: unknown): T[] {
   if (!Array.isArray(answer)) {
-    throw new ApiError('El backend devolvió una respuesta con un formato inesperado.', {
+    throw new ApiError('El servidor respondió algo que no esperábamos. Inténtalo de nuevo.', {
       status: 200,
       kind: 'unknown',
       body: answer,

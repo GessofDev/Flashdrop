@@ -229,7 +229,7 @@ export function CourierAvailablePage() {
           <p className="label-code text-xs text-primary">Cola de despacho</p>
           <h1 className="font-display text-2xl font-bold text-foreground">Pedidos disponibles</h1>
           <p className="text-sm text-foreground-secondary">
-            Toma hasta {MAX_CLAIM_ORDERS} pedidos del mismo restaurante. El orden es el del backend.
+            Toma hasta {MAX_CLAIM_ORDERS} pedidos del mismo restaurante, por orden de llegada.
           </p>
         </div>
 

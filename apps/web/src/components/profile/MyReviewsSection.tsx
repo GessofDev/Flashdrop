@@ -80,7 +80,7 @@ export function MyReviewsSection() {
                   </time>
                 </div>
                 {review.comment !== null && review.comment.length > 0 ? (
-                  <p className="text-sm text-foreground-secondary">{review.comment}</p>
+                  <p className="text-sm text-foreground-secondary [overflow-wrap:anywhere]">{review.comment}</p>
                 ) : null}
               </article>
             </li>

@@ -63,7 +63,7 @@ function CourierFooter() {
           <span className="h-2.5 w-2.5 rounded-full bg-success" aria-hidden="true" />
           <span className="font-semibold text-foreground">Consola de reparto</span>
           <span className="hidden text-foreground-secondary sm:inline">
-            Ruta activa, cola FIFO e historial
+            Ruta activa, pedidos disponibles e historial
           </span>
         </div>
         <span className="text-xs text-foreground-secondary">Mesa Central: +56 2 2914 8000</span>

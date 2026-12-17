@@ -133,7 +133,7 @@ export interface TargetReviewsResponse {
 }
 
 /** Message of a failed read of the answers of `reviews-service`. */
-const UNEXPECTED_SHAPE_MESSAGE = 'El backend devolvió una respuesta con un formato inesperado.';
+const UNEXPECTED_SHAPE_MESSAGE = 'El servidor respondió algo que no esperábamos. Inténtalo de nuevo.';
 
 /** Failure of a read that does not match the contract. */
 function unexpectedShape(body?: unknown): ApiError {

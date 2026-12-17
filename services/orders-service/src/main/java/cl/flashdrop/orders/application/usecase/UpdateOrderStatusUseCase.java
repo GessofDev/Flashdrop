@@ -184,7 +184,7 @@ public class UpdateOrderStatusUseCase {
         }
         CancellationReason reason = CancellationReason.fromCode(reasonCode.trim());
         if (reason == null || !reason.isStoreReason()) {
-            throw new OrderDomainException("El motivo de rechazo no es valido");
+            throw new OrderDomainException("El motivo de rechazo no es válido");
         }
         if (reason == CancellationReason.OTRO && trimToNull(reasonText) == null) {
             throw new OrderDomainException("Escribe el detalle del motivo");

@@ -28,7 +28,38 @@ export function readErrorMessage(body: unknown): string | null {
 
   const message = body.message;
 
-  return typeof message === 'string' && message.length > 0 ? friendlyMessage(message) : null;
+  return typeof message === 'string' && message.length > 0
+    ? friendlyMessage(unwrapNestedMessage(message))
+    : null;
+}
+
+/**
+ * The message of an error body that travelled inside another message.
+ *
+ * `delivery-service` forwards the answer of `orders-service` as its own
+ * message, so the courier saw `{"status":409,"error":"CONFLICT","message":
+ * "Ya tienes pedidos en ruta..."}` (QA de casos de borde, N07). Only the
+ * inner `message` is meant for people.
+ */
+export function unwrapNestedMessage(message: string, depth = 0): string {
+  const start = message.indexOf('{');
+  const end = message.lastIndexOf('}');
+
+  if (depth > 2 || start < 0 || end <= start) {
+    return message;
+  }
+
+  try {
+    const inner: unknown = JSON.parse(message.slice(start, end + 1));
+
+    if (isRecord(inner) && typeof inner.message === 'string' && inner.message.length > 0) {
+      return unwrapNestedMessage(inner.message, depth + 1);
+    }
+  } catch {
+    // Not a body: the message is shown as it is.
+  }
+
+  return message;
 }
 
 /** Names the user knows for the internal names of the fields of the backend. */

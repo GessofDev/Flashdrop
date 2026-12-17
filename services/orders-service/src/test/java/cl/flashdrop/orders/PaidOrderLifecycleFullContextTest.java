@@ -279,7 +279,7 @@ class PaidOrderLifecycleFullContextTest {
     void sinCoordenadasDeDestinoSeRechazaPorqueLaCoberturaSiempreSeValida() {
         OrderDomainException ex = assertThrows(OrderDomainException.class, () -> createOrder.execute(
                 command(null).deliveryLatitude(null).deliveryLongitude(null).build()));
-        assertTrue(ex.getMessage().contains("ubicacion"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("ubicación"), ex.getMessage());
     }
 
     @Test

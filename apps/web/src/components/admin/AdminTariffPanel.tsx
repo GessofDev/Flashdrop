@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { adminApi, asApiError, TARIFF_VEHICLES } from '@/api';
+import { adminApi, ApiError as ApiErrorClass, asApiError, TARIFF_VEHICLES } from '@/api';
 import type { ApiError, DeliveryTariff, TariffVehicle } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Button, Skeleton } from '@/components/ui';
+import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard';
 
 const INPUT = 'w-28 rounded-control border border-border bg-canvas px-2.5 py-1.5 text-sm text-foreground';
 
@@ -31,6 +32,14 @@ interface Draft {
 
 const VEHICLE_LABELS: Record<TariffVehicle, string> = { MOTO: 'Moto', BICI: 'Bicicleta', AUTO: 'Auto' };
 
+/** Message of a range with an empty or negative number. */
+const INCOMPLETE_ROW_MESSAGE =
+  'Completa el mínimo y el precio de cada tramo con números desde 0.';
+
+/** Whether a field holds a number from zero. */
+const isAmount = (value: string): boolean =>
+  value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
+
 const text = (value: number | null): string => (value === null || value === undefined ? '' : String(value));
 const limit = (value: string): number | null => (value.trim() === '' ? null : Number(value));
 
@@ -48,7 +57,25 @@ function nextMin(rows: Array<{ max: string }>, step: number): string {
  * over a failed load would delete them. The rules of the ranges are checked by the service.
  */
 export function AdminTariffPanel() {
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraftState] = useState<Draft | null>(null);
+  // What the server holds: an edit makes "actualizado" untrue until it is
+  // saved, and leaving asks first (QA de casos de borde, X04).
+  const [saved, setSaved] = useState<Draft | null>(null);
+  const dirty = draft !== null && saved !== null && JSON.stringify(draft) !== JSON.stringify(saved);
+
+  useUnsavedChangesGuard(dirty);
+
+  /** Keep what the server answered with, as the draft and as the saved state. */
+  const takeServer = (next: Draft): void => {
+    setDraftState(next);
+    setSaved(next);
+  };
+
+  /** An edit of the person: the last confirmation no longer applies. */
+  const setDraft = (next: Draft): void => {
+    setNotice(null);
+    setDraftState(next);
+  };
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -78,7 +105,7 @@ export function AdminTariffPanel() {
     setError(null);
 
     try {
-      setDraft(toDraft(await adminApi.getDeliveryTariff()));
+      takeServer(toDraft(await adminApi.getDeliveryTariff()));
     } catch (cause: unknown) {
       setError(asApiError(cause));
     } finally {
@@ -93,6 +120,18 @@ export function AdminTariffPanel() {
   const handleSave = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     if (draft === null) return;
+
+    // The checks of the browser speak English ("Please fill out this field"),
+    // so the panel says it in Spanish itself (QA de casos de borde, N13).
+    const missing = [...draft.dimensions, ...draft.distances].some(
+      (row) => !isAmount(row.min) || !isAmount(row.price) || (row.max.trim() !== '' && !isAmount(row.max)),
+    );
+
+    if (missing) {
+      setNotice(null);
+      setError(new ApiErrorClass(INCOMPLETE_ROW_MESSAGE, { status: 400, kind: 'badRequest' }));
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -112,7 +151,7 @@ export function AdminTariffPanel() {
           price: Number(row.price),
         })),
       });
-      setDraft(toDraft(updated));
+      takeServer(toDraft(updated));
       setNotice('Tarifa de despacho actualizada.');
     } catch (cause: unknown) {
       setError(asApiError(cause));
@@ -157,7 +196,7 @@ export function AdminTariffPanel() {
           </Button>
         </div>
       ) : (
-        <form onSubmit={(e) => void handleSave(e)} className="flex flex-col gap-4">
+        <form noValidate onSubmit={(e) => void handleSave(e)} className="flex flex-col gap-4">
           <p className="text-xs text-foreground-secondary">
             Los tramos parten en 0, van seguidos y el último queda sin máximo. Si quitas todos los tramos de
             ambas tablas, se cobra el envío de respaldo.

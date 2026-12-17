@@ -184,6 +184,32 @@ describe('customer cancels an order (W6) and closed orders (W7)', () => {
     });
   });
 
+  it('says what happens with the money of a paid order (M05)', async () => {
+    trackingMock('Nuevo pedido');
+    renderApp(`/pedidos/${ORDER_ID}`);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancelar pedido' }));
+
+    expect(
+      screen.getByText('Si ya pagaste, la devolución se gestiona con soporte.'),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, cancelar pedido' }));
+
+    expect(
+      await screen.findByText(/Pedido cancelado\. Si ya pagaste, la devolución se gestiona con soporte\./),
+    ).toBeInTheDocument();
+  });
+
+  it('says nothing about money for an unpaid order', async () => {
+    trackingMock('Pendiente de pago');
+    renderApp(`/pedidos/${ORDER_ID}`);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancelar pedido' }));
+
+    expect(screen.queryByText(/la devolución se gestiona con soporte/)).toBeNull();
+  });
+
   it('does not offer cancelling once the kitchen is preparing', async () => {
     trackingMock('Preparando');
     renderApp(`/pedidos/${ORDER_ID}`);

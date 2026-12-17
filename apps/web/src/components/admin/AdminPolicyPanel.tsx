@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard';
 
 import { adminApi, asApiError } from '@/api';
 import type { ApiError, OrderPolicy } from '@/api';
@@ -35,7 +36,25 @@ function toDraft(policy: OrderPolicy): Draft {
  * them with made-up ones.
  */
 export function AdminPolicyPanel() {
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraftState] = useState<Draft | null>(null);
+  // What the server holds: an edit makes "actualizado" untrue until it is
+  // saved, and leaving asks first (QA de casos de borde, X04).
+  const [saved, setSaved] = useState<Draft | null>(null);
+  const dirty = draft !== null && saved !== null && JSON.stringify(draft) !== JSON.stringify(saved);
+
+  useUnsavedChangesGuard(dirty);
+
+  /** Keep what the server answered with, as the draft and as the saved state. */
+  const takeServer = (next: Draft): void => {
+    setDraftState(next);
+    setSaved(next);
+  };
+
+  /** An edit of the person: the last confirmation no longer applies. */
+  const setDraft = (next: Draft): void => {
+    setNotice(null);
+    setDraftState(next);
+  };
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -46,7 +65,7 @@ export function AdminPolicyPanel() {
     setError(null);
 
     try {
-      setDraft(toDraft(await adminApi.getOrderPolicy()));
+      takeServer(toDraft(await adminApi.getOrderPolicy()));
     } catch (cause: unknown) {
       setError(asApiError(cause));
     } finally {
@@ -73,7 +92,7 @@ export function AdminPolicyPanel() {
     }
 
     try {
-      setDraft(toDraft(await adminApi.replaceOrderPolicy(body as OrderPolicy)));
+      takeServer(toDraft(await adminApi.replaceOrderPolicy(body as OrderPolicy)));
       setNotice('Plazos globales actualizados.');
     } catch (cause: unknown) {
       setError(asApiError(cause));
@@ -102,7 +121,7 @@ export function AdminPolicyPanel() {
           </Button>
         </div>
       ) : (
-        <form onSubmit={(e) => void handleSave(e)} className="grid gap-4 sm:grid-cols-2">
+        <form noValidate onSubmit={(e) => void handleSave(e)} className="grid gap-4 sm:grid-cols-2">
           {FIELDS.filter(({ key }) => draft[key] !== undefined).map(({ key, label }) => (
             <label key={key} className="flex flex-col gap-1 text-sm">
               <span className="font-medium text-foreground">{label}</span>

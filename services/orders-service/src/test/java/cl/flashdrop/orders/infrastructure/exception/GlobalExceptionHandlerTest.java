@@ -25,7 +25,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void domainException_conMensajeDeConflictoEnMayuscula_mapeaA409() {
         ResponseEntity<ErrorResponse> response = handler.handleDomainException(
-                new OrderDomainException("Ya tienes pedidos en ruta. Termina tu ruta antes de tomar mas pedidos"));
+                new OrderDomainException("Ya tienes pedidos en ruta. Termina tu ruta antes de tomar más pedidos"));
 
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
         assertEquals(409, response.getBody().status());
@@ -44,10 +44,33 @@ class GlobalExceptionHandlerTest {
     @Test
     void domainException_recursoNoEncontrado_mapeaA404() {
         ResponseEntity<ErrorResponse> response = handler.handleDomainException(
-                new OrderDomainException("Uno o mas pedidos ya no estan disponibles"));
+                new OrderDomainException("Uno o más pedidos ya no están disponibles"));
 
         assertEquals(404, response.getBody().status());
         assertEquals("NOT_FOUND", response.getBody().error());
+    }
+
+    /** QA casos de borde N12/M10: el plato agotado se nombra y sigue siendo 404. */
+    @Test
+    void domainException_productoAgotadoConNombre_mapeaA404() {
+        for (String message : new String[] {
+                "Ya no está disponible: Combo Flash",
+                "Ya no están disponibles: Combo Flash, Burger doble"}) {
+            ResponseEntity<ErrorResponse> response =
+                    handler.handleDomainException(new OrderDomainException(message));
+
+            assertEquals(404, response.getBody().status(), message);
+            assertEquals(message, response.getBody().message());
+        }
+    }
+
+    /** Otros mensajes con "no está disponible" no son un 404. */
+    @Test
+    void domainException_pinNoDisponible_sigueEn400() {
+        ResponseEntity<ErrorResponse> response = handler.handleDomainException(new OrderDomainException(
+                "La entrega SEGURO con PIN no está disponible temporalmente; no se puede crear el pedido"));
+
+        assertEquals(400, response.getBody().status());
     }
 
     /** PR-orders-status-authz (spec FR-4): transición inválida para el estado actual → 409. */

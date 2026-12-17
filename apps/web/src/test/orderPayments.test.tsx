@@ -145,7 +145,8 @@ describe('payment of an order', () => {
 
     expect(await within(panel).findByText('Pago rechazado')).toBeInTheDocument();
     expect(within(panel).getByText(REJECTED_DEADLINE_TEXT)).toBeInTheDocument();
-    expect(within(panel).getByText('7')).toBeInTheDocument();
+    // The id of the attempt is internal (QA de casos de borde, N15).
+    expect(within(panel).queryByText('Intento de pago')).toBeNull();
   });
 
   it.each([
@@ -188,8 +189,7 @@ describe('payment of an order', () => {
       expect(open?.body ?? null).toBeNull();
     });
 
-    expect(await within(panel).findByText('9')).toBeInTheDocument();
-    expect(within(panel).getByText(OPENED_DEADLINE_TEXT)).toBeInTheDocument();
+    expect(await within(panel).findByText(OPENED_DEADLINE_TEXT)).toBeInTheDocument();
   });
 
   it('does not offer the retry when the order left the pending payment', async () => {

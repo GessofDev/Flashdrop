@@ -23,7 +23,7 @@ const PHOTO_PATH = '/auth/profile/photo';
  * It never replaces a message of the backend: it only covers the case of an
  * answer that carries no `message` at all.
  */
-const MISSING_MESSAGE = 'El backend no devolvió un mensaje de error.';
+const MISSING_MESSAGE = 'Algo salió mal y el servidor no dio detalles. Inténtalo de nuevo.';
 
 /**
  * Read the body of a failed answer.

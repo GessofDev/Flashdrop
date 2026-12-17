@@ -32,7 +32,7 @@ export const ROLE_NAVIGATION: Record<Role, readonly NavigationItem[]> = {
     { label: 'Mis Pedidos', path: routePaths.orders },
   ],
   RESTAURANTE: [
-    { label: 'KDS Pantalla Cocina', path: routePaths.storeKds },
+    { label: 'Pantalla de cocina', path: routePaths.storeKds },
     { label: 'Catálogo & Menú', path: routePaths.storeCatalog },
     { label: 'Horario & Apertura', path: routePaths.storeHours },
     { label: 'Ubicación & Despacho', path: routePaths.storeLocation },
@@ -41,7 +41,7 @@ export const ROLE_NAVIGATION: Record<Role, readonly NavigationItem[]> = {
   ],
   REPARTIDOR: [
     { label: 'Ruta Activa', path: routePaths.courier },
-    { label: 'Pedidos Disponibles (FIFO)', path: routePaths.courierAvailable },
+    { label: 'Pedidos disponibles', path: routePaths.courierAvailable },
     { label: 'Historial de Entregas', path: routePaths.courierHistory },
   ],
 };

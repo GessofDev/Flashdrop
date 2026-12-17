@@ -144,19 +144,18 @@ function fakeTransactionId(paymentUrl: string | null): string | null {
 interface PaymentDetailsProps {
   /** Name of the state of the payment, as the backend sends it. */
   statusName: string | null;
-  /** Id of the attempt of payment. */
-  paymentId: number | null;
   /** Deadline of the payment window, as an ISO-8601 offset date time. */
   expiresAt: string | null;
 }
 
 /**
- * State of the payment, attempt and deadline, as the backend reports them.
+ * State and deadline of the payment, as the server reports them. The id of
+ * the attempt is internal and stays out of sight (QA de casos de borde, N15).
  *
  * A row without data is not drawn: the panel shows what the backend sent and
  * nothing else.
  */
-function PaymentDetails({ statusName, paymentId, expiresAt }: PaymentDetailsProps) {
+function PaymentDetails({ statusName, expiresAt }: PaymentDetailsProps) {
   return (
     <dl className="flex flex-col gap-2 text-sm">
       <div className="flex items-center justify-between gap-3">
@@ -167,13 +166,6 @@ function PaymentDetails({ statusName, paymentId, expiresAt }: PaymentDetailsProp
           </Badge>
         </dd>
       </div>
-
-      {paymentId !== null ? (
-        <div className="flex items-center justify-between gap-3">
-          <dt className="text-foreground-secondary">Intento de pago</dt>
-          <dd className="nums-tabular font-medium text-foreground">{paymentId}</dd>
-        </div>
-      ) : null}
 
       {expiresAt !== null ? (
         <div className="flex items-center justify-between gap-3">
@@ -338,7 +330,6 @@ export function OrderPaymentPanel({
   // The attempt the customer sees is the open one: the retry leaves an open
   // payment behind, so it replaces the last attempt the backend reported.
   const statusName = opened !== null ? 'PENDIENTE' : (payment?.paymentStatus ?? null);
-  const paymentId = opened !== null ? opened.paymentId : (payment?.paymentId ?? null);
   const expiresAt =
     opened !== null ? opened.paymentExpiresAt : (payment?.paymentExpiresAt ?? null);
   const orderStatus = payment?.orderStatus ?? '';
@@ -370,7 +361,6 @@ export function OrderPaymentPanel({
         <>
           <PaymentDetails
             statusName={statusName}
-            paymentId={paymentId}
             expiresAt={expiresAt}
           />
 
@@ -411,11 +401,7 @@ export function OrderPaymentPanel({
                 </Button>
               </div>
             </div>
-          ) : expired ? null : (
-            <p className="text-sm text-foreground-secondary">
-              El estado y el plazo del pago los informa el servidor.
-            </p>
-          )}
+          ) : null}
 
           {state.retryError !== null ? (
             <ApiErrorNotice error={state.retryError} />

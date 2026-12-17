@@ -79,7 +79,7 @@ public class CreateSupportTicketUseCase {
             throw new TicketConflictException("Ya tienes un reporte abierto por este motivo", active.getId());
         });
         if (tickets.countCreatedSince(command.userId(), now.minus(Duration.ofHours(1))) >= settings.maxTicketsPerHour()) {
-            throw new TicketRateLimitException("Llegaste al limite de reportes por hora. Intenta mas tarde.");
+            throw new TicketRateLimitException("Llegaste al límite de reportes por hora. Intenta más tarde.");
         }
 
         try {

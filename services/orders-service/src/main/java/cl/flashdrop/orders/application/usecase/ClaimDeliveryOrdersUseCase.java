@@ -82,18 +82,18 @@ public class ClaimDeliveryOrdersUseCase {
                 return;
             }
             throw new OrderDomainException(
-                    "Ya tienes pedidos en ruta. Termina tu ruta antes de tomar mas pedidos");
+                    "Ya tienes pedidos en ruta. Termina tu ruta antes de tomar más pedidos");
         }
 
         // 3. Verificar que todos los pedidos existen y pueden ser tomados
         if (orders.size() != uniqueOrderIds.size()) {
-            throw new OrderDomainException("Uno o mas pedidos ya no estan disponibles");
+            throw new OrderDomainException("Uno o más pedidos ya no están disponibles");
         }
 
         // 4. Verificar que ninguno ha sido ya tomado (tiene repartidor o estado cerrado)
         boolean alreadyTaken = orders.stream().anyMatch(o -> !o.isClaimable());
         if (alreadyTaken) {
-            throw new OrderDomainException("Uno o mas pedidos ya fueron tomados por otro repartidor");
+            throw new OrderDomainException("Uno o más pedidos ya fueron tomados por otro repartidor");
         }
 
         // 5. Verificar que todos son del mismo restaurante

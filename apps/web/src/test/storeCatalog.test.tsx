@@ -292,6 +292,53 @@ describe('store catalog management', () => {
     );
   });
 
+  it('takes only digits in the price, with the peso sign outside (N14)', async () => {
+    mockFetch(ownerCatalogResponse);
+    renderApp(CATALOG_PATH);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Nuevo producto' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nuevo producto' });
+    const price = within(dialog).getByLabelText('Precio (CLP)');
+
+    await userEvent.type(price, '$10.990');
+
+    expect(price).toHaveValue('10990');
+    expect(within(dialog).getByText('$')).toBeInTheDocument();
+  });
+
+  it('drops the problem of a field once it is filled (X08)', async () => {
+    mockFetch((call) => {
+      const { pathname } = new URL(call.url, 'http://flashdrop.test');
+
+      if (pathname === '/api/catalog/my/products' && call.method === 'POST') {
+        return jsonResponse(
+          {
+            status: 400,
+            error: 'BAD_REQUEST',
+            message: 'categoryId: es obligatorio; price: es obligatorio; name: no puede estar vacío',
+          },
+          400,
+        );
+      }
+
+      return ownerCatalogResponse(call);
+    });
+    renderApp(CATALOG_PATH);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Nuevo producto' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nuevo producto' });
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar producto' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Nombre: no puede estar vacío');
+
+    await userEvent.type(within(dialog).getByLabelText('Nombre del producto'), 'Plato');
+
+    expect(within(dialog).getByRole('alert')).not.toHaveTextContent('Nombre');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Precio: es obligatorio');
+  });
+
   it('shows the literal backend message for an empty product update', async () => {
     const fetchMock = mockFetch((call) => {
       const { pathname } = new URL(call.url, 'http://flashdrop.test');

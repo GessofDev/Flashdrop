@@ -10,7 +10,12 @@ export interface CancelOrderControlProps {
   orderId: string;
   /** Called after the backend accepted the cancellation. */
   onCancelled: () => void;
+  /** Whether the order was already paid: the money needs a word. */
+  paid?: boolean;
 }
+
+/** What happens with the money of a paid order (QA de casos de borde, M05). */
+export const REFUND_NOTICE = 'Si ya pagaste, la devolución se gestiona con soporte.';
 
 /**
  * Button of the customer to cancel his own order.
@@ -18,7 +23,7 @@ export interface CancelOrderControlProps {
  * The backend owns the rules (who may cancel and until when): when it refuses,
  * its message is shown as it comes. The button asks for a confirmation first.
  */
-export function CancelOrderControl({ orderId, onCancelled }: CancelOrderControlProps) {
+export function CancelOrderControl({ orderId, onCancelled, paid = false }: CancelOrderControlProps) {
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -53,6 +58,7 @@ export function CancelOrderControl({ orderId, onCancelled }: CancelOrderControlP
           <p className="text-sm font-semibold text-foreground">
             ¿Seguro que quieres cancelar este pedido?
           </p>
+          {paid ? <p className="text-sm text-foreground-secondary">{REFUND_NOTICE}</p> : null}
           <div className="flex flex-wrap gap-3">
             <Button variant="destructive" size="sm" disabled={pending} onClick={cancel}>
               Sí, cancelar pedido

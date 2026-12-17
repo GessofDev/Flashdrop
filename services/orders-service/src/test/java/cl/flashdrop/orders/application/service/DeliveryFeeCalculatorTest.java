@@ -95,7 +95,7 @@ class DeliveryFeeCalculatorTest {
     void localSinPinConTarifaActivaDaUnErrorClaro() {
         OrderDomainException ex = assertThrows(OrderDomainException.class, () -> calculator.calculate(
                 List.of(line(3, 1)), restaurantAt(null, null), bd("-33.44"), bd("-70.66")));
-        assertTrue(ex.getMessage().contains("no tiene ubicacion"));
+        assertTrue(ex.getMessage().contains("no tiene ubicación"));
     }
 
     @Test

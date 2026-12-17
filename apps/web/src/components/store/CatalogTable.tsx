@@ -56,7 +56,7 @@ export function CatalogTable({
             <th scope="col" className="px-4 py-3 font-semibold">
               Producto
             </th>
-            <th scope="col" className="px-4 py-3 font-semibold">
+            <th scope="col" className="hidden px-4 py-3 font-semibold md:table-cell">
               Categoría
             </th>
             <th scope="col" className="px-4 py-3 font-semibold">
@@ -73,7 +73,7 @@ export function CatalogTable({
         <tbody className="divide-y divide-border">
           {products.map((product) => (
             <tr key={product.id} className="align-middle hover:bg-canvas">
-              <td className="px-4 py-3">
+              <td className="min-w-40 px-4 py-3">
                 <div className="flex items-center gap-3">
                   <div className="h-14 w-14 shrink-0 overflow-hidden rounded-control bg-surface-hover">
                     <CatalogImage src={product.image} alt={product.name} />
@@ -89,7 +89,7 @@ export function CatalogTable({
                   </div>
                 </div>
               </td>
-              <td className="px-4 py-3">
+              <td className="hidden px-4 py-3 md:table-cell">
                 <span className="inline-flex items-center rounded-control bg-canvas px-2.5 py-1 text-xs font-semibold text-foreground-secondary">
                   {categoryNames.get(product.categoryId) ?? MISSING_VALUE}
                 </span>
@@ -118,7 +118,9 @@ export function CatalogTable({
                 </div>
               </td>
               <td className="px-4 py-3">
-                <div className="flex items-center justify-end gap-2">
+                {/* On a phone or with zoom the actions stack, so none falls off
+                    the screen (QA de casos de borde, N08). */}
+                <div className="flex flex-col items-stretch gap-2 xl:flex-row xl:items-center xl:justify-end">
                   <Button
                     variant="secondary"
                     size="sm"

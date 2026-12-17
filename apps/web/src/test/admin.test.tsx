@@ -147,6 +147,44 @@ describe('administration section', () => {
     vi.unstubAllGlobals();
   });
 
+  it('asks before an admin removes roles of its own account (M07)', async () => {
+    signIn({ roles: ['CLIENTE', 'RESTAURANTE', 'REPARTIDOR'], activeRole: 'CLIENTE' });
+    const base = adminResponder();
+    const fetchMock = mockFetch((call: RecordedCall) => {
+      const { pathname } = new URL(call.url, 'http://flashdrop.test');
+
+      if (call.method === 'GET' && pathname === '/auth/admin/users') {
+        // The account found is the one signed in (user 42).
+        return jsonResponse({
+          id: 42,
+          name: 'Matías',
+          lastName: 'Valenzuela',
+          email: 'demo@flashdrop.cl',
+          roles: ['Cliente', 'Restaurante'],
+        });
+      }
+
+      return base(call);
+    });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    renderApp('/admin');
+
+    const usersSection = await screen.findByRole('region', { name: 'Usuarios y roles' });
+    await userEvent.type(within(usersSection).getByLabelText('Correo del usuario'), 'demo@flashdrop.cl');
+    await userEvent.click(within(usersSection).getByRole('button', { name: 'Buscar usuario' }));
+    await within(usersSection).findByText('Matías Valenzuela');
+
+    await userEvent.click(within(usersSection).getByLabelText('Restaurante'));
+    await userEvent.click(within(usersSection).getByRole('button', { name: 'Guardar roles' }));
+
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Vas a perder acceso a: Restaurante'));
+    expect(fetchMock.calls.some((call) => call.method === 'PUT' && call.url.includes('/roles'))).toBe(
+      false,
+    );
+    confirm.mockRestore();
+  });
+
   it('blocks non-admin accounts from accessing /admin', async () => {
     signIn({ roles: ['CLIENTE'], activeRole: 'CLIENTE' });
     const fetchMock = mockFetch(adminResponder());

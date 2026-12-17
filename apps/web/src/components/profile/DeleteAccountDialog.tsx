@@ -76,7 +76,7 @@ export function DeleteAccountDialog() {
       </div>
 
       {open ? (
-        <form onSubmit={handleConfirm} className="flex max-w-xl flex-col gap-4">
+        <form noValidate onSubmit={handleConfirm} className="flex max-w-xl flex-col gap-4">
           <p className="text-sm text-foreground">
             Escribe tu contraseña para confirmar. Así nadie puede eliminar tu cuenta por accidente.
           </p>

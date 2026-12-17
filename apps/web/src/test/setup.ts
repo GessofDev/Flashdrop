@@ -17,4 +17,12 @@ configure({ asyncUtilTimeout: 5_000 });
 
 afterEach(() => {
   cleanup();
+
+  // The cart and the last address live in `localStorage`: one test must not
+  // start with what another one left.
+  for (const key of Object.keys(window.localStorage)) {
+    if (key.startsWith('flashdrop.cart.') || key.startsWith('flashdrop.lastAddress.')) {
+      window.localStorage.removeItem(key);
+    }
+  }
 });

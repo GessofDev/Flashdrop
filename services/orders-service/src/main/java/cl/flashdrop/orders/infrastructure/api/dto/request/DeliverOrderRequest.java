@@ -15,7 +15,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class DeliverOrderRequest {
 
-    @NotBlank(message = "El codigo es obligatorio")
-    @Pattern(regexp = "\\d{6}", message = "El codigo debe tener 6 digitos")
+    @NotBlank(message = "El código es obligatorio")
+    @Pattern(regexp = "\\d{6}", message = "El código debe tener 6 dígitos")
     private String code;
 }

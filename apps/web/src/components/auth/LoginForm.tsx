@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import type { LoginRequest } from '@/api';
 import { routePaths } from '@/app/routePaths';
 import { isRememberSessionEnabled } from '@/session/rememberSession';
-import { Button } from '@/components/ui';
+import { Button, PasswordInput } from '@/components/ui';
 
 import { formatRut, isValidRut } from './rut';
 
@@ -17,6 +17,10 @@ export interface LoginFormProps {
   onSubmit: (credentials: LoginRequest, remember: boolean) => void;
   /** Whether a call is in flight. */
   submitting: boolean;
+  /** Answer of the server to the last attempt, shown next to the button. */
+  error?: ReactNode;
+  /** The person typed again: "Credenciales inválidas" is stale (X07). */
+  onEdit?: () => void;
 }
 
 const INPUT_CLASSES =
@@ -32,7 +36,7 @@ const INPUT_CLASSES =
  * it decides whether the app restores the session when the page is reloaded
  * **inside the same tab**. The tokens still die with the tab.
  */
-export function LoginForm({ onSubmit, submitting }: LoginFormProps) {
+export function LoginForm({ onSubmit, submitting, error, onEdit }: LoginFormProps) {
   const [identifierMode, setIdentifierMode] = useState<IdentifierMode>('email');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -65,7 +69,7 @@ export function LoginForm({ onSubmit, submitting }: LoginFormProps) {
           <button
             type="button"
             disabled
-            title="Inicio de sesión por RUT deshabilitado temporalmente hasta soporte en el backend"
+            title="El ingreso con RUT estará disponible pronto"
             className="flex items-center gap-1.5 border-b-2 border-transparent pb-1 text-sm font-semibold text-foreground-muted opacity-50 cursor-not-allowed"
           >
             <span>RUT Chileno</span>
@@ -88,7 +92,10 @@ export function LoginForm({ onSubmit, submitting }: LoginFormProps) {
               autoComplete="username"
               placeholder="nombre@ejemplo.cl"
               value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
+              onChange={(event) => {
+                setIdentifier(event.target.value);
+                onEdit?.();
+              }}
               className={INPUT_CLASSES}
             />
             <p className="text-xs text-foreground-secondary">
@@ -106,7 +113,10 @@ export function LoginForm({ onSubmit, submitting }: LoginFormProps) {
               autoComplete="username"
               placeholder="16.482.915-K"
               value={identifier}
-              onChange={(event) => setIdentifier(formatRut(event.target.value))}
+              onChange={(event) => {
+                setIdentifier(formatRut(event.target.value));
+                onEdit?.();
+              }}
               className={INPUT_CLASSES}
             />
             <p className="text-xs text-foreground-secondary">
@@ -121,14 +131,16 @@ export function LoginForm({ onSubmit, submitting }: LoginFormProps) {
         <label className="text-sm font-semibold text-foreground" htmlFor="login-password">
           Contraseña
         </label>
-        <input
+        <PasswordInput
           id="login-password"
           name="password"
-          type="password"
           autoComplete="current-password"
           placeholder="••••••••••"
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            onEdit?.();
+          }}
           className={INPUT_CLASSES}
         />
         <Link
@@ -146,8 +158,10 @@ export function LoginForm({ onSubmit, submitting }: LoginFormProps) {
           onChange={(event) => setRemember(event.target.checked)}
           className="h-4 w-4 rounded-control accent-primary"
         />
-        Recordar mi sesión en este dispositivo
+        Mantener la sesión si recargo la página
       </label>
+
+      {error}
 
       <Button type="submit" disabled={submitting} className="w-full">
         {submitting ? 'Iniciando sesión...' : 'Iniciar Sesión en FlashDrop'}

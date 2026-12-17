@@ -39,7 +39,7 @@ export function OrderTimeline({ status, routeStatus, createdAt }: OrderTimelineP
     {
       key: 'received',
       label: 'Pedido recibido',
-      detail: 'El pedido entró al sistema con el pago declarado.',
+      detail: 'El pedido entró al sistema.',
       timestamp: formatOrderDate(createdAt),
       current: completed === 0,
     },
@@ -95,7 +95,7 @@ export function OrderTimeline({ status, routeStatus, createdAt }: OrderTimelineP
           Bitácora del pedido
         </h2>
         <span className="text-xs text-foreground-muted">
-          {entries.length} {entries.length === 1 ? 'hito' : 'hitos'} registrados
+          {entries.length} {entries.length === 1 ? 'hito registrado' : 'hitos registrados'}
         </span>
       </div>
 

@@ -41,11 +41,9 @@ public class QuoteOrderUseCase {
         List<UUID> productIds = items.stream().map(Item::productId).distinct().collect(Collectors.toList());
         List<ProductInfo> products = catalogPort.findProductsByIds(productIds);
         if (products.size() != productIds.size()) {
-            throw new OrderDomainException("Uno o mas productos no existen");
+            throw new OrderDomainException("Uno o más productos del carrito ya no existen");
         }
-        if (products.stream().anyMatch(p -> !p.isAvailable())) {
-            throw new OrderDomainException("Uno o mas productos no estan disponibles");
-        }
+        ProductAvailability.requireAvailable(products);
         Order.validateSingleRestaurant(products);
         RestaurantInfo restaurant = catalogPort.findRestaurantById(products.get(0).getRestaurantId()).orElse(null);
 

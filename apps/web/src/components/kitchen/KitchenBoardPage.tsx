@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { asApiError, ordersApi } from '@/api';
-import type { ApiError, OrderDetail, OrderListItem } from '@/api';
+import { asApiError, ordersApi, storeCatalogApi } from '@/api';
+import type { ApiError, OrderDetail, OrderListItem, OwnerRestaurantResponse } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { useStoreContext } from '@/components/store';
 import { Button, Skeleton } from '@/components/ui';
@@ -15,6 +15,17 @@ import { KitchenColumn } from './KitchenColumn';
 import { KitchenOrderCard } from './KitchenOrderCard';
 import { OrderDetailDrawer } from './OrderDetailDrawer';
 import { RejectOrderDialog } from './RejectOrderDialog';
+
+/** Orders from the one that waits the longest; an unreadable date goes last. */
+function oldestFirst(orders: OrderListItem[]): OrderListItem[] {
+  const time = (value: string): number => {
+    const parsed = Date.parse(value);
+
+    return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
+  };
+
+  return [...orders].sort((a, b) => time(a.createdAt) - time(b.createdAt));
+}
 
 /** How often the board asks for the orders on its own. */
 const REFRESH_INTERVAL_MS = 30_000;
@@ -98,6 +109,44 @@ export function KitchenBoardPage() {
   const [chime] = useState<KitchenChime>(() => createKitchenChime());
   const [reloadToken, setReloadToken] = useState(0);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [store, setStore] = useState<OwnerRestaurantResponse | null>(null);
+  const [reopening, setReopening] = useState(false);
+
+  // The kitchen says when the local does not take new orders, so a store
+  // that closed it and forgot keeps finding out (QA de casos de borde, M06).
+  useEffect(() => {
+    let active = true;
+
+    const read = (): void => {
+      storeCatalogApi
+        .getMyRestaurant()
+        .then((answer) => {
+          if (active) {
+            setStore(answer);
+          }
+        })
+        .catch(() => {
+          // Without the local the board still works; the banner just waits.
+        });
+    };
+
+    read();
+    const timer = setInterval(read, REFRESH_INTERVAL_MS);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [selectedStoreId, reloadToken]);
+
+  const reopenStore = (): void => {
+    setReopening(true);
+    storeCatalogApi
+      .setOpenStatus(true)
+      .then((answer) => setStore(answer))
+      .catch((cause: unknown) => setActionError(asApiError(cause)))
+      .finally(() => setReopening(false));
+  };
   const [rejectTarget, setRejectTarget] = useState<OrderListItem | null>(null);
   const [rejectError, setRejectError] = useState<ApiError | null>(null);
 
@@ -344,20 +393,24 @@ export function KitchenBoardPage() {
   const visibleOrders = useMemo(() => {
     const needle = search.trim().toLowerCase();
 
-    return state.orders.filter((order) => {
-      if (!isKitchenStatus(order.status)) {
-        return false;
-      }
+    // The order that waits the longest goes on top: it is the next one to
+    // attend (QA de casos de borde, M12).
+    return oldestFirst(
+      state.orders.filter((order) => {
+        if (!isKitchenStatus(order.status)) {
+          return false;
+        }
 
-      if (needle.length === 0) {
-        return true;
-      }
+        if (needle.length === 0) {
+          return true;
+        }
 
-      return (
-        order.code.toLowerCase().includes(needle) ||
-        order.clientName.toLowerCase().includes(needle)
-      );
-    });
+        return (
+          order.code.toLowerCase().includes(needle) ||
+          order.clientName.toLowerCase().includes(needle)
+        );
+      }),
+    );
   }, [search, state.orders]);
 
   const openOrder =
@@ -405,10 +458,31 @@ export function KitchenBoardPage() {
               setMuted((value) => !value);
             }}
           >
-            {muted ? 'Chime KDS: Silenciado' : 'Chime KDS: Activo'}
+            {muted ? 'Aviso sonoro: silenciado' : 'Aviso sonoro: activo'}
           </Button>
         </div>
       </header>
+
+      {store !== null && store.acceptingOrders === false ? (
+        <div
+          role="alert"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-container border border-warning bg-warning-surface p-4"
+        >
+          <p className="text-sm font-semibold text-warning">
+            Tu local no está recibiendo pedidos. Los clientes no pueden pedir hasta que lo vuelvas a abrir.
+          </p>
+          <Button size="sm" disabled={reopening} onClick={reopenStore}>
+            {reopening ? 'Abriendo...' : 'Volver a recibir pedidos'}
+          </Button>
+        </div>
+      ) : store !== null && store.open === false ? (
+        <p
+          role="status"
+          className="mb-6 rounded-container border border-warning bg-warning-surface p-4 text-sm font-semibold text-warning"
+        >
+          Tu local está fuera de su horario: no entran pedidos nuevos.
+        </p>
+      ) : null}
 
       {actionError !== null ? (
         <div className="mb-6">

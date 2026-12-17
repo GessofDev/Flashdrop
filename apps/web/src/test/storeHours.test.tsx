@@ -97,6 +97,26 @@ describe('store hours', () => {
     });
   });
 
+  it('stops saying "Horario guardado." once the store edits again (X04)', async () => {
+    mockFetch((call) =>
+      jsonResponse(
+        call.method === 'PUT'
+          ? { ...MY_RESTAURANT, hours: (call.body as { hours: unknown }).hours }
+          : MY_RESTAURANT,
+      ),
+    );
+    renderApp('/tienda/horario');
+
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Viernes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar horario' }));
+    expect(await screen.findByText('Horario guardado.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Apertura del Viernes'), { target: { value: '03:00' } });
+
+    expect(screen.queryByText('Horario guardado.')).toBeNull();
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+  });
+
   it('has an entry in the navigation of the store', async () => {
     mockFetch(() => jsonResponse(MY_RESTAURANT));
     renderApp('/tienda/horario');

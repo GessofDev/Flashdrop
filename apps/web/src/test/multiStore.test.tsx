@@ -232,7 +232,7 @@ describe('merchant multi-local (T8)', () => {
     expect(await screen.findByRole('heading', { name: 'La Maestranza — Ñuñoa' })).toBeInTheDocument();
 
     // Navigate to KDS and verify orders for store 102 load
-    await userEvent.click(screen.getByRole('link', { name: 'KDS Pantalla Cocina' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Pantalla de cocina' }));
     expect(await screen.findByRole('article', { name: 'Pedido FD-202' })).toBeInTheDocument();
   });
 

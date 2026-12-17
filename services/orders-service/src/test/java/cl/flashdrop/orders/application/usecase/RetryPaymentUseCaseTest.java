@@ -106,7 +106,7 @@ class RetryPaymentUseCaseTest {
         when(orderRepository.findByIdForUpdate(orderId))
                 .thenReturn(Optional.of(order(OrderStatus.PENDIENTE_PAGO, NOW.minusMinutes(1))));
         OrderDomainException ex = assertThrows(OrderDomainException.class, () -> useCase.execute(orderId, userId));
-        assertTrue(ex.getMessage().contains("vencio"));
+        assertTrue(ex.getMessage().contains("venció"));
         verify(paymentGateway, never()).createSession(any(), any(), any());
     }
 }

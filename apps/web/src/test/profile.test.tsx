@@ -152,6 +152,34 @@ describe('multi-role profile and accounts (spec S15 and S17)', () => {
     expect(await screen.findByText('Perfil actualizado correctamente.')).toBeInTheDocument();
   });
 
+  it('rejects a phone of 19 digits and accepts one of another country (N09)', async () => {
+    const calls: RecordedCall[] = [];
+    mockFetch((call) => {
+      calls.push(call);
+      return profileResponse(call);
+    });
+
+    renderApp(PROFILE_PATH);
+
+    await screen.findByRole('heading', { level: 1, name: /Carlos Morales Valenzuela/i });
+    await userEvent.click(screen.getByRole('button', { name: 'Editar datos' }));
+
+    const phoneInput = screen.getByLabelText('Teléfono');
+
+    await userEvent.clear(phoneInput);
+    await userEvent.type(phoneInput, '+56 9 1234 5678 9999 123');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(await screen.findByText(/entre 8 y 15 dígitos/)).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'PUT' && c.url === '/auth/profile')).toBe(false);
+
+    await userEvent.clear(phoneInput);
+    await userEvent.type(phoneInput, '+54 9 11 2345 6789');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(await screen.findByText('Perfil actualizado correctamente.')).toBeInTheDocument();
+  });
+
   it('renders error notice when updating profile fails with backend error', async () => {
     mockFetch((call) => {
       if (call.method === 'PUT' && call.url === '/auth/profile') {

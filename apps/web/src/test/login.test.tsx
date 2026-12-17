@@ -159,7 +159,7 @@ describe('unified login', () => {
     mockFetch(() => jsonResponse(AUTH_RESULT));
     const { unmount } = renderApp('/login');
 
-    await userEvent.click(screen.getByLabelText('Recordar mi sesión en este dispositivo'));
+    await userEvent.click(screen.getByLabelText('Mantener la sesión si recargo la página'));
     await typeEmail();
     await submit();
 

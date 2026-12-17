@@ -8,9 +8,9 @@ import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { RefreshFailedNotice } from '@/components/errors/RefreshFailedNotice';
 import { Skeleton } from '@/components/ui';
 import { isCancellableByCustomer, isClosedOrderStatus, isDeliveredStatus } from '@/lib/orderStatus';
-import { useSilentRefresh } from '@/lib/useSilentRefresh';
+import { CUSTOMER_REFRESH_INTERVAL_MS, useSilentRefresh } from '@/lib/useSilentRefresh';
 
-import { CancelOrderControl } from './CancelOrderControl';
+import { CancelOrderControl, REFUND_NOTICE } from './CancelOrderControl';
 import { CourierCard } from './CourierCard';
 import { GuaranteeCard } from './GuaranteeCard';
 import { LiveRouteMap } from './LiveRouteMap';
@@ -48,6 +48,7 @@ export function OrderTrackingPage() {
   const { id } = useParams<{ id: string }>();
   const orderId = id ?? '';
 
+  const [cancelledPaid, setCancelledPaid] = useState(false);
   const [state, setState] = useState<TrackingState>({
     order: null,
     error: null,
@@ -115,6 +116,7 @@ export function OrderTrackingPage() {
     readOrder,
     applyOrder,
     state.order !== null && !isClosedOrderStatus(state.order.status),
+    CUSTOMER_REFRESH_INTERVAL_MS,
   );
 
   const order = state.order;
@@ -155,7 +157,23 @@ export function OrderTrackingPage() {
             <OrderStepper status={order.status} />
 
             {isCancellableByCustomer(order.status) ? (
-              <CancelOrderControl orderId={order.id} onCancelled={refreshOrder} />
+              <CancelOrderControl
+                orderId={order.id}
+                paid={order.status.trim().toLowerCase() !== 'pendiente de pago'}
+                onCancelled={() => {
+                  setCancelledPaid(order.status.trim().toLowerCase() !== 'pendiente de pago');
+                  refreshOrder();
+                }}
+              />
+            ) : null}
+
+            {cancelledPaid ? (
+              <p
+                role="status"
+                className="rounded-control border border-warning bg-warning-surface px-3 py-2 text-sm font-semibold text-warning"
+              >
+                Pedido cancelado. {REFUND_NOTICE}
+              </p>
             ) : null}
           </section>
 

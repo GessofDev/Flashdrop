@@ -4,13 +4,20 @@ import type { FormEvent } from 'react';
 import { adminApi, asApiError } from '@/api';
 import type { AdminUserResponse, ApiError } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
+import { useSession } from '@/session';
 
 const ROLE_OPTIONS = ['Cliente', 'Restaurante', 'Repartidor'] as const;
+
+/** Question asked before an administrator removes roles of its own account. */
+export function selfRemovalQuestion(roles: readonly string[]): string {
+  return `Vas a perder acceso a: ${roles.join(', ')}. Es tu propia cuenta y dejarás de ver esas pantallas. ¿Seguro?`;
+}
 
 /**
  * Admin panel for searching a user by email and assigning their roles (S11).
  */
 export function AdminUsersPanel() {
+  const { session } = useSession();
   const [email, setEmail] = useState('');
   const [user, setUser] = useState<AdminUserResponse | null>(null);
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
@@ -40,6 +47,7 @@ export function AdminUsersPanel() {
   };
 
   const toggleRole = (role: string): void => {
+    setNotice(null);
     setSelectedRoles((prev) =>
       prev.includes(role) ? prev.filter((item) => item !== role) : [...prev, role],
     );
@@ -47,6 +55,15 @@ export function AdminUsersPanel() {
 
   const handleSaveRoles = async (): Promise<void> => {
     if (user === null) return;
+
+    // An administrator who takes roles off its own account loses those
+    // screens at once: it is asked first (QA de casos de borde, M07).
+    const removed = user.roles.filter((role) => !selectedRoles.includes(role));
+    const ownAccount = session !== null && String(user.id) === session.userId;
+
+    if (ownAccount && removed.length > 0 && !window.confirm(selfRemovalQuestion(removed))) {
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -73,7 +90,7 @@ export function AdminUsersPanel() {
     >
       <h2 className="font-display text-lg font-bold text-foreground">Usuarios y roles</h2>
 
-      <form onSubmit={(e) => void handleSearch(e)} className="flex flex-wrap gap-2">
+      <form noValidate onSubmit={(e) => void handleSearch(e)} className="flex flex-wrap gap-2">
         <input
           type="email"
           aria-label="Correo del usuario"

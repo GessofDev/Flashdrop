@@ -25,8 +25,11 @@ export function OrderStepper({ status }: OrderStepperProps) {
       className="grid grid-cols-2 gap-4 md:grid-cols-5"
     >
       {ORDER_STEPS.map((step, index) => {
-        const done = index < completed;
-        const current = index === completed;
+        // The step the order is in is the last one it reached: "Nuevo pedido"
+        // is "Confirmado", not "En cocina", and an unpaid order has none yet
+        // (QA de casos de borde, N15).
+        const current = index === completed - 1;
+        const done = index < completed - 1;
 
         return (
           <li
@@ -59,7 +62,7 @@ export function OrderStepper({ status }: OrderStepperProps) {
                 {step}
               </span>
               <span className="text-xs text-foreground-muted">
-                {done ? 'Completado' : 'Pendiente'}
+                {done ? 'Completado' : current ? 'Estado actual' : 'Pendiente'}
               </span>
             </span>
           </li>

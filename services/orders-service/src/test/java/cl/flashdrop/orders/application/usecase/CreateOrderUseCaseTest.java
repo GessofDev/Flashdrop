@@ -184,8 +184,10 @@ class CreateOrderUseCaseTest {
 
         when(catalogPort.findProductsByIds(List.of(productId))).thenReturn(List.of(productNoDisponible));
 
-        assertThrows(OrderDomainException.class, () -> createOrderUseCase.execute(command));
+        OrderDomainException ex = assertThrows(OrderDomainException.class, () -> createOrderUseCase.execute(command));
 
+        // QA casos de borde M10: el mensaje nombra el plato para que la web ofrezca quitarlo.
+        assertEquals("Ya no está disponible: Burger", ex.getMessage());
         verify(orderRepository, never()).save(any());
     }
 
