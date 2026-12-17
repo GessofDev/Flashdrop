@@ -5,6 +5,7 @@ import type { ApiError, OpeningHours, RestaurantResponse } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Badge, Button, Card, Skeleton } from '@/components/ui';
 import { formatRestaurantName } from '@/lib/format';
+import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard';
 
 import { useStoreContext } from './StoreContext';
 
@@ -114,7 +115,16 @@ export function StoreHoursPage() {
     }
   };
 
+  // What the store sees is what the server has, until it edits: then
+  // "Horario guardado." is no longer true (QA de casos de borde, X04).
+  const savedRows = toRows(restaurant?.hours ?? []);
+  const dirty =
+    restaurant !== null && JSON.stringify(rows) !== JSON.stringify(savedRows);
+
+  useUnsavedChangesGuard(dirty);
+
   const updateRow = (day: number, patch: Partial<DayRow>): void => {
+    setNotice(null);
     setRows((current) =>
       current.map((row) => (row.day === day ? { ...row, ...patch } : row)),
     );
@@ -239,9 +249,16 @@ export function StoreHoursPage() {
               })}
             </div>
 
-            <Button onClick={handleSave} disabled={pending} className="w-fit">
-              {pending ? 'Guardando...' : 'Guardar horario'}
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button onClick={handleSave} disabled={pending} className="w-fit">
+                {pending ? 'Guardando...' : 'Guardar horario'}
+              </Button>
+              {dirty ? (
+                <span role="status" className="text-sm font-semibold text-warning">
+                  Cambios sin guardar
+                </span>
+              ) : null}
+            </div>
           </Card>
         </>
       ) : null}

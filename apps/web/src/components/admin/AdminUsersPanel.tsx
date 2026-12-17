@@ -73,7 +73,7 @@ export function AdminUsersPanel() {
     >
       <h2 className="font-display text-lg font-bold text-foreground">Usuarios y roles</h2>
 
-      <form onSubmit={(e) => void handleSearch(e)} className="flex flex-wrap gap-2">
+      <form noValidate onSubmit={(e) => void handleSearch(e)} className="flex flex-wrap gap-2">
         <input
           type="email"
           aria-label="Correo del usuario"

@@ -70,11 +70,14 @@ export function DeliveryCodeForm({ route, pending, onSubmit, onCancel }: Deliver
         value={code}
         inputMode="numeric"
         autoComplete="one-time-code"
-        maxLength={6}
+        // The customer reads the code with spaces ("036 450"): the field takes
+        // what is pasted or typed and keeps the six digits, so no limit of
+        // characters cuts it short (QA de casos de borde, N10).
+        maxLength={16}
         placeholder="000000"
         className="nums-tabular h-11 rounded-control border border-border bg-canvas px-3 text-sm text-foreground"
         onChange={(event) => {
-          setCode(event.target.value.replace(/\D/g, ''));
+          setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
         }}
       />
 

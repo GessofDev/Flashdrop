@@ -97,6 +97,33 @@ describe('courier delivery confirmation', () => {
     ).toBe(false);
   });
 
+  it('keeps the six digits of a code pasted with a space (N10)', async () => {
+    const state = courierMockState();
+    state.routes = [routeOnTheWay('SEGURO')];
+
+    const fetchMock = mockFetch((call: RecordedCall) => courierResponse(call, state));
+    renderApp('/repartidor');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmar entrega' }));
+
+    const input = await screen.findByLabelText('Código de entrega');
+
+    await userEvent.click(input);
+    await userEvent.paste('036 450');
+
+    expect(input).toHaveValue('036450');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar entrega con código' }));
+
+    await waitFor(() => {
+      const delivery = fetchMock.calls.find(
+        (call) => call.method === 'POST' && call.url === '/api/orders/501/deliver',
+      );
+
+      expect(delivery?.body).toEqual({ code: '036450' });
+    });
+  });
+
   it('shows the literal message of the backend when the code is wrong', async () => {
     const state = courierMockState();
     state.routes = [routeOnTheWay('SEGURO')];

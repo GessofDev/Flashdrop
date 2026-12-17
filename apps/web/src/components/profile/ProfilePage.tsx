@@ -14,6 +14,33 @@ import { DeleteAccountDialog } from './DeleteAccountDialog';
 import { MyReviewsSection } from './MyReviewsSection';
 import { ProfilePhoto } from './ProfilePhoto';
 
+/**
+ * Problem with a phone typed in the profile, or null when it is fine.
+ *
+ * Any country is accepted, as the international standard writes it: an
+ * optional "+", the code of the country and up to 15 digits in all. A
+ * 19-digit number was saved without a word (QA de casos de borde, N09).
+ */
+export function phoneProblem(value: string): string | null {
+  const text = value.trim();
+
+  if (text.length === 0) {
+    return null;
+  }
+
+  if (!/^\+?[\d\s().-]+$/.test(text)) {
+    return 'Teléfono inválido: usa solo números, con el código del país.';
+  }
+
+  const digits = text.replace(/\D/g, '').length;
+
+  if (digits < 8 || digits > 15) {
+    return 'Teléfono inválido: debe tener entre 8 y 15 dígitos, con el código del país.';
+  }
+
+  return null;
+}
+
 export function ProfilePage() {
   const navigate = useNavigate();
   const { activeRole, setActiveRole, logout, tokens } = useSession();
@@ -29,6 +56,7 @@ export function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [phoneTouched, setPhoneTouched] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -59,13 +87,22 @@ export function ProfilePage() {
     setEditName(profile.name);
     setEditLastName(profile.lastName);
     setEditPhone(profile.phone ?? '');
+    setPhoneTouched(false);
     setSaveError(null);
     setNotice(null);
     setIsEditing(true);
   };
 
+  const phoneError = phoneProblem(editPhone);
+
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPhoneTouched(true);
+
+    if (phoneError !== null) {
+      return;
+    }
+
     setSaving(true);
     setSaveError(null);
     setNotice(null);
@@ -111,7 +148,7 @@ export function ProfilePage() {
       <h1 className="sr-only">Perfil</h1>
 
       {notice !== null ? (
-        <div className="mb-6 rounded-container border border-success/30 bg-success-surface p-4 text-sm font-semibold text-success">
+        <div role="status" className="mb-6 rounded-container border border-success/30 bg-success-surface p-4 text-sm font-semibold text-success">
           {notice}
         </div>
       ) : null}
@@ -182,7 +219,7 @@ export function ProfilePage() {
                 </div>
               ) : null}
 
-              <form onSubmit={handleSaveEdit} className="grid max-w-xl gap-4">
+              <form noValidate onSubmit={handleSaveEdit} className="grid max-w-xl gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="profile-name" className="text-sm font-semibold text-foreground">
                     Nombre
@@ -218,10 +255,26 @@ export function ProfilePage() {
                   <input
                     id="profile-phone"
                     type="tel"
+                    inputMode="tel"
+                    placeholder="+56 9 1234 5678"
                     value={editPhone}
+                    aria-invalid={phoneTouched && phoneError !== null}
+                    aria-describedby={phoneTouched && phoneError !== null ? 'profile-phone-error' : undefined}
                     onChange={(e) => setEditPhone(e.target.value)}
-                    className="h-10 rounded-control border border-border bg-canvas px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                    onBlur={() => setPhoneTouched(true)}
+                    className={`h-10 rounded-control border bg-canvas px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary ${
+                      phoneTouched && phoneError !== null ? 'border-destructive' : 'border-border'
+                    }`}
                   />
+                  {phoneTouched && phoneError !== null ? (
+                    <p id="profile-phone-error" role="alert" className="text-xs font-semibold text-destructive">
+                      {phoneError}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-foreground-muted">
+                      Con el código del país, por ejemplo +56 para Chile.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3 pt-2">
