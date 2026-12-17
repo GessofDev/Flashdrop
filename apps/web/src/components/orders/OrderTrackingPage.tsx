@@ -8,7 +8,7 @@ import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { RefreshFailedNotice } from '@/components/errors/RefreshFailedNotice';
 import { Skeleton } from '@/components/ui';
 import { isCancellableByCustomer, isClosedOrderStatus, isDeliveredStatus } from '@/lib/orderStatus';
-import { useSilentRefresh } from '@/lib/useSilentRefresh';
+import { CUSTOMER_REFRESH_INTERVAL_MS, useSilentRefresh } from '@/lib/useSilentRefresh';
 
 import { CancelOrderControl } from './CancelOrderControl';
 import { CourierCard } from './CourierCard';
@@ -115,6 +115,7 @@ export function OrderTrackingPage() {
     readOrder,
     applyOrder,
     state.order !== null && !isClosedOrderStatus(state.order.status),
+    CUSTOMER_REFRESH_INTERVAL_MS,
   );
 
   const order = state.order;

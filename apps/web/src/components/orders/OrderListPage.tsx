@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { asApiError, ordersApi } from '@/api';
 import type { ApiError, OrderListItem } from '@/api';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Skeleton } from '@/components/ui';
+import { CUSTOMER_REFRESH_INTERVAL_MS, useSilentRefresh } from '@/lib/useSilentRefresh';
 
 import { OrderListCard } from './OrderListCard';
 
@@ -21,7 +22,8 @@ interface OrdersState {
  *
  * The screen lists the orders the backend answers with: the code, the
  * restaurant, the status, the total and the date. Every order links to its
- * tracking.
+ * tracking. The list reads again on its own, so a store that moves an order
+ * shows without a reload (QA de casos de borde, N05).
  */
 export function OrderListPage() {
   const [state, setState] = useState<OrdersState>({ orders: [], error: null, loading: true });
@@ -48,6 +50,18 @@ export function OrderListPage() {
       active = false;
     };
   }, []);
+
+  const readOrders = useCallback(() => ordersApi.listOrders('client'), []);
+  const applyOrders = useCallback((orders: OrderListItem[]) => {
+    setState({ orders, error: null, loading: false });
+  }, []);
+
+  useSilentRefresh(
+    readOrders,
+    applyOrders,
+    !state.loading && state.error === null,
+    CUSTOMER_REFRESH_INTERVAL_MS,
+  );
 
   return (
     <div className="mx-auto w-full max-w-app px-4 py-6 md:px-8">

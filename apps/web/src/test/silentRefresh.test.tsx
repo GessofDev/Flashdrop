@@ -10,7 +10,9 @@ import type { RecordedCall } from './support/fetchMock';
 import {
   ORDER_DETAIL,
   ORDER_ID,
+  ORDER_LIST,
   orderDetailResponse,
+  orderListResponse,
   orderPaymentResponse,
 } from './support/ordersMock';
 import { renderApp, signIn } from './support/renderApp';
@@ -91,6 +93,57 @@ describe('silent refresh', () => {
       await nextTurn();
 
       await waitFor(() => expect(screen.queryByText(NOTICE)).not.toBeInTheDocument());
+    });
+  });
+
+  describe('orders of the customer (QA de casos de borde, N05 and M04)', () => {
+    beforeEach(() => signIn({ activeRole: 'CLIENTE' }));
+
+    it('shows the new status of an order without a reload', async () => {
+      const list = { status: 'Nuevo pedido' };
+      mockFetch(() =>
+        orderListResponse([{ ...ORDER_LIST[0], status: list.status }, ORDER_LIST[1]]),
+      );
+      renderApp('/pedidos');
+
+      expect(await screen.findByText('FD-42', { exact: false })).toBeInTheDocument();
+
+      list.status = 'Preparando';
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+
+      await waitFor(() => expect(screen.getAllByText('Preparando').length).toBeGreaterThan(0));
+    });
+
+    it('reads the order again as soon as the customer comes back to the tab', async () => {
+      const fetchMock = mockFetch((call: RecordedCall) =>
+        call.url.includes('/payments')
+          ? orderPaymentResponse()
+          : orderDetailResponse({ ...ORDER_DETAIL, status: 'Preparando' }),
+      );
+      renderApp(`/pedidos/${ORDER_ID}`);
+
+      await screen.findByText('Estado del pedido');
+      // The order is on screen once its payment was read.
+      await waitFor(() =>
+        expect(fetchMock.calls.some((call) => call.url.endsWith('/payments'))).toBe(true),
+      );
+      const before = fetchMock.calls.filter((call) => call.url === `/api/orders/${ORDER_ID}`).length;
+
+      // jsdom is not a visible document: pretend the tab came to the front.
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'visible',
+      });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      Reflect.deleteProperty(document, 'visibilityState');
+
+      await waitFor(() =>
+        expect(
+          fetchMock.calls.filter((call) => call.url === `/api/orders/${ORDER_ID}`).length,
+        ).toBeGreaterThan(before),
+      );
     });
   });
 
