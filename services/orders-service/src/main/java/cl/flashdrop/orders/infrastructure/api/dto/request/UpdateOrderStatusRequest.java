@@ -21,7 +21,7 @@ public class UpdateOrderStatusRequest {
      * Motivo al rechazar. Opcional mientras haya APK instaladas que no lo envian.
      * SIN_STOCK, LOCAL_CERRADO, ALTA_DEMANDA, FUERA_COBERTURA u OTRO.
      */
-    @Size(max = 40, message = "El motivo no es valido")
+    @Size(max = 40, message = "El motivo no es válido")
     private String reasonCode;
 
     /** Detalle del motivo; obligatorio cuando es OTRO. */

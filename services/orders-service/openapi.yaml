@@ -2293,7 +2293,7 @@ components:
           enum: [VALIDATION_ERROR, LOCKED]
         message:
           type: string
-          example: Codigo incorrecto
+          example: Código incorrecto
         remainingAttempts:
           type: integer
           example: 2

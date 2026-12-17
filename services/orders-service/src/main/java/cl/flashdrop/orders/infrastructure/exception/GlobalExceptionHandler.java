@@ -23,6 +23,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.text.Normalizer;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
@@ -45,10 +46,13 @@ public class GlobalExceptionHandler {
         // Mapeo dinámico de estados HTTP para coincidir con las reglas de negocio existentes.
         // Comparación case-insensitive: los mensajes de dominio no siguen una convención de
         // capitalización fija (ej. "Ya tienes..." vs. "ya fueron tomados...").
-        String lowerMsg = msg.toLowerCase(Locale.ROOT);
+        // Sin tildes: los mensajes públicos llevan tildes ("están", "tomó") y el mapeo no debe
+        // depender de ellas.
+        String lowerMsg = withoutAccents(msg).toLowerCase(Locale.ROOT);
         HttpStatus status = HttpStatus.BAD_REQUEST;
         if (lowerMsg.contains("no encontrado") || lowerMsg.contains("no existen")
-                || lowerMsg.contains("no disponibles") || lowerMsg.contains("no estan disponibles")) {
+                || lowerMsg.contains("no disponibles") || lowerMsg.contains("no estan disponibles")
+                || lowerMsg.startsWith("ya no esta disponible")) {
             status = HttpStatus.NOT_FOUND;
         } else if (lowerMsg.contains("perfil de repartidor")) {
             status = HttpStatus.FORBIDDEN;
@@ -58,6 +62,10 @@ public class GlobalExceptionHandler {
         }
 
         return build(status, publicMessage(msg));
+    }
+
+    private static String withoutAccents(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
 
     private static final String STATE_CONFLICT_PREFIX = "Transicion de estado no permitida";

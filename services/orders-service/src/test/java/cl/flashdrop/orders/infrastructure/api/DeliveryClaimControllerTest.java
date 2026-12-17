@@ -181,7 +181,7 @@ class DeliveryClaimControllerTest {
                 }
                 """;
 
-        doThrow(new OrderDomainException("Ya tienes pedidos en ruta. Termina tu ruta antes de tomar mas pedidos"))
+        doThrow(new OrderDomainException("Ya tienes pedidos en ruta. Termina tu ruta antes de tomar más pedidos"))
                 .when(claimDeliveryOrdersUseCase).execute(any(), anyList());
 
         mockMvc.perform(post("/api/internal/orders/claim")
@@ -191,7 +191,7 @@ class DeliveryClaimControllerTest {
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("CONFLICT"))
                 .andExpect(jsonPath("$.message")
-                        .value("Ya tienes pedidos en ruta. Termina tu ruta antes de tomar mas pedidos"));
+                        .value("Ya tienes pedidos en ruta. Termina tu ruta antes de tomar más pedidos"));
     }
 
     @Test

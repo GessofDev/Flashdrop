@@ -93,7 +93,7 @@ public class SupportTicket {
      */
     public void onUserMessage(OffsetDateTime now, Duration reopenWindow) {
         switch (status) {
-            case CERRADO -> throw new TicketConflictException("El reporte esta cerrado. Crea un reporte nuevo.");
+            case CERRADO -> throw new TicketConflictException("El reporte está cerrado. Crea un reporte nuevo.");
             case RESUELTO -> {
                 if (resolvedAt == null || resolvedAt.plus(reopenWindow).isBefore(now)) {
                     throw new TicketConflictException("El plazo para responder este reporte vencio. Crea un reporte nuevo.");
@@ -136,7 +136,7 @@ public class SupportTicket {
             throw new TicketConflictException("Otro agente modifico este reporte. Vuelve a cargarlo.");
         }
         if (status == TicketStatus.CERRADO) {
-            throw new TicketConflictException("El reporte esta cerrado");
+            throw new TicketConflictException("El reporte está cerrado");
         }
         if (newPriority != null) {
             priority = newPriority;

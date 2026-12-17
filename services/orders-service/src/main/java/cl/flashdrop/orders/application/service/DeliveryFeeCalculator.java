@@ -51,10 +51,10 @@ public class DeliveryFeeCalculator {
             throw new OrderDomainException("La latitud y la longitud del destino deben enviarse juntas");
         }
         if (destinationLatitude == null) {
-            throw new OrderDomainException("Selecciona una direccion con ubicacion para validar la cobertura");
+            throw new OrderDomainException("Selecciona una dirección con ubicación para validar la cobertura");
         }
         if (restaurant == null || restaurant.getLatitude() == null || restaurant.getLongitude() == null) {
-            throw new OrderDomainException("El local no tiene ubicacion configurada: no se puede calcular el envio");
+            throw new OrderDomainException("El local no tiene ubicación configurada: no se puede calcular el envío");
         }
         validateCoordinates(destinationLatitude, destinationLongitude);
         BigDecimal radius = restaurant.getDeliveryRadiusKm();
@@ -65,7 +65,7 @@ public class DeliveryFeeCalculator {
         BigDecimal km = distances.kmBetween(restaurant.getLatitude(), restaurant.getLongitude(),
                 destinationLatitude, destinationLongitude);
         if (km.compareTo(radius) > 0) {
-            throw new OrderDomainException("El local no realiza entregas en esta direccion: fuera de su radio de despacho");
+            throw new OrderDomainException("El local no realiza entregas en esta dirección: está fuera de su radio de despacho");
         }
         DeliveryTariff tariff = tariffs.find();
         if (tariff.isEmpty()) {

@@ -268,10 +268,10 @@ public class OrderController {
         return switch (result.outcome()) {
             case DELIVERED -> ResponseEntity.ok(ApiResponse.success("Pedido entregado"));
             case WRONG_CODE -> codeError(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_ERROR",
-                    "Codigo incorrecto. " + attemptsLeft(result.remainingAttempts()),
+                    "Código incorrecto. " + attemptsLeft(result.remainingAttempts()),
                     result.remainingAttempts(), false);
             case CODE_RENEWED -> codeError(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_ERROR",
-                    "Codigo incorrecto. Se agotaron los intentos: se genero un codigo nuevo para el cliente. "
+                    "Código incorrecto. Se agotaron los intentos: se generó un código nuevo para el cliente. "
                             + attemptsLeft(result.remainingAttempts()),
                     result.remainingAttempts(), true);
             case LOCKED -> codeError(HttpStatus.LOCKED, "LOCKED",

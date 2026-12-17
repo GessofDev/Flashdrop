@@ -136,7 +136,7 @@ class ClaimDeliveryOrdersUseCaseTest {
         OrderDomainException ex = assertThrows(OrderDomainException.class,
                 () -> useCase.execute(USER_ID, List.of(orderId)));
 
-        assertEquals("Uno o mas pedidos ya fueron tomados por otro repartidor", ex.getMessage());
+        assertEquals("Uno o más pedidos ya fueron tomados por otro repartidor", ex.getMessage());
         verify(orderRepository, never()).claimOrders(anyList(), any());
     }
 
@@ -181,7 +181,7 @@ class ClaimDeliveryOrdersUseCaseTest {
         OrderDomainException ex = assertThrows(OrderDomainException.class,
                 () -> useCase.execute(USER_ID, List.of(UUID.randomUUID())));
 
-        assertEquals("Ya tienes pedidos en ruta. Termina tu ruta antes de tomar mas pedidos", ex.getMessage());
+        assertEquals("Ya tienes pedidos en ruta. Termina tu ruta antes de tomar más pedidos", ex.getMessage());
         verify(orderRepository, never()).claimOrders(anyList(), any());
     }
 
@@ -215,7 +215,7 @@ class ClaimDeliveryOrdersUseCaseTest {
         OrderDomainException ex = assertThrows(OrderDomainException.class,
                 () -> useCase.execute(USER_ID, List.of(orderId)));
 
-        assertEquals("Uno o mas pedidos ya no estan disponibles", ex.getMessage());
+        assertEquals("Uno o más pedidos ya no están disponibles", ex.getMessage());
     }
 
     @Test
@@ -234,7 +234,7 @@ class ClaimDeliveryOrdersUseCaseTest {
         OrderDomainException ex = assertThrows(OrderDomainException.class,
                 () -> useCase.execute(USER_ID, List.of(orderId)));
 
-        assertEquals("Uno o mas pedidos ya fueron tomados por otro repartidor", ex.getMessage());
+        assertEquals("Uno o más pedidos ya fueron tomados por otro repartidor", ex.getMessage());
     }
 
     @Test
