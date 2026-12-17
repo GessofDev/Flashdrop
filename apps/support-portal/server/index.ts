@@ -8,6 +8,7 @@ import { createServer as createHttpServer } from "node:http";
 import { installHttpSecurity, allowedHostsFromEnv, trustedProxiesFromEnv, consumeRate, ratePrincipal, matchesSecret, withScriptNonce } from "./security.ts";
 import { generateTotpSecret, totpRequiredFor, totpRolesFromEnv, totpUri, verifyTotp } from "./totp.ts";
 import { projectSnapshot } from "./projection.ts";
+import { requestIdMiddleware, logWithReference } from "./request-context.ts";
 import { openDatabase } from "./database.ts";
 import {
   ApiError,
@@ -28,7 +29,7 @@ import {
 } from "../src/v1/model.ts";
 
 export function createApp(
-  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; allowedHosts?: string[]; secureCookie?: boolean; trustedProxies?: string[]; totpRoles?: string[] } = {},
+  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; allowedHosts?: string[]; secureCookie?: boolean; trustedProxies?: string[]; totpRoles?: string[]; devServer?: boolean } = {},
 ) {
   const now = options.now ?? Date.now;
   const setupToken = options.setupToken ?? randomBytes(32).toString("hex");
@@ -47,12 +48,15 @@ export function createApp(
   const ticketSync = flashdrop ? createTicketSync(flashdrop, ticketCache, now, flashdropConfig?.pageSize) : null;
   const app = express();
   app.disable("x-powered-by");
+  app.use(requestIdMiddleware);
   // Solo con HTTPS delante (nginx). Los navegadores igual envían la cookie segura a http://localhost,
   // así que el túnel SSH sigue sirviendo como acceso de emergencia.
   const secureCookie = options.secureCookie ?? process.env.FLASHDROP_COOKIE_SECURE === "true";
   const trustedProxies = options.trustedProxies ?? trustedProxiesFromEnv();
   const totpRoles = options.totpRoles ?? totpRolesFromEnv();
-  installHttpSecurity(app, options.allowedHosts ?? allowedHostsFromEnv(), { https: secureCookie });
+  // El websocket de recarga en caliente de Vite solo existe en desarrollo; en producción no se permite en la CSP.
+  const devServer = options.devServer ?? (process.env.NODE_ENV !== "production" && !process.argv.includes("--production"));
+  installHttpSecurity(app, options.allowedHosts ?? allowedHostsFromEnv(), { https: secureCookie, devSockets: devServer });
   app.use(["/api/setup","/api/login"], (req, _res, next) => {
     try { if(req.method==="POST") consumeRate(store,"auth-ip",ratePrincipal(req,trustedProxies),40,now()); next(); }
     catch(error) { next(error); }
@@ -419,6 +423,38 @@ export function createApp(
       next(error);
     }
   });
+  // Al abrir un reporte se trae la versión vigente desde FlashDrop. Si no responde, se muestra la copia local avisando.
+  app.get("/api/app-tickets/:id", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      const { client } = requireFlashdrop();
+      const id = parseTicketId(req.params.id);
+      try {
+        const ticket = await client.get(id);
+        ticketCache.upsert(ticket);
+        res.json({ ticket, stale: false });
+      } catch (error) {
+        const cached = ticketCache.find(id);
+        if (!cached || (error as { status?: number }).status === 404) throw error;
+        res.json({ ticket: cached, stale: true, reference: res.locals.requestId });
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+  // Pedido del reporte: datos, productos, totales, bitácora de reparto y reembolsos. Siempre en vivo, sin copia local.
+  app.get("/api/app-tickets/:id/order", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      const { client } = requireFlashdrop();
+      const ticket = ticketCache.find(parseTicketId(req.params.id));
+      requireThat(ticket, "Reporte no encontrado. Sincroniza y vuelve a intentar.", 404);
+      requireThat(ticket.orderId, "Este reporte no tiene un pedido asociado.", 404);
+      res.json(await client.order(ticket.orderId));
+    } catch (error) {
+      next(error);
+    }
+  });
   app.post("/api/app-tickets/sync", async (_req, res, next) => {
     try {
       ticketActor(res);
@@ -476,7 +512,7 @@ export function createApp(
   app.use(
     (
       error: Error & { type?: string },
-      _req: express.Request,
+      req: express.Request,
       res: express.Response,
       _next: express.NextFunction,
     ) => {
@@ -486,7 +522,9 @@ export function createApp(
           : error.type === "entity.too.large" ? 413 : error.type === "entity.parse.failed"
             ? 400
             : 500;
-      if (status === 500) console.error(error.message);
+      // Desde 500 se entrega el código de referencia para escalar a desarrollo; el detalle queda solo en el log.
+      const reference = status >= 500 ? (res.locals.requestId as string | undefined) : undefined;
+      if (status === 500) logWithReference(req.method + " " + req.path + ": " + (error.stack ?? error.message), reference);
       res
         .status(status)
         .json({
@@ -494,6 +532,7 @@ export function createApp(
             status === 500
               ? "No se pudo completar la operación."
               : error.message,
+          ...(reference ? { reference } : {}),
         });
     },
   );

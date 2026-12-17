@@ -2,6 +2,7 @@
 // La clave interna vive solo en este servidor: el navegador nunca la ve.
 import type { DatabaseSync } from "node:sqlite";
 import { ApiError, requireThat, text } from "./validation.ts";
+import { currentRequestId, logWithReference } from "./request-context.ts";
 
 export const TICKET_STATUSES = ["ABIERTO", "EN_ATENCION", "ESPERANDO_USUARIO", "RESUELTO", "CERRADO"] as const;
 export const TICKET_PRIORITIES = ["ALTA", "MEDIA", "BAJA"] as const;
@@ -38,6 +39,21 @@ export interface AppTicket {
   closedAt: string | null;
   version: number;
   messages: AppTicketMessage[];
+}
+export interface SupportOrder {
+  id: number; code: string; status: string; receptionMode: string | null;
+  createdAt: string; acceptedAt: string | null; cancelledAt: string | null;
+  cancelReason: string | null; cancelReasonText: string | null;
+  address: string | null; commune: string | null;
+  restaurantId: number | null; restaurantName: string | null;
+  clientId: number | null; clientName: string | null; courierId: number | null;
+  subtotal: number | null; deliveryFee: number | null; total: number | null;
+  items: { name: string; quantity: number; unitPrice: number | null; lineTotal: number | null }[];
+  deliveryEvents: {
+    type: string; state: string; actorRole: string | null; reason: string | null;
+    previousStatus: string | null; resultingStatus: string | null; createdAt: string | null;
+  }[];
+  refunds: { type: string; amount: number | null; reason: string | null; status: string; createdAt: string | null }[];
 }
 interface SyncPage {
   tickets: AppTicket[];
@@ -83,6 +99,8 @@ function isTicket(value: unknown): value is AppTicket {
 export function createFlashdropClient(config: FlashdropConfig) {
   async function call<T>(path: string, method = "GET", body?: unknown, actor?: string): Promise<T> {
     let response: Response;
+    const requestId = currentRequestId();
+    const where = method + " " + path.split("?")[0];
     try {
       response = await fetch(config.baseUrl + path, {
         method,
@@ -91,15 +109,20 @@ export function createFlashdropClient(config: FlashdropConfig) {
           "X-Internal-Api-Key": config.apiKey,
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
           ...(actor ? { "X-Support-Actor": actor } : {}),
+          ...(requestId ? { "X-Request-Id": requestId } : {}),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(config.timeoutMs ?? 8000),
       });
-    } catch {
+    } catch (cause) {
+      logWithReference("FlashDrop " + where + " sin respuesta: " + (cause as Error).message);
       throw new ApiError(502, "FlashDrop no responde. Intenta de nuevo en unos segundos.");
     }
     const payload = (await response.json().catch(() => null)) as { message?: string } | null;
     if (!response.ok) {
+      // El detalle va solo al log del portal; al navegador le llega un mensaje genérico y el código de referencia.
+      if (response.status >= 500 || response.status === 401 || response.status === 403)
+        logWithReference("FlashDrop " + where + " respondió " + response.status + ": " + String(payload?.message ?? "sin detalle").slice(0, 300));
       // 401/403: la clave interna no coincide; no se reenvía al agente como error suyo.
       if (response.status === 401 || response.status === 403)
         throw new ApiError(502, "El portal no está autorizado en FlashDrop. Revisa la clave interna.");
@@ -133,9 +156,54 @@ export function createFlashdropClient(config: FlashdropConfig) {
       requireThat(isTicket(ticket), "Respuesta de FlashDrop inválida.", 502);
       return ticket;
     },
+    async order(orderId: number) {
+      const raw = await call<unknown>("/api/internal/support/orders/" + encodeURIComponent(String(orderId)));
+      const order = toSupportOrder(raw);
+      if (!order) logWithReference("FlashDrop devolvió un detalle de pedido con formato inesperado (pedido " + orderId + ").");
+      requireThat(order, "Respuesta de FlashDrop inválida.", 502);
+      return order;
+    },
   };
 }
 export type FlashdropClient = ReturnType<typeof createFlashdropClient>;
+
+// Detalle del pedido para el ticket (GET /api/internal/support/orders/{id} de orders-service).
+// Se copia solo lo que el portal muestra: si orders agrega campos, no pasan al navegador sin revisarlos.
+const str = (value: unknown) => (typeof value === "string" && value.length <= 2000 ? value : null);
+const int = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : null);
+/** Montos en CLP. Jackson puede serializar BigDecimal como número o como texto. */
+const money = (value: unknown) => {
+  const parsed = typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value;
+  return typeof parsed === "number" && Number.isFinite(parsed) ? Math.round(parsed) : null;
+};
+const list = (value: unknown, max = 200) => (Array.isArray(value) ? value.slice(0, max) : []);
+
+export function toSupportOrder(value: unknown): SupportOrder | null {
+  const raw = value as Record<string, unknown> | null;
+  if (!raw || typeof raw !== "object" || int(raw.id) === null || !str(raw.code) || !str(raw.status) || !str(raw.createdAt)) return null;
+  return {
+    id: int(raw.id)!, code: str(raw.code)!, status: str(raw.status)!, receptionMode: str(raw.receptionMode),
+    createdAt: str(raw.createdAt)!, acceptedAt: str(raw.acceptedAt), cancelledAt: str(raw.cancelledAt),
+    cancelReason: str(raw.cancelReason), cancelReasonText: str(raw.cancelReasonText),
+    address: str(raw.address), commune: str(raw.commune),
+    restaurantId: int(raw.restaurantId), restaurantName: str(raw.restaurantName),
+    clientId: int(raw.clientId), clientName: str(raw.clientName), courierId: int(raw.courierId),
+    subtotal: money(raw.subtotal), deliveryFee: money(raw.deliveryFee), total: money(raw.total),
+    items: list(raw.items).map((item: Record<string, unknown>) => ({
+      name: str(item?.name) ?? "Producto", quantity: int(item?.quantity) ?? 0,
+      unitPrice: money(item?.unitPrice), lineTotal: money(item?.lineTotal),
+    })),
+    deliveryEvents: list(raw.deliveryEvents).map((event: Record<string, unknown>) => ({
+      type: str(event?.type) ?? "DESCONOCIDO", state: str(event?.state) ?? "DESCONOCIDO", actorRole: str(event?.actorRole),
+      reason: str(event?.reason), previousStatus: str(event?.previousStatus), resultingStatus: str(event?.resultingStatus),
+      createdAt: str(event?.createdAt),
+    })),
+    refunds: list(raw.refunds).map((refund: Record<string, unknown>) => ({
+      type: str(refund?.type) ?? "TOTAL", amount: money(refund?.amount), reason: str(refund?.reason),
+      status: str(refund?.status) ?? "PENDIENTE", createdAt: str(refund?.createdAt),
+    })),
+  };
+}
 
 /** Copia local de los reportes para listar rápido aunque FlashDrop esté lento o caído. */
 export function createTicketCache(db: DatabaseSync) {

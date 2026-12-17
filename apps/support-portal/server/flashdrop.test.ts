@@ -25,12 +25,24 @@ function ticket(id: number, overrides: Partial<AppTicket> = {}): AppTicket {
 /** orders-service falso: guarda lo que recibe y responde como el real. */
 async function fakeOrders(t: test.TestContext) {
   const tickets = new Map<number, AppTicket>([[1, ticket(1)], [2, ticket(2)], [3, ticket(3)]]);
-  const calls: { method: string; path: string; key?: string; actor?: string; body?: unknown }[] = [];
+  const calls: { method: string; path: string; key?: string; actor?: string; requestId?: string; body?: unknown }[] = [];
+  // Detalle de pedido como lo entrega orders-service (con campos que el portal no debe reenviar).
+  const orders = new Map<number, Record<string, unknown>>([[41, {
+    id: 41, code: "FD-41", status: "Cancelado", receptionMode: "SEGURO", deliveryCode: "4321",
+    createdAt: "2026-12-11T15:00:00Z", acceptedAt: "2026-12-11T15:02:00Z", cancelledAt: "2026-12-11T15:40:00Z",
+    cancelReason: "ANULADO_TRAS_RETIRO", cancelReasonText: null, address: "Av. Siempre Viva 123", commune: "Ñuñoa",
+    restaurantId: 9, restaurantName: "Sushi Prueba", clientId: 7, clientName: "Cliente P.", courierId: 3,
+    subtotal: 12000.0, deliveryFee: 2000.0, total: 14000.0,
+    items: [{ productId: 5, name: "Roll", quantity: 2, unitPrice: 6000.0, lineTotal: 12000.0 }],
+    deliveryEvents: [{ id: 1, type: "CANCEL_AFTER_PICKUP", state: "SUCCEEDED", actorRole: "REPARTIDOR", reason: "Accidente",
+      previousStatus: "En camino", resultingStatus: "Cancelado", createdAt: "2026-12-11T15:39:00Z" }],
+    refunds: [{ id: 1, type: "TOTAL", amount: 14000.0, reason: "F17", status: "HECHO", createdAt: "2026-12-11T15:41:00Z" }],
+  }]]);
   let failWith: number | null = null;
   const app = express();
   app.use(express.json());
   app.use((req, res, next) => {
-    calls.push({ method: req.method, path: req.originalUrl, key: req.get("X-Internal-Api-Key"), actor: req.get("X-Support-Actor"), body: req.body });
+    calls.push({ method: req.method, path: req.originalUrl, key: req.get("X-Internal-Api-Key"), actor: req.get("X-Support-Actor"), requestId: req.get("X-Request-Id"), body: req.body });
     if (req.get("X-Internal-Api-Key") !== API_KEY) return void res.status(403).json({ message: "forbidden" });
     if (failWith) return void res.status(failWith).json({ message: "falla simulada " + failWith });
     next();
@@ -53,6 +65,11 @@ async function fakeOrders(t: test.TestContext) {
   app.get("/api/internal/support/tickets/:id", (req, res) => {
     const item = tickets.get(Number(req.params.id));
     if (!item) return void res.status(404).json({ message: "No existe" });
+    res.json(item);
+  });
+  app.get("/api/internal/support/orders/:id", (req, res) => {
+    const item = orders.get(Number(req.params.id));
+    if (!item) return void res.status(404).json({ message: "Pedido no encontrado" });
     res.json(item);
   });
   app.post("/api/internal/support/tickets/:id/messages", (req, res) => {
@@ -80,7 +97,7 @@ async function fakeOrders(t: test.TestContext) {
   t.after(() => new Promise<void>((done) => server.close(() => done())));
   const address = server.address() as { port: number };
   return {
-    url: "http://127.0.0.1:" + address.port, tickets, calls,
+    url: "http://127.0.0.1:" + address.port, tickets, orders, calls,
     fail(status: number | null) { failWith = status; },
   };
 }
@@ -106,7 +123,7 @@ async function portal(t: test.TestContext, flashdrop: { baseUrl: string; apiKey:
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    return { status: response.status, data: await response.json(), cookie: response.headers.get("set-cookie")?.split(";")[0] };
+    return { status: response.status, data: await response.json(), cookie: response.headers.get("set-cookie")?.split(";")[0], requestId: response.headers.get("x-request-id") };
   }
   const setup = await call("/api/setup", "POST", { setupToken, name: "QA Admin", email: "admin@qa.test", password });
   assert.equal(setup.status, 201);
@@ -259,4 +276,88 @@ test("El texto acepta mayúsculas, tildes y saltos de línea, y rechaza marcas y
     assert.throws(() => supportText("hola" + String.fromCharCode(code) + "chao", "Respuesta", 2), /caracteres de control/, "código " + code);
   }
   assert.throws(() => supportText("<b>hola</b>", "Respuesta", 2), /< >/);
+});
+
+test("Al abrir un reporte se trae la versión vigente de FlashDrop y se actualiza la copia local", async (t) => {
+  const orders = await fakeOrders(t);
+  const p = await portal(t, { baseUrl: orders.url, apiKey: API_KEY });
+  await p.call("/api/app-tickets/sync", "POST", {}, p.admin);
+  // El usuario escribió después de la última sincronización: abrir el reporte lo trae sin esperar al próximo ciclo.
+  const current = orders.tickets.get(1)!;
+  orders.tickets.set(1, { ...current, version: 3, messages: [{ id: 9, authorType: "USUARIO", author: null, body: "¿Alguna novedad?", createdAt: "2026-12-11T14:00:00Z" }] });
+  const opened = await p.call("/api/app-tickets/1", "GET", undefined, p.admin);
+  assert.equal(opened.status, 200, JSON.stringify(opened.data));
+  assert.equal(opened.data.stale, false);
+  assert.equal(opened.data.ticket.version, 3);
+  const cached = (await p.call("/api/app-tickets", "GET", undefined, p.admin)).data.tickets.find((item: AppTicket) => item.id === 1);
+  assert.equal(cached.messages[0].body, "¿Alguna novedad?");
+
+  // Si FlashDrop no responde, se muestra la copia guardada avisando, con el código para escalar.
+  orders.fail(500);
+  const errors = t.mock.method(console, "error", () => undefined);
+  const stale = await p.call("/api/app-tickets/1", "GET", undefined, p.admin);
+  assert.equal(stale.status, 200);
+  assert.equal(stale.data.stale, true);
+  assert.equal(stale.data.ticket.version, 3);
+  assert.equal(stale.data.reference, stale.requestId);
+  assert.ok(errors.mock.calls.some((call) => String(call.arguments[0]).includes("[ref " + stale.requestId + "]")));
+  // Un reporte que no está en la copia local no se inventa.
+  assert.equal((await p.call("/api/app-tickets/99", "GET", undefined, p.admin)).status, 502);
+});
+
+test("El pedido del reporte llega completo, sin el código de entrega ni campos desconocidos", async (t) => {
+  const orders = await fakeOrders(t);
+  const p = await portal(t, { baseUrl: orders.url, apiKey: API_KEY });
+  orders.tickets.set(1, ticket(1, { orderId: 41, orderCode: "FD-41" }));
+  orders.tickets.set(2, ticket(2, { orderId: null, orderCode: null }));
+  orders.tickets.set(3, ticket(3, { orderId: 77, orderCode: "FD-77" }));
+  const agent = await p.userWithRole("atencion");
+  await p.call("/api/app-tickets/sync", "POST", {}, agent);
+
+  const detail = await p.call("/api/app-tickets/1/order", "GET", undefined, agent);
+  assert.equal(detail.status, 200, JSON.stringify(detail.data));
+  assert.equal(detail.data.code, "FD-41");
+  assert.equal(detail.data.total, 14000);
+  assert.equal(detail.data.deliveryEvents[0].reason, "Accidente");
+  assert.equal(detail.data.refunds[0].reason, "F17");
+  assert.doesNotMatch(JSON.stringify(detail.data), /deliveryCode|4321|productId/);
+  // El código de la solicitud viaja a orders-service para cruzar los logs de ambos lados.
+  const call = orders.calls.find((item) => item.path === "/api/internal/support/orders/41")!;
+  assert.equal(call.key, API_KEY);
+  assert.equal(call.requestId, detail.requestId);
+  assert.match(detail.requestId ?? "", /^[0-9A-F]{10}$/);
+
+  const noOrder = await p.call("/api/app-tickets/2/order", "GET", undefined, agent);
+  assert.equal(noOrder.status, 404);
+  assert.match(noOrder.data.error, /no tiene un pedido/);
+  const missing = await p.call("/api/app-tickets/3/order", "GET", undefined, agent);
+  assert.equal(missing.status, 404);
+  assert.match(missing.data.error, /Pedido no encontrado/);
+  assert.equal((await p.call("/api/app-tickets/50/order", "GET", undefined, agent)).status, 404);
+
+  const finance = await p.userWithRole("finanzas");
+  assert.equal((await p.call("/api/app-tickets/1/order", "GET", undefined, finance)).status, 403);
+  assert.equal((await p.call("/api/app-tickets/1", "GET", undefined, finance)).status, 403);
+});
+
+test("Una falla de FlashDrop entrega un código de referencia que también queda en el log", async (t) => {
+  const orders = await fakeOrders(t);
+  const p = await portal(t, { baseUrl: orders.url, apiKey: API_KEY });
+  orders.tickets.set(1, ticket(1, { orderId: 41, orderCode: "FD-41" }));
+  await p.call("/api/app-tickets/sync", "POST", {}, p.admin);
+  const errors = t.mock.method(console, "error", () => undefined);
+  orders.fail(500);
+  const failed = await p.call("/api/app-tickets/1/order", "GET", undefined, p.admin);
+  assert.equal(failed.status, 502);
+  assert.equal(failed.data.reference, failed.requestId);
+  assert.doesNotMatch(JSON.stringify(failed.data), /falla simulada/);
+  const logged = errors.mock.calls.map((call) => String(call.arguments[0])).find((line) => line.includes("[ref " + failed.requestId + "]"));
+  assert.ok(logged, "el log debe tener el código");
+  assert.match(logged!, /GET \/api\/internal\/support\/orders\/41 respondió 500: falla simulada 500/);
+
+  // Los errores del ejecutivo (4xx) no llevan código: no hay nada que escalar.
+  orders.fail(null);
+  const invalid = await p.call("/api/app-tickets/1/messages", "POST", { body: "<b>x</b>" }, p.admin);
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.data.reference, undefined);
 });

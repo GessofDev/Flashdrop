@@ -18,8 +18,8 @@ ALLOWED_HOSTS="${FLASHDROP_ALLOWED_HOSTS:-}"
 # en FLASHDROP_ALLOWED_HOSTS. El proxy de confianza se detecta solo (puerta de enlace de la red del stack).
 COOKIE_SECURE="${FLASHDROP_COOKIE_SECURE:-false}"
 TRUSTED_PROXIES="${FLASHDROP_TRUSTED_PROXIES:-}"
-# Perfiles que deben usar 2FA. Por defecto Administración; "*" = todos; vacío (FLASHDROP_TOTP_ROLES=) = ninguno.
-TOTP_ROLES="${FLASHDROP_TOTP_ROLES-admin}"
+# Perfiles que deben usar 2FA. Por defecto todos ("*"); "admin,supervision" = solo esos; vacío (FLASHDROP_TOTP_ROLES=) = ninguno.
+TOTP_ROLES="${FLASHDROP_TOTP_ROLES-*}"
 DB_PATH=/var/lib/support-portal/flashdrop.sqlite
 
 require_tools

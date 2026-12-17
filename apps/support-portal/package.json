@@ -10,7 +10,7 @@
     "lint": "tsc --noEmit",
     "start": "node server/index.ts --production",
     "check": "tsc --noEmit",
-    "test": "node --test server/api.test.ts server/flashdrop.test.ts server/deploy.test.ts server/totp.test.ts"
+    "test": "node --test server/api.test.ts server/flashdrop.test.ts server/deploy.test.ts server/totp.test.ts server/orderStory.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

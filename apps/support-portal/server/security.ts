@@ -31,7 +31,7 @@ function normalizeIp(value: string) {
  * https: el portal está detrás de un proxy con HTTPS (nginx). Acepta el origen https:// del host
  * permitido y envía HSTS. El acceso por túnel (http://localhost) sigue funcionando; http:// en el dominio público se rechaza.
  */
-export function installHttpSecurity(app: Express, extraHosts: string[] = [], options: { https?: boolean } = {}) {
+export function installHttpSecurity(app: Express, extraHosts: string[] = [], options: { https?: boolean; devSockets?: boolean } = {}) {
   app.use((req, res, next) => {
     const nonce = randomBytes(18).toString("base64");
     res.locals.cspNonce = nonce;
@@ -46,7 +46,7 @@ export function installHttpSecurity(app: Express, extraHosts: string[] = [], opt
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data:",
-      "connect-src 'self' ws://127.0.0.1:" + port + " ws://localhost:" + port,
+      "connect-src 'self'" + (options.devSockets ? " ws://127.0.0.1:" + port + " ws://localhost:" + port : ""),
     ].join("; ");
     res.set({
       "Content-Security-Policy": policy,

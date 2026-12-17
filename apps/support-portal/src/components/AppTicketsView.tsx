@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Smartphone } from "lucide-react";
-import { request, RequestError } from "../v1/api";
+import { request } from "../v1/api";
+import type { SupportOrder } from "../../server/flashdrop";
+import { ErrorNotice, toShownError, type ShownError } from "./ErrorNotice";
+import { TicketOrderPanel, type OrderState } from "./TicketOrderPanel";
 
 // Reportes que los usuarios crean desde la app (orders-service). El servidor del portal hace de intermediario.
 type Status = "ABIERTO" | "EN_ATENCION" | "ESPERANDO_USUARIO" | "RESUELTO" | "CERRADO";
@@ -40,14 +43,18 @@ export function AppTicketsView({ me }: { me: string }) {
   const [reply, setReply] = useState("");
   const [summary, setSummary] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ShownError | null>(null);
+  const [order, setOrder] = useState<OrderState>({ status: "none" });
+  const [stale, setStale] = useState<ShownError | null>(null);
+  // Reporte abierto en este momento: las respuestas de uno anterior se descartan si el ejecutivo ya cambió de reporte.
+  const opened = useRef<number | null>(null);
 
   async function load() {
     const data = await request<Listing>("/api/app-tickets");
     setListing(data);
   }
   useEffect(() => {
-    load().catch((cause) => setError((cause as Error).message));
+    load().catch((cause) => setError(toShownError(cause)));
     const timer = setInterval(() => load().catch(() => undefined), 15000);
     return () => clearInterval(timer);
   }, []);
@@ -69,14 +76,43 @@ export function AppTicketsView({ me }: { me: string }) {
   }, [listing, onlyActive, query]);
   const selected = listing?.tickets.find((item) => item.id === selectedId) ?? null;
 
+  async function loadOrder(ticketId: number, orderId: number | null) {
+    if (!orderId) return setOrder({ status: "none" });
+    setOrder({ status: "loading" });
+    try {
+      const data = await request<SupportOrder>("/api/app-tickets/" + ticketId + "/order");
+      if (opened.current === ticketId) setOrder({ status: "ready", order: data });
+    } catch (cause) {
+      if (opened.current === ticketId) setOrder({ status: "error", error: toShownError(cause) });
+    }
+  }
+  /** Al abrir un reporte se trae su versión vigente desde FlashDrop y, si tiene pedido, el detalle del pedido. */
+  async function openTicket(item: Ticket) {
+    opened.current = item.id;
+    setSelectedId(item.id);
+    setReply("");
+    setSummary("");
+    setError(null);
+    setStale(null);
+    void loadOrder(item.id, item.orderId);
+    try {
+      const fresh = await request<{ ticket: Ticket; stale: boolean; reference?: string }>("/api/app-tickets/" + item.id);
+      if (opened.current !== item.id) return;
+      if (fresh.stale) setStale({ message: "FlashDrop no respondió: se muestra la última copia guardada.", reference: fresh.reference });
+      await load();
+    } catch (cause) {
+      if (opened.current === item.id) setError(toShownError(cause));
+    }
+  }
+
   async function run(work: () => Promise<unknown>, after?: () => void) {
     setBusy(true);
-    setError("");
+    setError(null);
     try {
       await work();
       after?.();
     } catch (cause) {
-      setError((cause as RequestError).message);
+      setError(toShownError(cause));
     } finally {
       // Tanto si funcionó como si hubo conflicto, la copia local ya quedó al día en el servidor.
       await load().catch(() => undefined);
@@ -86,7 +122,7 @@ export function AppTicketsView({ me }: { me: string }) {
   const change = (ticket: Ticket, values: Record<string, unknown>, after?: () => void) =>
     run(() => request("/api/app-tickets/" + ticket.id + "/changes", "POST", { version: ticket.version, ...values }), after);
 
-  if (!listing) return <div className="fd-loading">{error || "Cargando reportes de la app…"}</div>;
+  if (!listing) return error ? <ErrorNotice error={error} /> : <div className="fd-loading">Cargando reportes de la app…</div>;
   if (!listing.enabled)
     return (
       <div className="fd-empty">
@@ -110,12 +146,12 @@ export function AppTicketsView({ me }: { me: string }) {
         </button>
       </div>
       {listing.lastError && <div className="fd-error">No se pudo sincronizar: {listing.lastError}</div>}
-      {error && <div className="fd-error" role="alert">{error}</div>}
+      <ErrorNotice error={error} />
       <div className="fd-ticket-filters">
         <input
           className="fd-search"
           aria-label="Buscar reporte"
-          placeholder="Buscar por código, pedido, categoría o agente"
+          placeholder="Buscar por código, pedido, categoría o responsable"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -132,12 +168,7 @@ export function AppTicketsView({ me }: { me: string }) {
               type="button"
               key={item.id}
               className={"fd-card fd-ticket-item" + (item.id === selectedId ? " selected" : "")}
-              onClick={() => {
-                setSelectedId(item.id);
-                setReply("");
-                setSummary("");
-                setError("");
-              }}
+              onClick={() => void openTicket(item)}
             >
               <div className="fd-card-head">
                 <span className={badge(item)}>{STATUS[item.status]}</span>
@@ -170,6 +201,8 @@ export function AppTicketsView({ me }: { me: string }) {
               <div className="fd-meta">Responsable: {selected.assignedTo ?? "sin asignar"}</div>
               <p>{selected.description}</p>
               {selected.resolutionSummary && <div className="fd-notice">Resolución: {selected.resolutionSummary}</div>}
+              {stale && <ErrorNotice error={stale} />}
+              <TicketOrderPanel state={order} category={selected.category} onRetry={() => void loadOrder(selected.id, selected.orderId)} />
 
               <div className="fd-ticket-thread">
                 {selected.messages.length === 0 && <div className="fd-meta">Sin mensajes todavía.</div>}
