@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui';
 import { isCancellableByCustomer, isClosedOrderStatus, isDeliveredStatus } from '@/lib/orderStatus';
 import { CUSTOMER_REFRESH_INTERVAL_MS, useSilentRefresh } from '@/lib/useSilentRefresh';
 
-import { CancelOrderControl } from './CancelOrderControl';
+import { CancelOrderControl, REFUND_NOTICE } from './CancelOrderControl';
 import { CourierCard } from './CourierCard';
 import { GuaranteeCard } from './GuaranteeCard';
 import { LiveRouteMap } from './LiveRouteMap';
@@ -48,6 +48,7 @@ export function OrderTrackingPage() {
   const { id } = useParams<{ id: string }>();
   const orderId = id ?? '';
 
+  const [cancelledPaid, setCancelledPaid] = useState(false);
   const [state, setState] = useState<TrackingState>({
     order: null,
     error: null,
@@ -156,7 +157,23 @@ export function OrderTrackingPage() {
             <OrderStepper status={order.status} />
 
             {isCancellableByCustomer(order.status) ? (
-              <CancelOrderControl orderId={order.id} onCancelled={refreshOrder} />
+              <CancelOrderControl
+                orderId={order.id}
+                paid={order.status.trim().toLowerCase() !== 'pendiente de pago'}
+                onCancelled={() => {
+                  setCancelledPaid(order.status.trim().toLowerCase() !== 'pendiente de pago');
+                  refreshOrder();
+                }}
+              />
+            ) : null}
+
+            {cancelledPaid ? (
+              <p
+                role="status"
+                className="rounded-control border border-warning bg-warning-surface px-3 py-2 text-sm font-semibold text-warning"
+              >
+                Pedido cancelado. {REFUND_NOTICE}
+              </p>
             ) : null}
           </section>
 

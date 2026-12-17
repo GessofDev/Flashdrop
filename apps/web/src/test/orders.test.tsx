@@ -159,9 +159,31 @@ describe('customer orders', () => {
 
       const stepper = await screen.findByRole('list', { name: 'Estado del pedido' });
 
-      expect(within(stepper).getAllByText('Completado')).toHaveLength(4);
+      // "Retirado" is the step the order is in; the three before are done.
+      expect(within(stepper).getAllByText('Completado')).toHaveLength(3);
+      expect(within(stepper).getByText('Estado actual').parentElement).toHaveTextContent('Retirado');
       expect(within(stepper).getAllByText('Pendiente')).toHaveLength(1);
       expect(within(stepper).getByText('Pendiente').parentElement).toHaveTextContent('Entregado');
+    });
+
+    it('highlights "Confirmado" for a new order and nothing for an unpaid one (N15)', async () => {
+      let status = 'Nuevo pedido';
+      mockFetch((call: RecordedCall) =>
+        call.url.startsWith('/api/orders/')
+          ? orderDetailResponse({ ...ORDER_DETAIL, status })
+          : orderListResponse(),
+      );
+      const first = renderApp(`/pedidos/${ORDER_ID}`);
+
+      let stepper = await screen.findByRole('list', { name: 'Estado del pedido' });
+      expect(within(stepper).getByText('Estado actual').parentElement).toHaveTextContent('Confirmado');
+      first.unmount();
+
+      status = 'Pendiente de pago';
+      renderApp(`/pedidos/${ORDER_ID}`);
+      stepper = await screen.findByRole('list', { name: 'Estado del pedido' });
+      expect(within(stepper).queryByText('Estado actual')).toBeNull();
+      expect(screen.queryByText(/pago declarado/)).toBeNull();
     });
 
     it('shows the phase of the delivery from the status of the route, not as a step of the order', async () => {

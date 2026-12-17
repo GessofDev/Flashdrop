@@ -40,6 +40,14 @@ export function formatElapsed(milliseconds: number): string {
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = total % 60;
 
+  // Past a day a clock of hours ("2679:39:31") says nothing to the kitchen
+  // (QA de casos de borde, N17).
+  if (hours >= 24) {
+    const days = Math.floor(hours / 24);
+
+    return days === 1 ? 'hace 1 día' : `hace ${days} días`;
+  }
+
   if (hours > 0) {
     return `${hours}:${pad(minutes)}:${pad(seconds)}`;
   }

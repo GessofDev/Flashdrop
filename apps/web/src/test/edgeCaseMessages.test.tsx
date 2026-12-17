@@ -6,6 +6,7 @@ import { NETWORK_ERROR_MESSAGE } from '@/api/client';
 import { readErrorMessage, unwrapNestedMessage } from '@/api/errorBody';
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { newestRoutesFirst } from '@/lib/courierStatus';
+import { formatElapsed } from '@/lib/elapsed';
 import { formatDistanceKm } from '@/lib/format';
 
 /** QA de casos de borde de la web: mensajes, orden y formatos. */
@@ -49,6 +50,14 @@ describe('edge-case QA messages', () => {
     ];
 
     expect(newestRoutesFirst(routes).map((route) => route.id)).toEqual([2, 4, 1, 3]);
+  });
+
+  it('says days instead of thousands of hours in the kitchen (N17)', () => {
+    const hour = 60 * 60 * 1000;
+
+    expect(formatElapsed(2679 * hour)).toBe('hace 111 días');
+    expect(formatElapsed(30 * hour)).toBe('hace 1 día');
+    expect(formatElapsed(2 * hour + 61_000)).toBe('2:01:01');
   });
 
   it('writes the distance the Chilean way (X09)', () => {

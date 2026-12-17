@@ -84,6 +84,52 @@ describe('kitchen display board', () => {
     await waitFor(() => expect(listCalls()).toBe(before + 1));
   });
 
+  it('warns that the local takes no orders and reopens it (M06)', async () => {
+    const store = { id: 1, name: 'La Maestranza Burgers', address: 'x', phone: null, image: null, acceptingOrders: false, open: false };
+    const fetchMock = mockFetch((call: RecordedCall) => {
+      const { pathname } = new URL(call.url, 'http://flashdrop.test');
+
+      if (pathname === '/api/catalog/my/restaurant') {
+        return jsonResponse(store);
+      }
+
+      if (pathname === '/api/catalog/my/restaurant/open-status') {
+        return jsonResponse({ ...store, acceptingOrders: true, open: true });
+      }
+
+      return kitchenResponse(call, kitchenMockState());
+    });
+    renderApp(KDS_PATH);
+
+    expect(await screen.findByText(/Tu local no está recibiendo pedidos/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Volver a recibir pedidos' }));
+
+    await waitFor(() => expect(screen.queryByText(/Tu local no está recibiendo pedidos/)).toBeNull());
+    expect(
+      fetchMock.calls.some(
+        (call) => call.method === 'PUT' && call.url === '/api/catalog/my/restaurant/open-status',
+      ),
+    ).toBe(true);
+  });
+
+  it('puts the order that waits the longest on top (M12)', async () => {
+    const state = kitchenMockState();
+    const [first] = KITCHEN_ORDERS;
+    state.orders = [
+      { ...first, id: 'nuevo', code: 'FD-NUEVO', createdAt: '2026-10-28T23:00:00Z' },
+      { ...first, id: 'viejo', code: 'FD-VIEJO', createdAt: '2026-10-28T20:00:00Z' },
+    ];
+    mockFetch((call: RecordedCall) => kitchenResponse(call, state));
+    renderApp(KDS_PATH);
+
+    const column = await screen.findByRole('region', { name: 'Columna POR ACEPTAR' });
+    await within(column).findByText(/FD-VIEJO/);
+
+    const text = column.textContent ?? '';
+    expect(text.indexOf('FD-VIEJO')).toBeLessThan(text.indexOf('FD-NUEVO'));
+  });
+
   it('sorts the orders into the three columns by the status the backend sent', async () => {
     mockFetch((call: RecordedCall) => kitchenResponse(call, kitchenMockState()));
     renderApp(KDS_PATH);
