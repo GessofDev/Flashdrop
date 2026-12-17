@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,4 +54,22 @@ public interface JpaDeliveryRouteRepository extends JpaRepository<DeliveryRouteJ
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE DeliveryRouteJpaEntity r SET r.deliveryPersonId = NULL WHERE r.deliveryPersonId = :deliveryPersonId")
     int clearDeliveryPerson(@Param("deliveryPersonId") Long deliveryPersonId);
+
+    @Query("SELECT r.deliveryPersonId, COUNT(r) FROM DeliveryRouteJpaEntity r "
+            + "WHERE r.deliveryPersonId IN :deliveryPersonIds "
+            + "AND r.status = :status "
+            + "AND r.updatedAt >= :since "
+            + "GROUP BY r.deliveryPersonId")
+    List<Object[]> countByDeliveryPersonIdsAndStatusSince(
+            @Param("deliveryPersonIds") Collection<Long> deliveryPersonIds,
+            @Param("status") String status,
+            @Param("since") Instant since);
+
+    @Query("SELECT r.deliveryPersonId, r.orderId FROM DeliveryRouteJpaEntity r "
+            + "WHERE r.deliveryPersonId IN :deliveryPersonIds "
+            + "AND r.status IN :statuses "
+            + "ORDER BY r.updatedAt DESC, r.id DESC")
+    List<Object[]> findOrderIdsByDeliveryPersonIdsAndStatuses(
+            @Param("deliveryPersonIds") Collection<Long> deliveryPersonIds,
+            @Param("statuses") Collection<String> statuses);
 }

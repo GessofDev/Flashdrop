@@ -20,4 +20,8 @@ public interface DeliveryPersonRepository {
 
     /** Elimina el perfil del repartidor. Devuelve false si no existia (idempotente). */
     boolean deleteByUserId(String userId);
+
+    PagedResult<SupportDeliveryPersonView> findSupportPage(int page, int size);
+
+    Optional<SupportDeliveryPersonView> findSupportById(Long id);
 }

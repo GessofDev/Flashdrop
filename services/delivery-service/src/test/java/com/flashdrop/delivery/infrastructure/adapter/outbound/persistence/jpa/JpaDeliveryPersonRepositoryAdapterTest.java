@@ -1,6 +1,8 @@
 package com.flashdrop.delivery.infrastructure.adapter.outbound.persistence.jpa;
 
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonRepository;
+import com.flashdrop.delivery.application.port.outbound.PagedResult;
+import com.flashdrop.delivery.application.port.outbound.SupportDeliveryPersonView;
 import com.flashdrop.delivery.domain.model.DeliveryPerson;
 import com.flashdrop.delivery.domain.valueobjects.VehicleType;
 import com.flashdrop.delivery.infrastructure.adapter.outbound.persistence.jpa.entity.DeliveryPersonJpaEntity;
@@ -10,8 +12,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -137,6 +143,41 @@ class JpaDeliveryPersonRepositoryAdapterTest {
 
             JpaDeliveryPersonRepositoryAdapter adapter = new JpaDeliveryPersonRepositoryAdapter(jpaRepository);
             assertThat(adapter.existsByUserId("U999")).isFalse();
+        }
+    }
+
+    @Nested
+    @DisplayName("Support directory views")
+    class SupportDirectoryViews {
+
+        @Test
+        @DisplayName("findSupportPage maps active status and pagination metadata")
+        void findSupportPage_mapsActiveStatusAndPagination() {
+            DeliveryPersonJpaEntity active = new DeliveryPersonJpaEntity(1L, "10", true, Instant.now());
+            DeliveryPersonJpaEntity blocked = new DeliveryPersonJpaEntity(2L, "20", false, Instant.now());
+            when(jpaRepository.findAll(any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(active, blocked), PageRequest.of(0, 20), 2L));
+
+            JpaDeliveryPersonRepositoryAdapter adapter = new JpaDeliveryPersonRepositoryAdapter(jpaRepository);
+            PagedResult<SupportDeliveryPersonView> page = adapter.findSupportPage(0, 20);
+
+            assertThat(page.items()).containsExactly(
+                    new SupportDeliveryPersonView(1L, "10", true),
+                    new SupportDeliveryPersonView(2L, "20", false));
+            assertThat(page.totalElements()).isEqualTo(2L);
+            assertThat(page.totalPages()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("findSupportById maps active flag")
+        void findSupportById_mapsActiveFlag() {
+            when(jpaRepository.findById(2L))
+                    .thenReturn(Optional.of(new DeliveryPersonJpaEntity(2L, "20", false, Instant.now())));
+
+            JpaDeliveryPersonRepositoryAdapter adapter = new JpaDeliveryPersonRepositoryAdapter(jpaRepository);
+            Optional<SupportDeliveryPersonView> result = adapter.findSupportById(2L);
+
+            assertThat(result).contains(new SupportDeliveryPersonView(2L, "20", false));
         }
     }
 }

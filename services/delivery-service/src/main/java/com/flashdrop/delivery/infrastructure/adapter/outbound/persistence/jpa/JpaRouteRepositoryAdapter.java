@@ -17,7 +17,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -25,6 +28,11 @@ import java.util.stream.Collectors;
 public class JpaRouteRepositoryAdapter implements RouteRepository {
 
     private static final Logger log = LoggerFactory.getLogger(JpaRouteRepositoryAdapter.class);
+    private static final List<String> ACTIVE_SUPPORT_ROUTE_STATUSES = List.of(
+            RouteStatus.ASSIGNED.getDbValue(),
+            RouteStatus.RETIRAR_PEDIDO.getDbValue(),
+            RouteStatus.EN_CAMINO.getDbValue()
+    );
 
     private final JpaDeliveryRouteRepository jpaRepository;
 
@@ -45,6 +53,41 @@ public class JpaRouteRepositoryAdapter implements RouteRepository {
     @Transactional
     public int clearDeliveryPerson(Long deliveryPersonId) {
         return jpaRepository.clearDeliveryPerson(deliveryPersonId);
+    }
+
+    @Override
+    public Map<Long, Long> countRoutesByDeliveryPersonIdsAndStatusSince(
+            Collection<Long> deliveryPersonIds,
+            RouteStatus status,
+            Instant since) {
+        if (deliveryPersonIds == null || deliveryPersonIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Object[]> rows = jpaRepository.countByDeliveryPersonIdsAndStatusSince(
+                deliveryPersonIds, status.getDbValue(), since);
+        Map<Long, Long> counts = new HashMap<>();
+        for (Object[] row : rows) {
+            Long deliveryPersonId = (Long) row[0];
+            Long count = ((Number) row[1]).longValue();
+            counts.put(deliveryPersonId, count);
+        }
+        return counts;
+    }
+
+    @Override
+    public Map<Long, Long> findActiveOrderIdsByDeliveryPersonIds(Collection<Long> deliveryPersonIds) {
+        if (deliveryPersonIds == null || deliveryPersonIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Object[]> rows = jpaRepository.findOrderIdsByDeliveryPersonIdsAndStatuses(
+                deliveryPersonIds, ACTIVE_SUPPORT_ROUTE_STATUSES);
+        Map<Long, Long> activeOrders = new HashMap<>();
+        for (Object[] row : rows) {
+            Long deliveryPersonId = (Long) row[0];
+            Long orderId = (Long) row[1];
+            activeOrders.putIfAbsent(deliveryPersonId, orderId);
+        }
+        return activeOrders;
     }
 
     @Override
