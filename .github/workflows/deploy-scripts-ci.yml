@@ -57,7 +57,8 @@ jobs:
             cap && /^        [^ ]/ { exit }
             cap { sub(/^            /, ""); print }
           ' .github/workflows/support-portal-cd.yml > "$TMP/raw.sh"
-          sed "s/\${{ github.sha }}/$SHA/g" "$TMP/raw.sh" > "$TMP/run.sh"
+          PAT='\$''{{ github.sha }}'
+          sed "s/$PAT/$SHA/g" "$TMP/raw.sh" > "$TMP/run.sh"
           OUT1="$(HOME="$TMP/home" bash "$TMP/run.sh")"
           echo "$OUT1" | grep -q "TOTP=admin"
           echo "$OUT1" | grep -q "COOKIE=false"
@@ -70,8 +71,8 @@ jobs:
           echo "$OUT2" | grep -q "COOKIE=true"
           echo "$OUT2" | grep -q "HOSTS=soporte.gessof.cl"
           BAD_SHA="0000000000000000000000000000000000000000"
-          sed "s/\${{ github.sha }}/$BAD_SHA/g" "$TMP/raw.sh" > "$TMP/bad.sh"
-          if HOME="$TMP/home" bash "$TMP/bad.sh" 2>/dev/null; then
+          sed "s/$PAT/$BAD_SHA/g" "$TMP/raw.sh" > "$TMP/bad.sh"
+          if HOME="$TMP/home" bash "$TMP/bad.sh" >/dev/null 2>&1; then
             echo "Expected failure on unknown SHA"
             exit 1
           fi
