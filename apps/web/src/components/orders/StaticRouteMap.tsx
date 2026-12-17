@@ -105,7 +105,7 @@ export function StaticRouteMap({ pickupAddress, deliveryAddress, status }: Stati
       </dl>
 
       <p className="text-xs text-foreground-muted">
-        Vista esquemática de la ruta: el backend no envía posiciones en vivo.
+        Vista aproximada de la ruta: no muestra la posición en vivo.
       </p>
     </section>
   );

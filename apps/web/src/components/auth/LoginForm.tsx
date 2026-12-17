@@ -65,7 +65,7 @@ export function LoginForm({ onSubmit, submitting }: LoginFormProps) {
           <button
             type="button"
             disabled
-            title="Inicio de sesión por RUT deshabilitado temporalmente hasta soporte en el backend"
+            title="El ingreso con RUT estará disponible pronto"
             className="flex items-center gap-1.5 border-b-2 border-transparent pb-1 text-sm font-semibold text-foreground-muted opacity-50 cursor-not-allowed"
           >
             <span>RUT Chileno</span>

@@ -60,10 +60,13 @@ export const DEFAULT_TIMEOUT_MS = 15_000;
  * answer that carries no `message` at all, such as an HTML error page of a
  * proxy.
  */
-const MISSING_MESSAGE = 'El backend no devolvió un mensaje de error.';
+/** Message of a call that never reached the server: the connection is down. */
+export const NETWORK_ERROR_MESSAGE = 'No hay conexión. Revisa tu internet e inténtalo de nuevo.';
+
+const MISSING_MESSAGE = 'Algo salió mal y el servidor no dio detalles. Inténtalo de nuevo.';
 
 /** Message used when the answer does not have the declared shape. */
-const UNEXPECTED_SHAPE_MESSAGE = 'El backend devolvió una respuesta con un formato inesperado.';
+const UNEXPECTED_SHAPE_MESSAGE = 'El servidor respondió algo que no esperábamos. Inténtalo de nuevo.';
 
 /**
  * Whether the body of the request is a `FormData`.
@@ -224,7 +227,7 @@ async function send<T>(options: RequestOptions): Promise<T> {
     response = await fetch(url, { method, headers, body: payload, signal: controller.signal });
   } catch (cause) {
     if (timedOut) {
-      throw new ApiError('La solicitud excedió el tiempo de espera.', {
+      throw new ApiError('El servidor tardó demasiado en responder. Inténtalo de nuevo.', {
         status: 0,
         kind: 'timeout',
         cause,
@@ -235,7 +238,7 @@ async function send<T>(options: RequestOptions): Promise<T> {
       throw new ApiError('La solicitud fue cancelada.', { status: 0, kind: 'aborted', cause });
     }
 
-    throw new ApiError('No se pudo conectar con el backend.', { status: 0, kind: 'network', cause });
+    throw new ApiError(NETWORK_ERROR_MESSAGE, { status: 0, kind: 'network', cause });
   } finally {
     clearTimeout(timer);
     detach();

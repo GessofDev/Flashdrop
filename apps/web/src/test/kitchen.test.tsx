@@ -430,7 +430,7 @@ describe('kitchen display board', () => {
 
     const preparing = await screen.findByRole('region', { name: 'Columna EN COCINA' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Chime KDS: Activo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Aviso sonoro: activo' }));
 
     // A new order enters the board while the chime is silenced.
     state.orders = KITCHEN_ORDERS;
@@ -440,7 +440,7 @@ describe('kitchen display board', () => {
     );
 
     expect(await screen.findByText('#FD-46')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Chime KDS: Silenciado' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aviso sonoro: silenciado' })).toBeInTheDocument();
     expect(audio.starts()).toBe(0);
   });
 

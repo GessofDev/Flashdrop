@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { ApiErrorNotice } from '@/components/errors/ApiErrorNotice';
 import { Badge, Skeleton } from '@/components/ui';
-import { isCompletedCourierRoute } from '@/lib/courierStatus';
+import { isCompletedCourierRoute, newestRoutesFirst } from '@/lib/courierStatus';
 import { formatOrderDate } from '@/lib/format';
 
 import { useCourierRoutes } from './useCourierRoutes';
@@ -17,7 +17,7 @@ export function CourierHistoryPage() {
   const { routes, error, loading } = useCourierRoutes();
 
   const completedRoutes = useMemo(
-    () => routes.filter((route) => isCompletedCourierRoute(route.status)),
+    () => newestRoutesFirst(routes.filter((route) => isCompletedCourierRoute(route.status))),
     [routes],
   );
 

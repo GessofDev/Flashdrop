@@ -251,7 +251,7 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
         </h1>
         <p className="text-sm text-foreground-secondary">
           Define dónde está tu local y hasta dónde despachas. Sin coordenadas y sin radio de
-          despacho, el backend rechaza todos los pedidos de tu local: no puede calcular el envío
+          despacho, FlashDrop rechaza todos los pedidos de tu local: no puede calcular el envío
           ni validar la cobertura.
         </p>
       </header>
@@ -299,7 +299,7 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
                 Ubicación del local
               </h2>
               <p className="text-sm text-foreground-secondary">
-                Son las coordenadas con las que el backend calcula la distancia y valida la
+                Son las coordenadas con las que FlashDrop calcula la distancia y valida la
                 cobertura del local. Puedes tomarlas de tu navegador o buscarlas con la dirección
                 del local.
               </p>
@@ -394,7 +394,7 @@ export function StoreLocationPage({ className }: StoreLocationPageProps = {}) {
                 Radio de despacho
               </h2>
               <p className="text-sm text-foreground-secondary">
-                Es la distancia máxima a la que despachas, en kilómetros. El backend lo valida
+                Es la distancia máxima a la que despachas, en kilómetros. FlashDrop lo acepta
                 entre 1 y 50 km, con hasta dos decimales, y lo usa para decidir si un pedido está
                 dentro de tu cobertura.
               </p>

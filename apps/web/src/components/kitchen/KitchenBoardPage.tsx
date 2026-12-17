@@ -405,7 +405,7 @@ export function KitchenBoardPage() {
               setMuted((value) => !value);
             }}
           >
-            {muted ? 'Chime KDS: Silenciado' : 'Chime KDS: Activo'}
+            {muted ? 'Aviso sonoro: silenciado' : 'Aviso sonoro: activo'}
           </Button>
         </div>
       </header>

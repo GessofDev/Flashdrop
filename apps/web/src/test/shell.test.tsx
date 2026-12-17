@@ -39,11 +39,11 @@ describe('canonical shell', () => {
     renderApp('/');
 
     expect(screen.getByRole('link', { name: 'Marketplace & Consumo' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'KDS Pantalla Cocina' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Pantalla de cocina' })).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Mi Tienda' }));
 
-    expect(screen.getByRole('link', { name: 'KDS Pantalla Cocina' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pantalla de cocina' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Marketplace & Consumo' })).toBeNull();
     expect(screen.getByTestId('location').textContent).toBe('/tienda/kds');
     expect(screen.getByRole('button', { name: 'Mi Tienda' })).toHaveAttribute('aria-pressed', 'true');
@@ -82,7 +82,7 @@ describe('canonical shell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mi Tienda' }));
 
     expect(screen.getByTestId('location').textContent).toBe('/tienda/kds');
-    expect(screen.getByRole('link', { name: 'KDS Pantalla Cocina' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pantalla de cocina' })).toBeInTheDocument();
   });
 
   it('keeps the active role after a reload', async () => {
@@ -100,7 +100,7 @@ describe('canonical shell', () => {
 
     expect(screen.getByRole('button', { name: 'Repartidor' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('link', { name: 'Ruta Activa' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pedidos Disponibles (FIFO)' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pedidos disponibles' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Historial de Entregas' })).toBeInTheDocument();
   });
 

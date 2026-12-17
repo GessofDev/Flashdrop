@@ -9,7 +9,7 @@ export interface RoleDestinationPickerProps {
 
 const DESTINATIONS = [
   { role: 'CLIENTE', label: 'Cliente', hint: 'Pedir comida' },
-  { role: 'RESTAURANTE', label: 'Mi Tienda', hint: 'KDS y Cocina' },
+  { role: 'RESTAURANTE', label: 'Mi Tienda', hint: 'Cocina y catálogo' },
   { role: 'REPARTIDOR', label: 'Repartidor', hint: 'Flota Courier' },
 ] as const satisfies ReadonlyArray<{ role: Role; label: string; hint: string }>;
 

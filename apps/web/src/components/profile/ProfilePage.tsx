@@ -318,7 +318,7 @@ export function ProfilePage() {
                       Estado: <strong className="text-foreground">{roles.includes('RESTAURANTE') ? 'Habilitado' : 'Sin rol'}</strong>
                     </p>
                     <p className="mt-1 text-foreground-secondary">
-                      Módulos: <span className="text-foreground">KDS, Catálogo, Analíticas</span>
+                      Módulos: <span className="text-foreground">Cocina, Catálogo, Analíticas</span>
                     </p>
                   </div>
                 </div>

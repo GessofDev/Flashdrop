@@ -188,8 +188,7 @@ export function LoginPage() {
                 </div>
 
                 <p id="identity-not-available" className="text-xs text-foreground-secondary">
-                  ClaveÚnica, Google y Apple ID todavía no están disponibles en FlashDrop: el
-                  backend no integra proveedores de identidad federada.
+                  ClaveÚnica, Google y Apple ID todavía no están disponibles en FlashDrop.
                 </p>
 
                 <Button

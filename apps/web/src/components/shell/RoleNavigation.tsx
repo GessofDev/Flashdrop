@@ -4,6 +4,7 @@ import { ROLE_NAVIGATION } from '@/app/roleRoutes';
 import { routePaths } from '@/app/routePaths';
 import { useStoreContext } from '@/components/store';
 import { formatRestaurantName } from '@/lib/format';
+import { ScrollRow } from '@/components/ui';
 import type { Role } from '@/session';
 
 import { ROLE_LABELS } from './shellConfig';
@@ -28,8 +29,8 @@ export function RoleNavigation({ role }: RoleNavigationProps) {
       aria-label={`Navegación de ${ROLE_LABELS[role]}`}
       className="border-b border-border bg-surface"
     >
-      <div className="mx-auto flex w-full max-w-app items-center justify-between gap-6 overflow-x-auto px-4 md:px-8">
-        <div className="flex items-center gap-6">
+      <div className="mx-auto flex w-full max-w-app items-center justify-between gap-6 px-4 md:px-8">
+        <ScrollRow className="flex items-center gap-6" outerClassName="flex-1">
           {ROLE_NAVIGATION[role].map((item) => (
             <NavLink
               key={item.path}
@@ -47,7 +48,7 @@ export function RoleNavigation({ role }: RoleNavigationProps) {
               {item.label}
             </NavLink>
           ))}
-        </div>
+        </ScrollRow>
 
         {role === 'RESTAURANTE' && restaurants.length > 0 ? (
           <div className="flex shrink-0 items-center gap-2 py-2">

@@ -7,6 +7,7 @@ import { RefreshFailedNotice } from '@/components/errors/RefreshFailedNotice';
 import { Badge, Skeleton } from '@/components/ui';
 import {
   isCompletedCourierRoute,
+  newestRoutesFirst,
   isVoidedCourierRoute,
   nextCourierTransition,
 } from '@/lib/courierStatus';
@@ -78,7 +79,7 @@ export function CourierConsolePage() {
   );
 
   const completedRoutes = useMemo(
-    () => routes.filter((route) => isCompletedCourierRoute(route.status)),
+    () => newestRoutesFirst(routes.filter((route) => isCompletedCourierRoute(route.status))),
     [routes],
   );
 
@@ -273,7 +274,10 @@ export function CourierConsolePage() {
         <Badge variant="info">{`Rutas activas: ${activeRoutes.length}`}</Badge>
       </header>
 
-      {actionError !== null && codeRoute === null ? (
+      {actionError !== null &&
+      codeRoute === null &&
+      // One "No hay conexión" is enough when the routes failed for the same reason.
+      !(actionError.kind === 'network' && error?.kind === 'network') ? (
         <div className="mb-6">
           <ApiErrorNotice error={actionError} />
         </div>

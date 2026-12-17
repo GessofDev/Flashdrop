@@ -54,3 +54,20 @@ export function isVoidedCourierRoute(routeStatus: string): boolean {
 
   return key === 'CANCELADO' || key === 'RECHAZADO';
 }
+
+/**
+ * Routes from the newest to the oldest.
+ *
+ * The server answers them in no promised order, and "Últimas entregas" must
+ * show today's, not October's (QA de casos de borde, N06). A route without a
+ * readable date goes last.
+ */
+export function newestRoutesFirst<T extends { createdAt: string }>(routes: readonly T[]): T[] {
+  const time = (value: string): number => {
+    const parsed = Date.parse(value);
+
+    return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+  };
+
+  return [...routes].sort((a, b) => time(b.createdAt) - time(a.createdAt));
+}

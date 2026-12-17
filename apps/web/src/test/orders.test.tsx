@@ -124,7 +124,7 @@ describe('customer orders', () => {
 
       await waitFor(() =>
         expect(screen.getByRole('alert')).toHaveTextContent(
-          'El backend devolvió una respuesta con un formato inesperado.',
+          'El servidor respondió algo que no esperábamos. Inténtalo de nuevo.',
         ),
       );
     });

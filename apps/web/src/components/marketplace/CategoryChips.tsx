@@ -1,4 +1,5 @@
 import type { CategoryResponse } from '@/api';
+import { ScrollRow } from '@/components/ui';
 
 export interface CategoryChipsProps {
   /** Categories the catalog answered with. */
@@ -35,7 +36,8 @@ export function CategoryChips({ categories, selectedId, onSelect }: CategoryChip
       >
         Explorar por categoría
       </h2>
-      <div role="group" aria-label="Categorías" className="flex items-center gap-2 overflow-x-auto pb-1">
+      <ScrollRow fadeFromClassName="from-canvas">
+        <div role="group" aria-label="Categorías" className="flex items-center gap-2 pb-1">
         <button
           type="button"
           aria-pressed={selectedId === null}
@@ -55,7 +57,8 @@ export function CategoryChips({ categories, selectedId, onSelect }: CategoryChip
             {category.name}
           </button>
         ))}
-      </div>
+        </div>
+      </ScrollRow>
     </section>
   );
 }
