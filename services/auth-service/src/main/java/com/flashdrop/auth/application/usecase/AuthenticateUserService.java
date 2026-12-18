@@ -5,6 +5,7 @@ import com.flashdrop.auth.application.dto.AuthenticateCommand;
 import com.flashdrop.auth.application.dto.TokenClaims;
 import com.flashdrop.auth.application.port.inbound.AuthenticateUserUseCase;
 import com.flashdrop.auth.application.port.outbound.*;
+import com.flashdrop.auth.domain.exception.AccountSuspendedException;
 import com.flashdrop.auth.domain.exception.InvalidCredentialsException;
 import com.flashdrop.auth.domain.model.Credentials;
 import com.flashdrop.auth.domain.model.User;
@@ -70,6 +71,15 @@ public class AuthenticateUserService implements AuthenticateUserUseCase {
             rateLimiter.recordFailure(loginKey);
             audit.record(new AuditLogger.AuditEvent("LOGIN", login, "FAIL", command.clientIp()));
             throw new InvalidCredentialsException();
+        }
+
+        // Suspendida por soporte: se avisa solo después de comprobar la contraseña, así el
+        // mensaje no le revela a nadie sin la clave qué cuentas existen o están suspendidas.
+        if (credentials.isSuspended(found.get().userId())) {
+            rateLimiter.recordFailure(ipKey);
+            rateLimiter.recordFailure(loginKey);
+            audit.record(new AuditLogger.AuditEvent("LOGIN_SUSPENDED", login, "FAIL", command.clientIp()));
+            throw new AccountSuspendedException();
         }
 
         User user = users.findById(found.get().userId()).orElseThrow(InvalidCredentialsException::new);

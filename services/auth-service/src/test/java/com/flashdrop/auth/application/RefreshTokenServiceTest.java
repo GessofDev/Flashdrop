@@ -161,4 +161,19 @@ class RefreshTokenServiceTest {
         verify(refreshTokens).revoke(REFRESH_CRUDO);
         verify(tokens, never()).issue(any());
     }
+
+    /** Cuenta activa pero suspendida por soporte: tampoco renueva y se revocan sus refresh tokens. */
+    @Test
+    void siLaCuentaEstaSuspendidaNoSeEmiteTokenYSeRevocaElRefresh() {
+        when(refreshTokens.rotate(REFRESH_CRUDO))
+                .thenReturn(new RefreshTokenManager.Rotation(ID_USUARIO, REFRESH_NUEVO));
+        when(credentials.isActive(ID_USUARIO)).thenReturn(true);
+        when(credentials.isSuspended(ID_USUARIO)).thenReturn(true);
+
+        assertThrows(InvalidTokenException.class,
+                () -> service.refresh(new RefreshCommand(REFRESH_CRUDO)));
+
+        verify(refreshTokens).revokeAllForUser(ID_USUARIO);
+        verify(tokens, never()).issue(any());
+    }
 }

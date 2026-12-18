@@ -1,5 +1,6 @@
 package com.flashdrop.auth.infrastructure.adapter.outbound.persistence.jpa.entity;
 
+import java.time.Instant;
 import jakarta.persistence.*;
 
 /** Tabla `login`. Credenciales de acceso: el password es siempre un hash
@@ -25,6 +26,17 @@ public class LoginEntity {
     @Column(nullable = false)
     private Integer status;
 
+    /** Suspensión por soporte. Solo se escribe con consultas puntuales (suspend/reactivate),
+     *  nunca al guardar la entidad completa, para no borrar una suspensión por accidente. */
+    @Column(name = "suspended_at", insertable = false, updatable = false)
+    private Instant suspendedAt;
+
+    @Column(name = "suspended_reason", insertable = false, updatable = false)
+    private String suspendedReason;
+
+    @Column(name = "suspended_by", insertable = false, updatable = false)
+    private String suspendedBy;
+
     protected LoginEntity() { }
 
     public LoginEntity(Long id, String login, String password, Long userId, Integer status) {
@@ -40,4 +52,7 @@ public class LoginEntity {
     public String getPassword() { return password; }
     public Long getUserId() { return userId; }
     public Integer getStatus() { return status; }
+    public Instant getSuspendedAt() { return suspendedAt; }
+    public String getSuspendedReason() { return suspendedReason; }
+    public String getSuspendedBy() { return suspendedBy; }
 }

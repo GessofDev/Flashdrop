@@ -5,6 +5,7 @@ import com.flashdrop.auth.application.dto.TokenClaims;
 import com.flashdrop.auth.application.port.inbound.ConfirmEmailChangeUseCase;
 import com.flashdrop.auth.application.port.inbound.RequestEmailChangeUseCase;
 import com.flashdrop.auth.application.port.outbound.AccountDeletionStore;
+import com.flashdrop.auth.application.port.outbound.AccountSuspensionLog;
 import com.flashdrop.auth.application.port.outbound.CredentialStore;
 import com.flashdrop.auth.application.port.outbound.EmailChangeTokenStore;
 import com.flashdrop.auth.application.port.outbound.PasswordResetTokenStore;
@@ -68,7 +69,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 + "com.flashdrop.observability.config.ObservabilityAutoConfiguration"
 })
 @AutoConfigureMockMvc
-@MockBean({UserRepository.class, CredentialStore.class,
+@MockBean({UserRepository.class, CredentialStore.class, AccountSuspensionLog.class,
            RoleRepository.class, RefreshTokenStore.class, PasswordResetTokenStore.class,
            AccountDeletionStore.class, EmailChangeTokenStore.class, TransactionalRunner.class,
            RequestEmailChangeUseCase.class, ConfirmEmailChangeUseCase.class})

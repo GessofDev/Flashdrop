@@ -23,7 +23,8 @@ public class ActiveAccountTokenValidator implements ValidateTokenUseCase {
     @Override
     public TokenClaims validate(String token) {
         TokenClaims claims = delegate.validate(token);
-        if (!credentials.isActive(claims.userId())) {
+        // Suspendida por soporte: Orders deja de atenderla al instante, sin esperar a que venza el token.
+        if (!credentials.isActive(claims.userId()) || credentials.isSuspended(claims.userId())) {
             throw new InvalidTokenException();
         }
         return claims;

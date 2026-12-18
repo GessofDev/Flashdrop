@@ -1,12 +1,14 @@
 package com.flashdrop.auth.infrastructure.adapter.outbound.persistence.jpa;
 
 import com.flashdrop.auth.application.port.outbound.CredentialStore;
+import com.flashdrop.auth.domain.model.AccountSuspension;
 import com.flashdrop.auth.domain.model.Credentials;
 import com.flashdrop.auth.infrastructure.adapter.outbound.persistence.jpa.entity.LoginEntity;
 import com.flashdrop.auth.infrastructure.adapter.outbound.persistence.jpa.repository.SpringDataLoginRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /** Credenciales contra PostgreSQL. El estado se guarda como el entero del
@@ -61,6 +63,32 @@ public class JpaCredentialStoreAdapter implements CredentialStore {
     @Transactional(readOnly = true)
     public boolean isActive(Long userId) {
         return logins.findByUserId(userId).map(e -> Integer.valueOf(1).equals(e.getStatus())).orElse(false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isSuspended(Long userId) {
+        return logins.existsByUserIdAndSuspendedAtIsNotNull(userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AccountSuspension> findSuspension(Long userId) {
+        return logins.findByUserId(userId)
+                .filter(e -> e.getSuspendedAt() != null)
+                .map(e -> new AccountSuspension(e.getUserId(), e.getSuspendedAt(), e.getSuspendedReason(), e.getSuspendedBy()));
+    }
+
+    @Override
+    @Transactional
+    public boolean suspend(Long userId, String reason, String actor, Instant at) {
+        return logins.suspend(userId, reason, actor, at) == 1;
+    }
+
+    @Override
+    @Transactional
+    public boolean reactivate(Long userId) {
+        return logins.reactivate(userId) == 1;
     }
 
     @Override

@@ -29,7 +29,7 @@ public class RefreshTokenService implements RefreshTokenUseCase, LogoutUseCase {
     @Override
     public TokenPair refresh(RefreshCommand command) {
         var rotation = refreshTokens.rotate(command.refreshToken());
-        if (!credentials.isActive(rotation.userId())) {
+        if (!credentials.isActive(rotation.userId()) || credentials.isSuspended(rotation.userId())) {
             refreshTokens.revokeAllForUser(rotation.userId());
             throw new InvalidTokenException();
         }
