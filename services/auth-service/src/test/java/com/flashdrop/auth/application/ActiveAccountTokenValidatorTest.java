@@ -45,4 +45,14 @@ class ActiveAccountTokenValidatorTest {
         assertThrows(InvalidTokenException.class, () -> validator.validate("malo"));
         org.mockito.Mockito.verifyNoInteractions(credentials);
     }
+
+    /** Suspendida por soporte: Orders deja de aceptar su token al instante, aunque la cuenta siga activa. */
+    @Test
+    void validate_suspendedAccount_isRejectedEvenWithAValidSignature() {
+        when(delegate.validate("t")).thenReturn(claims);
+        when(credentials.isActive(7L)).thenReturn(true);
+        when(credentials.isSuspended(7L)).thenReturn(true);
+
+        assertThrows(InvalidTokenException.class, () -> validator.validate("t"));
+    }
 }
