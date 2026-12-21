@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.service;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.domain.model.CancellationReason;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderStatus;
@@ -30,6 +32,7 @@ public class PaymentExpirationService {
     private final PaymentRepositoryPort paymentRepository;
     private final EventPublisherPort eventPublisher;
     private final Clock clock;
+    private final OrderStatusHistoryPort statusHistory;
 
     @Value("${orders.rabbitmq.routing-key.order-status-updated:order.status.updated}")
     private String statusUpdatedRoutingKey;
@@ -45,6 +48,7 @@ public class PaymentExpirationService {
             log.info("Pedido {} ya no esta pendiente de pago: no se vence", order.getId());
             return false;
         }
+        statusHistory.record(order.getId(), OrderStatus.PENDIENTE_PAGO, OrderStatus.CANCELADO, StatusActor.SISTEMA, now);
         paymentRepository.findByOrderId(order.getId()).stream()
                 .filter(payment -> payment.getStatus() == PaymentStatus.PENDIENTE)
                 .forEach(payment -> {

@@ -15,6 +15,9 @@ public interface DeliveryOperationRepositoryPort {
 
     List<DeliveryOperation> findByOrderId(UUID orderId);
 
+    /** La operacion que soporte ya creo para ese pedido con esa clave de idempotencia, si existe. */
+    Optional<DeliveryOperation> findByOrderIdAndIdempotencyKey(UUID orderId, String idempotencyKey);
+
     DeliveryOperation save(DeliveryOperation operation);
 
     List<DeliveryOperation> findByState(DeliveryOperationState state, int limit);

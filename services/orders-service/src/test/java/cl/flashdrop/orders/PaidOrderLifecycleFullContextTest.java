@@ -1,5 +1,6 @@
 package cl.flashdrop.orders;
 
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.application.command.CreateOrderCommand;
 import cl.flashdrop.orders.application.dto.CreatedOrderResult;
 import cl.flashdrop.orders.application.service.UnattendedOrderTimeoutJobs;
@@ -8,6 +9,16 @@ import cl.flashdrop.orders.application.usecase.CreateOrderUseCase;
 import cl.flashdrop.orders.application.usecase.QuoteOrderUseCase;
 import cl.flashdrop.orders.application.usecase.RetryPaymentUseCase;
 import cl.flashdrop.orders.application.usecase.UpdateOrderStatusUseCase;
+import cl.flashdrop.orders.application.usecase.support.SupportReleaseOrderUseCase;
+import cl.flashdrop.orders.domain.exception.SupportConflictException;
+import cl.flashdrop.orders.domain.model.DeliveryOperation;
+import cl.flashdrop.orders.domain.model.DeliveryOperationState;
+import cl.flashdrop.orders.domain.port.ClientPort;
+import cl.flashdrop.orders.domain.port.DeliveryOperationRepositoryPort;
+import cl.flashdrop.orders.domain.port.SupportOrderSearchPort;
+import cl.flashdrop.orders.domain.model.support.SupportOrderRow;
+import cl.flashdrop.orders.infrastructure.exception.ExternalServiceException;
+import org.springframework.http.HttpStatus;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.DeliveryRoute;
 import cl.flashdrop.orders.domain.model.Order;
@@ -99,6 +110,13 @@ class PaidOrderLifecycleFullContextTest {
     @Autowired private UpdateOrderStatusUseCase updateStatus;
     @Autowired private UnattendedOrderTimeoutJobs timeoutJobs;
     @Autowired private OrderRepositoryPort orders;
+    @Autowired private OrderStatusHistoryPort history;
+    @Autowired private SupportReleaseOrderUseCase supportRelease;
+    @Autowired private DeliveryOperationRepositoryPort deliveryOperations;
+    @Autowired private SupportOrderSearchPort supportSearch;
+    @Autowired private ClientPort clientPort;
+    @Autowired private cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase supportMetrics;
+    @Autowired private org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired private PaymentRepositoryPort payments;
     @Autowired private AdminDeliveryTariffController adminTariff;
     @Autowired private AdminOrderPolicyController adminPolicy;
@@ -364,6 +382,71 @@ class PaidOrderLifecycleFullContextTest {
         assertEquals(OrderStatus.CANCELADO, reload(created.id()).getStatus(), "el siguiente ciclo la completa");
     }
 
+    // ------------------------------------------------------------------ historial de estados (portal de soporte)
+
+    private List<String> timeline(UUID orderId) {
+        return history.findByOrderId(orderId).stream()
+                .map(change -> (change.previousStatus() == null ? "-" : change.previousStatus().getValue())
+                        + " > " + change.status().getValue() + " [" + change.actor() + "]")
+                .toList();
+    }
+
+    @Test
+    void elHistorialRegistraCadaCambioDelCicloDeVidaConQuienLoHizo() {
+        CreatedOrderResult created = createAndPay();
+        makeReady(created.id());
+
+        assertEquals(List.of(
+                "- > Pendiente de pago [CLIENTE]",
+                "Pendiente de pago > Nuevo pedido [SISTEMA]",
+                "Nuevo pedido > Preparando [RESTAURANTE]",
+                "Preparando > Listo para retiro [RESTAURANTE]"), timeline(created.id()));
+        List<cl.flashdrop.orders.domain.model.StatusChange> changes = history.findByOrderId(created.id());
+        for (int i = 1; i < changes.size(); i++) {
+            assertFalse(changes.get(i).at().isBefore(changes.get(i - 1).at()), "del mas antiguo al mas nuevo");
+        }
+    }
+
+    @Test
+    void unCambioQueNoSeAplica_noDejaRegistro() {
+        CreatedOrderResult created = createAndPay();
+
+        assertThrows(Exception.class, () -> updateStatus.execute(
+                created.id(), "Preparando", Set.of(Role.CLIENTE), clientUser));
+
+        assertEquals(List.of(
+                "- > Pendiente de pago [CLIENTE]",
+                "Pendiente de pago > Nuevo pedido [SISTEMA]"), timeline(created.id()));
+    }
+
+    @Test
+    void laCancelacionAutomaticaQuedaComoSistema_yUnaCancelacionDeshechaNoDejaRegistro() {
+        CreatedOrderResult created = createAndPay();
+        makeReady(created.id());
+        orders.resetCourierDeadline(created.id(), OffsetDateTime.now().minusMinutes(1));
+        doThrow(new IllegalStateException("delivery caido")).when(deliveryPort).closeRoute(any(), anyString());
+
+        timeoutJobs.cancelCourierWaitTimeouts();
+        assertEquals("Preparando > Listo para retiro [RESTAURANTE]",
+                timeline(created.id()).get(timeline(created.id()).size() - 1), "la cancelacion se deshizo con su registro");
+
+        doNothing().when(deliveryPort).closeRoute(any(), anyString());
+        timeoutJobs.cancelCourierWaitTimeouts();
+        List<String> finalTimeline = timeline(created.id());
+        assertEquals("Listo para retiro > Cancelado [SISTEMA]", finalTimeline.get(finalTimeline.size() - 1));
+        assertEquals(5, finalTimeline.size());
+    }
+
+    @Test
+    void elRechazoDelRestauranteQuedaConSuRol() {
+        CreatedOrderResult created = createAndPay();
+        updateStatus.execute(created.id(), "Preparando", Set.of(Role.RESTAURANTE), RESTAURANT_OWNER);
+        updateStatus.execute(created.id(), "Rechazado", Set.of(Role.RESTAURANTE), RESTAURANT_OWNER);
+
+        List<String> events = timeline(created.id());
+        assertEquals("Preparando > Rechazado [RESTAURANTE]", events.get(events.size() - 1));
+    }
+
     // ------------------------------------------------------------------ rechazo del restaurante
 
     @Test
@@ -399,6 +482,368 @@ class PaidOrderLifecycleFullContextTest {
         assertThrows(Exception.class,
                 () -> updateStatus.execute(created.id(), "Cancelado", Set.of(Role.CLIENTE), clientUser));
         assertEquals(OrderStatus.LISTO_PARA_RETIRO, reload(created.id()).getStatus());
+    }
+
+    // ------------------------------------------------------------------ liberacion por soporte
+
+    private static final String AGENT = "Agente@FlashDrop.cl";
+    private static final String REASON = "Repartidor bloqueado por soporte";
+
+    private CreatedOrderResult assignedTo(long courier) {
+        CreatedOrderResult created = createAndPay();
+        makeReady(created.id());
+        assertEquals(1, orders.claimOrders(List.of(created.id()), IdConverter.toUuid(courier)));
+        return created;
+    }
+
+    @Test
+    void soporteLiberaElPedido_loDejaDisponibleYRegistraAlAgente() {
+        CreatedOrderResult created = assignedTo(9100L);
+        UUID courier = IdConverter.toUuid(9100L);
+        int historyRows = history.findByOrderId(created.id()).size();
+
+        var result = supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON);
+
+        assertFalse(result.alreadyReleased());
+        Order after = reload(created.id());
+        assertNull(after.getDeliveryId());
+        assertEquals(OrderStatus.LISTO_PARA_RETIRO, after.getStatus());
+        assertNotNull(after.getCourierDueAt(), "vuelve a esperar repartidor desde ahora");
+        assertTrue(orders.findAvailableForDelivery(after.getRestaurantId(), 50).stream()
+                .anyMatch(o -> o.getId().equals(created.id())));
+        List<DeliveryOperation> ops = deliveryOperations.findByOrderId(created.id());
+        assertEquals(1, ops.size());
+        DeliveryOperation op = ops.get(0);
+        assertEquals(DeliveryOperationState.SUCCEEDED, op.state());
+        assertEquals(Role.SOPORTE, op.actorRole());
+        assertEquals("agente@flashdrop.cl", op.actorEmail());
+        assertEquals("key-1", op.idempotencyKey());
+        assertEquals(0L, IdConverter.toLong(op.actorUserId()));
+        assertEquals(courier, op.previousDeliveryId());
+        verify(deliveryPort).releaseRoute(created.id(), courier);
+        // La liberacion no es un cambio de estado: no entra al historial de estados.
+        assertEquals(historyRows, history.findByOrderId(created.id()).size());
+    }
+
+    @Test
+    void repetirLaLlamadaDespuesDeLiberar_respondeSinVolverALiberar_conLaMismaOOtraClave() {
+        CreatedOrderResult created = assignedTo(9101L);
+        UUID courier = IdConverter.toUuid(9101L);
+        supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON);
+
+        assertTrue(supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON).alreadyReleased());
+        assertTrue(supportRelease.execute(created.id(), courier, AGENT, "key-2", REASON).alreadyReleased());
+
+        verify(deliveryPort, times(1)).releaseRoute(created.id(), courier);
+        assertEquals(1, deliveryOperations.findByOrderId(created.id()).size());
+    }
+
+    @Test
+    void siDeliveryNoResponde_quedaPendiente_yUnReintentoConOtraClaveLaRetoma() {
+        CreatedOrderResult created = assignedTo(9102L);
+        UUID courier = IdConverter.toUuid(9102L);
+        doThrow(new ExternalServiceException(HttpStatus.SERVICE_UNAVAILABLE, "Delivery no disponible"))
+                .when(deliveryPort).releaseRoute(created.id(), courier);
+
+        ExternalServiceException down = assertThrows(ExternalServiceException.class,
+                () -> supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, down.getStatus());
+        assertEquals(courier, reload(created.id()).getDeliveryId(), "sigue asignado hasta que delivery responda");
+        assertEquals(DeliveryOperationState.PENDING, deliveryOperations.findByOrderId(created.id()).get(0).state());
+
+        doNothing().when(deliveryPort).releaseRoute(created.id(), courier);
+        var retry = supportRelease.execute(created.id(), courier, AGENT, "key-2", REASON);
+
+        assertFalse(retry.alreadyReleased());
+        assertNull(reload(created.id()).getDeliveryId());
+        List<DeliveryOperation> ops = deliveryOperations.findByOrderId(created.id());
+        assertEquals(1, ops.size(), "retoma la operacion pendiente, no crea otra");
+        assertEquals(DeliveryOperationState.SUCCEEDED, ops.get(0).state());
+        assertEquals("key-1", ops.get(0).idempotencyKey());
+    }
+
+    @Test
+    void siLaLiberacionFallo_elReintentoConLaMismaClaveLaReabre_yConClaveNuevaCreaOtra() {
+        CreatedOrderResult created = assignedTo(9103L);
+        UUID courier = IdConverter.toUuid(9103L);
+        doThrow(new ExternalServiceException(HttpStatus.CONFLICT, "route conflict"))
+                .when(deliveryPort).releaseRoute(created.id(), courier);
+
+        assertThrows(SupportConflictException.class,
+                () -> supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON));
+        assertEquals(DeliveryOperationState.FAILED, deliveryOperations.findByOrderId(created.id()).get(0).state());
+        assertEquals(courier, reload(created.id()).getDeliveryId());
+
+        // Clave nueva: otra operacion; tambien falla.
+        assertThrows(SupportConflictException.class,
+                () -> supportRelease.execute(created.id(), courier, AGENT, "key-2", REASON));
+        assertEquals(2, deliveryOperations.findByOrderId(created.id()).size());
+
+        // Misma clave que la primera, con delivery ya sano: reabre esa fila en vez de chocar con el indice unico.
+        doNothing().when(deliveryPort).releaseRoute(created.id(), courier);
+        var retry = supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON);
+
+        assertFalse(retry.alreadyReleased());
+        assertNull(reload(created.id()).getDeliveryId());
+        List<DeliveryOperation> ops = deliveryOperations.findByOrderId(created.id());
+        assertEquals(2, ops.size());
+        DeliveryOperation reopened = ops.stream().filter(o -> "key-1".equals(o.idempotencyKey())).findFirst().orElseThrow();
+        assertEquals(DeliveryOperationState.SUCCEEDED, reopened.state());
+        assertNull(reopened.failureCode());
+    }
+
+    @Test
+    void noLiberaUnPedidoRetirado_nuncaAsignado_oDeOtroRepartidor() {
+        CreatedOrderResult picked = assignedTo(9104L);
+        orders.updateStatus(picked.id(), OrderStatus.RETIRADO);
+        assertThrows(SupportConflictException.class, () -> supportRelease.execute(picked.id(),
+                IdConverter.toUuid(9104L), AGENT, "key-1", REASON));
+        assertEquals(IdConverter.toUuid(9104L), reload(picked.id()).getDeliveryId());
+
+        CreatedOrderResult other = assignedTo(9105L);
+        assertThrows(SupportConflictException.class, () -> supportRelease.execute(other.id(),
+                IdConverter.toUuid(9999L), AGENT, "key-1", REASON));
+
+        CreatedOrderResult unassigned = createAndPay();
+        assertThrows(SupportConflictException.class, () -> supportRelease.execute(unassigned.id(),
+                IdConverter.toUuid(9105L), AGENT, "key-1", REASON));
+        assertTrue(deliveryOperations.findByOrderId(picked.id()).isEmpty());
+        verify(deliveryPort, never()).releaseRoute(any(), any());
+    }
+
+    @Test
+    void liberaUnPedidoAunNoListoParaRetiro_porqueUnRepartidorPuedeTomarloAntes() {
+        CreatedOrderResult created = createAndPay();
+        assertEquals(1, orders.claimOrders(List.of(created.id()), IdConverter.toUuid(9106L)));
+        assertEquals(OrderStatus.NUEVO_PEDIDO, reload(created.id()).getStatus());
+
+        supportRelease.execute(created.id(), IdConverter.toUuid(9106L), AGENT, "key-1", REASON);
+
+        assertNull(reload(created.id()).getDeliveryId());
+        assertEquals(OrderStatus.NUEVO_PEDIDO, reload(created.id()).getStatus());
+    }
+
+    @Test
+    void dosLlamadasSimultaneas_dejanUnaSolaOperacion_ySinErrores() throws Exception {
+        CreatedOrderResult created = assignedTo(9107L);
+        UUID courier = IdConverter.toUuid(9107L);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> supportRelease.execute(created.id(), courier, AGENT, "key-a", REASON));
+            var second = pool.submit(() -> supportRelease.execute(created.id(), courier, AGENT, "key-b", REASON));
+            first.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            second.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertNull(reload(created.id()).getDeliveryId());
+        List<DeliveryOperation> ops = deliveryOperations.findByOrderId(created.id());
+        assertEquals(1, ops.size());
+        assertEquals(DeliveryOperationState.SUCCEEDED, ops.get(0).state());
+    }
+
+    // ------------------------------------------------------------------ buscador de soporte
+
+    private SupportOrderSearchPort.Page searchOf(SupportOrderSearchPort.Filter filter, int page, int size) {
+        return supportSearch.search(filter, page, size);
+    }
+
+    private SupportOrderSearchPort.Filter onlyClient(UUID... clientIds) {
+        return new SupportOrderSearchPort.Filter(null, null, null, null, null, null, List.of(clientIds));
+    }
+
+    private UUID clientOf(UUID orderId) {
+        return reload(orderId).getClientId();
+    }
+
+    @Test
+    void buscador_porCodigo_devuelveElPedidoConSusDatosSinDireccion() {
+        CreatedOrderResult created = createAndPay();
+        Order order = reload(created.id());
+
+        var page = searchOf(new SupportOrderSearchPort.Filter(created.id(), null, null, null, null, null, null), 0, 20);
+
+        assertEquals(1, page.totalElements());
+        SupportOrderRow row = page.rows().get(0);
+        assertEquals(created.id(), row.orderId());
+        assertEquals(OrderStatus.NUEVO_PEDIDO, row.status());
+        assertEquals(order.getRestaurantId(), row.restaurantId());
+        assertEquals(order.getClientId(), row.clientId());
+        assertEquals(0, order.getTotal().compareTo(row.total()));
+        assertNull(row.courierId());
+        assertNull(row.cancelReason());
+        // El perfil de cliente resuelve a su usuario, que es lo que luego se manda a Auth por nombre.
+        assertEquals(clientUser, clientPort.findUserIdsByClientIds(List.of(row.clientId())).get(row.clientId()));
+        assertEquals(List.of(row.clientId()), clientPort.findClientIdsByUserIds(List.of(clientUser)));
+    }
+
+    @Test
+    void buscador_porCliente_ordenaDelMasNuevoAlMasAntiguo_ypagina() {
+        CreatedOrderResult first = createAndPay();
+        UUID client = clientOf(first.id());
+        CreatedOrderResult second = createOrder.execute(command("search-second").build());
+        CreatedOrderResult third = createOrder.execute(command("search-third").build());
+
+        var all = searchOf(onlyClient(client), 0, 20);
+        assertEquals(3, all.totalElements());
+        var ids = all.rows().stream().map(SupportOrderRow::orderId).toList();
+        assertEquals(List.of(third.id(), second.id(), first.id()), ids, "createdAt desc y luego id desc");
+
+        var firstPage = searchOf(onlyClient(client), 0, 2);
+        var secondPage = searchOf(onlyClient(client), 1, 2);
+        assertEquals(3, firstPage.totalElements());
+        assertEquals(List.of(third.id(), second.id()), firstPage.rows().stream().map(SupportOrderRow::orderId).toList());
+        assertEquals(List.of(first.id()), secondPage.rows().stream().map(SupportOrderRow::orderId).toList());
+        assertTrue(searchOf(onlyClient(client), 5, 2).rows().isEmpty());
+    }
+
+    @Test
+    void buscador_porEstado_yPorFechas_conDesdeIncluidoYHastaExcluido() {
+        CreatedOrderResult paid = createAndPay();
+        UUID client = clientOf(paid.id());
+        CreatedOrderResult unpaid = createOrder.execute(command("search-unpaid").build());
+
+        var pending = searchOf(new SupportOrderSearchPort.Filter(null, OrderStatus.PENDIENTE_PAGO, null, null, null, null,
+                List.of(client)), 0, 20);
+        assertEquals(List.of(unpaid.id()), pending.rows().stream().map(SupportOrderRow::orderId).toList());
+        assertTrue(searchOf(new SupportOrderSearchPort.Filter(null, OrderStatus.ENTREGADO, null, null, null, null,
+                List.of(client)), 0, 20).rows().isEmpty());
+
+        OffsetDateTime at = reload(paid.id()).getCreatedAt();
+        assertEquals(1, searchOf(new SupportOrderSearchPort.Filter(paid.id(), null, at, null, null, null, null), 0, 20)
+                .totalElements(), "from se incluye");
+        assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(paid.id(), null, null, at, null, null, null), 0, 20)
+                .totalElements(), "to se excluye");
+        assertEquals(1, searchOf(new SupportOrderSearchPort.Filter(paid.id(), null, at.minusSeconds(1), at.plusSeconds(1),
+                null, null, null), 0, 20).totalElements());
+        assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(paid.id(), null, at.plusSeconds(1), null, null, null, null),
+                0, 20).totalElements());
+    }
+
+    @Test
+    void buscador_porRepartidorYEstadoCancelado_ymuestraElMotivo() {
+        CreatedOrderResult created = assignedTo(9200L);
+        CreatedOrderResult other = assignedTo(9201L);
+        orders.updateStatus(created.id(), OrderStatus.CANCELADO);
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx ->
+                orders.recordCancellationReason(created.id(),
+                        cl.flashdrop.orders.domain.model.CancellationReason.ANULADO_TRAS_RETIRO,
+                        "Accidente en el camino", OffsetDateTime.now()));
+        orders.updateStatus(other.id(), OrderStatus.CANCELADO);
+        UUID courier = IdConverter.toUuid(9200L);
+
+        var failed = searchOf(new SupportOrderSearchPort.Filter(null, OrderStatus.CANCELADO, null, null, null, courier, null),
+                0, 20);
+
+        assertEquals(List.of(created.id()), failed.rows().stream().map(SupportOrderRow::orderId).toList());
+        SupportOrderRow row = failed.rows().get(0);
+        assertEquals(courier, row.courierId());
+        assertEquals("ANULADO_TRAS_RETIRO", row.cancelReason());
+        assertEquals("Accidente en el camino", row.cancelReasonText());
+        assertTrue(searchOf(new SupportOrderSearchPort.Filter(null, OrderStatus.ENTREGADO, null, null, null, courier, null),
+                0, 20).rows().isEmpty());
+    }
+
+    @Test
+    void buscador_porComercio_yConListaVaciaDeClientes_noDevuelveNada() {
+        CreatedOrderResult created = createAndPay();
+        UUID restaurant = reload(created.id()).getRestaurantId();
+
+        var byRestaurant = searchOf(new SupportOrderSearchPort.Filter(created.id(), null, null, null, restaurant, null, null), 0, 20);
+        assertEquals(1, byRestaurant.totalElements());
+        assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(created.id(), null, null, null,
+                IdConverter.toUuid(424242L), null, null), 0, 20).totalElements());
+        assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(created.id(), null, null, null, null, null, List.of()), 0, 20)
+                .totalElements(), "una lista vacia de clientes no es 'sin filtro'");
+    }
+
+    @Test
+    void buscador_combinaTodosLosFiltros() {
+        CreatedOrderResult created = assignedTo(9202L);
+        Order order = reload(created.id());
+
+        var page = searchOf(new SupportOrderSearchPort.Filter(created.id(), OrderStatus.LISTO_PARA_RETIRO,
+                order.getCreatedAt().minusMinutes(1), order.getCreatedAt().plusMinutes(1), order.getRestaurantId(),
+                IdConverter.toUuid(9202L), List.of(order.getClientId())), 0, 20);
+
+        assertEquals(1, page.totalElements());
+        assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(created.id(), OrderStatus.LISTO_PARA_RETIRO,
+                order.getCreatedAt().minusMinutes(1), order.getCreatedAt().plusMinutes(1), order.getRestaurantId(),
+                IdConverter.toUuid(9203L), List.of(order.getClientId())), 0, 20).totalElements());
+    }
+
+    // ------------------------------------------------------------------ metricas de soporte
+
+    private void inTx(Runnable action) {
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx -> action.run());
+    }
+
+    private CreatedOrderResult paidAndRejected(cl.flashdrop.orders.domain.model.CancellationReason reason) {
+        CreatedOrderResult created = createAndPay();
+        orders.updateStatus(created.id(), OrderStatus.RECHAZADO);
+        if (reason != null) {
+            inTx(() -> orders.recordRejectionReason(created.id(), reason, null, OffsetDateTime.now()));
+        }
+        return created;
+    }
+
+    @Test
+    void metricas_cuentanSoloPedidosPagados_yClasificanRechazosYCancelaciones() throws Exception {
+        // Cada prueba comparte la base: el periodo [antes, despues) deja fuera los pedidos de las demas.
+        OffsetDateTime before = OffsetDateTime.now().minusNanos(1_000);
+
+        CreatedOrderResult delivered = createAndPay();
+        orders.updateStatus(delivered.id(), OrderStatus.ENTREGADO);
+        paidAndRejected(null);                                                     // rechazo sin motivo
+        paidAndRejected(cl.flashdrop.orders.domain.model.CancellationReason.SIN_STOCK);
+        paidAndRejected(cl.flashdrop.orders.domain.model.CancellationReason.SIN_STOCK);
+        CreatedOrderResult cancelledAfterPaying = createAndPay();                  // cancelado tras pagar, sin motivo
+        orders.updateStatus(cancelledAfterPaying.id(), OrderStatus.CANCELADO);
+        CreatedOrderResult noStore = createAndPay();                               // la tienda no respondio
+        inTx(() -> assertTrue(orders.cancelStoreTimeout(noStore.id(), OrderStatus.NUEVO_PEDIDO,
+                cl.flashdrop.orders.domain.model.CancellationReason.NO_STORE_RESPONSE, OffsetDateTime.now())));
+
+        // Nunca se pagaron: no cuentan.
+        CreatedOrderResult cancelledBeforePaying = createOrder.execute(command("m-cancelled-unpaid").build());
+        orders.updateStatus(cancelledBeforePaying.id(), OrderStatus.CANCELADO);
+        CreatedOrderResult expired = createOrder.execute(command("m-expired").build());
+        orders.updateStatus(expired.id(), OrderStatus.CANCELADO);
+        inTx(() -> orders.recordCancellationReason(expired.id(),
+                cl.flashdrop.orders.domain.model.CancellationReason.PAGO_VENCIDO, null, OffsetDateTime.now()));
+        createOrder.execute(command("m-pending").build());
+
+        OffsetDateTime after = OffsetDateTime.now().plusSeconds(1);
+        var m = supportMetrics.execute(7, before, after);
+
+        assertEquals(6, m.totalOrders(), "entregado + 3 rechazados + cancelado tras pagar + sin respuesta del comercio");
+        assertEquals(3, m.rejectedOrders());
+        assertEquals(2, m.cancelledOrders());
+        assertEquals(new java.math.BigDecimal("0.5000"), m.rejectionRate());
+        assertEquals(List.of(new cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase.ReasonCount("SIN_STOCK", 2),
+                        new cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase.ReasonCount("SIN_MOTIVO", 1)),
+                m.rejectionReasons());
+        assertEquals(List.of(new cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase.ReasonCount("NO_STORE_RESPONSE", 1),
+                        new cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase.ReasonCount("SIN_MOTIVO", 1)),
+                m.cancelReasons());
+    }
+
+    @Test
+    void metricas_comercioSinPedidos_devuelveCeros_yLosLimitesDeFechaSonDesdeIncluidoYHastaExcluido() {
+        var empty = supportMetrics.execute(987654, null, null);
+        assertEquals(0, empty.totalOrders());
+        assertEquals(0, java.math.BigDecimal.ZERO.compareTo(empty.rejectionRate()));
+
+        CreatedOrderResult created = createAndPay();
+        OffsetDateTime at = reload(created.id()).getCreatedAt();
+        // Otras pruebas dejan pedidos en la base: se compara el mismo periodo con y sin el pedido de este instante.
+        OffsetDateTime wide = at.minusDays(1);
+        OffsetDateTime end = at.plusSeconds(5);
+        OffsetDateTime justAfter = at.plusNanos(1_000);
+        assertEquals(1, supportMetrics.execute(7, wide, justAfter).totalOrders()
+                - supportMetrics.execute(7, wide, at).totalOrders(), "to se excluye");
+        assertEquals(1, supportMetrics.execute(7, at, end).totalOrders()
+                - supportMetrics.execute(7, justAfter, end).totalOrders(), "from se incluye");
     }
 
     // ------------------------------------------------------------------ administrador

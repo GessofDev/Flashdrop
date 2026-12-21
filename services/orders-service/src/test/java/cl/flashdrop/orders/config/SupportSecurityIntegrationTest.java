@@ -3,6 +3,9 @@ package cl.flashdrop.orders.config;
 import cl.flashdrop.orders.application.usecase.support.CreateSupportTicketUseCase;
 import cl.flashdrop.orders.application.usecase.support.InternalSupportTicketsUseCase;
 import cl.flashdrop.orders.application.usecase.support.SupportOrderDetailUseCase;
+import cl.flashdrop.orders.application.usecase.support.SupportReleaseOrderUseCase;
+import cl.flashdrop.orders.application.usecase.support.SearchSupportOrdersUseCase;
+import cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase;
 import cl.flashdrop.orders.application.usecase.support.UserSupportTicketsUseCase;
 import cl.flashdrop.orders.infrastructure.adapter.outbound.IdConverter;
 import cl.flashdrop.orders.infrastructure.api.CurrentUserResolver;
@@ -71,6 +74,12 @@ class SupportSecurityIntegrationTest {
     private InternalSupportTicketsUseCase internalTickets;
     @MockBean
     private SupportOrderDetailUseCase orderDetail;
+    @MockBean
+    private SupportReleaseOrderUseCase releaseOrder;
+    @MockBean
+    private SearchSupportOrdersUseCase searchOrders;
+    @MockBean
+    private GetSupportRestaurantMetricsUseCase restaurantMetrics;
 
     @BeforeEach
     void resetAuthStub() {

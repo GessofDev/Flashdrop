@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.application.dto.DeliveryCodeVerification;
 import cl.flashdrop.orders.application.dto.DeliveryCodeVerification.Outcome;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
@@ -52,12 +54,13 @@ class VerifyDeliveryCodeUseCaseTest {
     @Mock private ClientPort clientPort;
     @Mock private DeliveryCodePort deliveryCodePort;
     @Mock private EventPublisherPort eventPublisher;
+    @Mock private OrderStatusHistoryPort statusHistory;
 
     private VerifyDeliveryCodeUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new VerifyDeliveryCodeUseCase(orderRepository, deliveryPort, clientPort, deliveryCodePort, eventPublisher);
+        useCase = new VerifyDeliveryCodeUseCase(orderRepository, deliveryPort, clientPort, deliveryCodePort, eventPublisher, statusHistory);
         ReflectionTestUtils.setField(useCase, "statusUpdatedRoutingKey", "order.status.updated");
     }
 
@@ -93,6 +96,8 @@ class VerifyDeliveryCodeUseCaseTest {
         verify(orderRepository).recordDeliveryCodeAttempt(ORDER_ID, DELIVERY_ID, 1, true);
         verify(deliveryPort).updateRouteStatusByOrder(ORDER_ID, "Entregado");
         verify(eventPublisher).publish(eq("order.status.updated"), any());
+        verify(statusHistory).record(eq(ORDER_ID), eq(OrderStatus.RETIRADO), eq(OrderStatus.ENTREGADO),
+                eq(StatusActor.REPARTIDOR), any());
     }
 
     @Test
@@ -138,6 +143,7 @@ class VerifyDeliveryCodeUseCaseTest {
         verify(orderRepository).recordDeliveryCodeAttempt(ORDER_ID, DELIVERY_ID, 1, false);
         verify(orderRepository, never()).updateStatus(any(), any());
         verify(deliveryPort, never()).updateRouteStatusByOrder(any(), any());
+        verifyNoInteractions(statusHistory);
     }
 
     @Test
@@ -173,6 +179,9 @@ class VerifyDeliveryCodeUseCaseTest {
         verify(orderRepository).updateStatus(ORDER_ID, OrderStatus.CANCELADO);
         verify(deliveryPort).closeRoute(ORDER_ID, "Cancelado");
         verify(eventPublisher).publish(eq("order.status.updated"), any());
+        // El estado de partida es el que tenia antes de que el pedido se marcara cancelado en memoria.
+        verify(statusHistory).record(eq(ORDER_ID), eq(OrderStatus.RETIRADO), eq(OrderStatus.CANCELADO),
+                eq(StatusActor.SISTEMA), any());
     }
 
     @Test
@@ -193,7 +202,7 @@ class VerifyDeliveryCodeUseCaseTest {
     void agotadoElSegundoCodigo_registraOperacionDeAuditoriaConMotivo() {
         DeliveryOperationRepositoryPort opRepo = mock(DeliveryOperationRepositoryPort.class);
         VerifyDeliveryCodeUseCase customUseCase = new VerifyDeliveryCodeUseCase(
-                orderRepository, deliveryPort, clientPort, deliveryCodePort, eventPublisher, opRepo);
+                orderRepository, deliveryPort, clientPort, deliveryCodePort, eventPublisher, opRepo, statusHistory);
         ReflectionTestUtils.setField(customUseCase, "statusUpdatedRoutingKey", "order.status.updated");
 
         Order order = givenOrder(ReceptionMode.SEGURO, OrderStatus.RETIRADO);

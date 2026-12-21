@@ -1,5 +1,8 @@
 package cl.flashdrop.orders.application.usecase;
 
+import java.util.List;
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.application.service.OrderPolicyResolver;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.exception.StatusTransitionForbiddenException;
@@ -64,6 +67,7 @@ public class UpdateOrderStatusUseCase {
     private final ClientPort clientPort;
     private final OrderPolicyResolver policyResolver;
     private final Clock clock;
+    private final OrderStatusHistoryPort statusHistory;
 
     @Value("${orders.rabbitmq.routing-key.order-status-updated:order.status.updated}")
     private String statusUpdatedRoutingKey;
@@ -133,6 +137,8 @@ public class UpdateOrderStatusUseCase {
             throw new OrderDomainException("Transicion de estado no permitida: el pedido cambio de estado. Actualiza e intenta nuevamente");
         }
 
+        statusHistory.record(orderId, order.getStatus(), newStatus, actorOf(grantingRoles), OffsetDateTime.now(clock));
+
         if (reason != null) {
             orderRepository.recordRejectionReason(orderId, reason, trimToNull(reasonText), OffsetDateTime.now(clock));
         }
@@ -176,6 +182,16 @@ public class UpdateOrderStatusUseCase {
             return orderRepository.acceptByStore(order.getId(), order.getStatus(), newStatus, now, null);
         }
         return orderRepository.updateStatusIfCurrent(order.getId(), order.getStatus(), newStatus);
+    }
+
+    /** Quien figura en el historial: el rol que concedio el permiso (soporte primero, como en la anulacion). */
+    private static StatusActor actorOf(Set<Role> grantingRoles) {
+        for (Role role : List.of(Role.SOPORTE, Role.RESTAURANTE, Role.REPARTIDOR, Role.CLIENTE)) {
+            if (grantingRoles.contains(role)) {
+                return StatusActor.from(role);
+            }
+        }
+        throw new IllegalStateException("Sin rol que conceda el cambio");
     }
 
     private static CancellationReason storeReason(String reasonCode, String reasonText) {

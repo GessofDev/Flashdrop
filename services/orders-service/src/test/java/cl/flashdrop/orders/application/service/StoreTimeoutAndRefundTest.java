@@ -1,5 +1,6 @@
 package cl.flashdrop.orders.application.service;
 
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.domain.model.CancellationReason;
 import cl.flashdrop.orders.domain.model.DeliveryOperation;
 import cl.flashdrop.orders.domain.model.DeliveryOperationType;
@@ -61,6 +62,7 @@ class StoreTimeoutAndRefundTest {
     @Mock private PaymentGatewayPort gateway;
     @Mock private DeliveryPort deliveryPort;
     @Mock private EventPublisherPort eventPublisher;
+    @Mock private OrderStatusHistoryPort statusHistory;
 
     // ------------------------------------------------------------------ D-26
 
@@ -70,7 +72,7 @@ class StoreTimeoutAndRefundTest {
 
     private UnattendedOrderCanceller canceller() {
         UnattendedOrderCanceller canceller =
-                new UnattendedOrderCanceller(orderRepository, deliveryPort, eventPublisher, CLOCK);
+                new UnattendedOrderCanceller(orderRepository, deliveryPort, eventPublisher, CLOCK, statusHistory);
         ReflectionTestUtils.setField(canceller, "statusUpdatedRoutingKey", "order.status.updated");
         return canceller;
     }

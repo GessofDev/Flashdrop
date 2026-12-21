@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.infrastructure.api.dto.response;
 
+import cl.flashdrop.orders.domain.model.OrderStatus;
+import cl.flashdrop.orders.domain.model.StatusChange;
 import cl.flashdrop.orders.application.usecase.support.SupportOrderDetailUseCase;
 import cl.flashdrop.orders.domain.model.DeliveryOperation;
 import cl.flashdrop.orders.domain.model.Order;
@@ -33,13 +35,19 @@ public record SupportOrderDetailResponse(
         BigDecimal total,
         List<Line> items,
         List<Event> deliveryEvents,
-        List<RefundRow> refunds) {
+        List<RefundRow> refunds,
+        String paymentMethod,
+        OffsetDateTime deliveredAt,
+        List<StatusRow> statusHistory) {
 
     public record Line(Long productId, String name, int quantity, BigDecimal unitPrice, BigDecimal lineTotal) {
     }
 
-    public record Event(Long id, String type, String state, String actorRole, String reason,
+    public record Event(Long id, String type, String state, String actorRole, String actorEmail, String reason,
                         String previousStatus, String resultingStatus, OffsetDateTime createdAt) {
+    }
+
+    public record StatusRow(String previousStatus, String status, OffsetDateTime at, String actorRole) {
     }
 
     public record RefundRow(Long id, String type, BigDecimal amount, String reason, String status,
@@ -56,7 +64,7 @@ public record SupportOrderDetailResponse(
                 IdConverter.toLong(o.getRestaurantId()),
                 o.getRestaurantInfo() == null ? null : o.getRestaurantInfo().getName(),
                 IdConverter.toLong(o.getClientId()),
-                o.getClientInfo() == null ? null : o.getClientInfo().fullName(),
+                o.getClientInfo() == null ? null : o.getClientInfo().supportName(),
                 o.getDeliveryId() == null ? null : IdConverter.toLong(o.getDeliveryId()),
                 o.getSubtotal(), o.getDeliveryFee(), o.getTotal(),
                 o.getItems() == null ? List.of() : o.getItems().stream()
@@ -64,12 +72,29 @@ public record SupportOrderDetailResponse(
                                 i.getProductName(), i.getQuantity(), i.getUnitPrice(), i.getLineTotal()))
                         .toList(),
                 detail.deliveryEvents().stream().map(SupportOrderDetailResponse::event).toList(),
-                detail.refunds().stream().map(SupportOrderDetailResponse::refund).toList());
+                detail.refunds().stream().map(SupportOrderDetailResponse::refund).toList(),
+                o.getPaymentMethod() == null ? null : o.getPaymentMethod().getValue(),
+                deliveredAt(o, detail.statusHistory()),
+                detail.statusHistory().stream().map(SupportOrderDetailResponse::statusRow).toList());
+    }
+
+    /** La hora del codigo verificado; en las entregas sin codigo, la del cambio a Entregado en el historial. */
+    private static OffsetDateTime deliveredAt(Order o, List<StatusChange> history) {
+        if (o.getDeliveryCodeVerifiedAt() != null) {
+            return o.getDeliveryCodeVerifiedAt();
+        }
+        return history.stream().filter(change -> change.status() == OrderStatus.ENTREGADO)
+                .map(StatusChange::at).reduce((first, second) -> second).orElse(null);
+    }
+
+    private static StatusRow statusRow(StatusChange change) {
+        return new StatusRow(change.previousStatus() == null ? null : change.previousStatus().getValue(),
+                change.status().getValue(), change.at(), change.actor().name());
     }
 
     private static Event event(DeliveryOperation op) {
         return new Event(op.id(), op.operationType().name(), op.state().name(),
-                op.actorRole() == null ? null : op.actorRole().name(), op.reason(),
+                op.actorRole() == null ? null : op.actorRole().name(), op.actorEmail(), op.reason(),
                 op.previousStatus() == null ? null : op.previousStatus().getValue(),
                 op.resultingStatus() == null ? null : op.resultingStatus().getValue(), op.createdAt());
     }

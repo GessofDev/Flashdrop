@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.service;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.domain.model.CancellationReason;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderStatus;
@@ -33,6 +35,7 @@ public class UnattendedOrderCanceller {
     private final DeliveryPort deliveryPort;
     private final EventPublisherPort eventPublisher;
     private final Clock clock;
+    private final OrderStatusHistoryPort statusHistory;
 
     @Value("${orders.rabbitmq.routing-key.order-status-updated:order.status.updated}")
     private String statusUpdatedRoutingKey;
@@ -50,6 +53,7 @@ public class UnattendedOrderCanceller {
                     order.getId(), previous.getValue(), reason);
             return false;
         }
+        statusHistory.record(order.getId(), previous, OrderStatus.CANCELADO, StatusActor.SISTEMA, now);
         deliveryPort.closeRoute(order.getId(), OrderStatus.CANCELADO.getValue());
         eventPublisher.publish(statusUpdatedRoutingKey, OrderStatusUpdatedEvent.builder()
                 .orderId(order.getId())

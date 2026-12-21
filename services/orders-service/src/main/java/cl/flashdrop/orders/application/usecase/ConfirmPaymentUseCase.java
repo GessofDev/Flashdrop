@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.application.service.OrderPolicyResolver;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.DeliveryRoute;
@@ -64,6 +66,7 @@ public class ConfirmPaymentUseCase {
     private final EventPublisherPort eventPublisher;
     private final Clock clock;
     private final OrderPolicyResolver policyResolver;
+    private final OrderStatusHistoryPort statusHistory;
 
     @Value("${orders.default-distance-km:3.2}")
     private java.math.BigDecimal defaultDistanceKm;
@@ -131,6 +134,9 @@ public class ConfirmPaymentUseCase {
             log.warn("El pedido {} dejo de estar pendiente mientras se confirmaba su pago", order.getId());
             return Outcome.ORDER_NOT_PENDING;
         }
+
+        statusHistory.record(order.getId(), OrderStatus.PENDIENTE_PAGO, OrderStatus.NUEVO_PEDIDO,
+                StatusActor.SISTEMA, now);
 
         // Desde aqui corre el plazo de la tienda para aceptar.
         orderRepository.startStoreResponseWindow(order.getId(),

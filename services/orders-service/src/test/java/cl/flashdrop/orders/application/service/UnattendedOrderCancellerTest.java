@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.service;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.domain.model.CancellationReason;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderStatus;
@@ -33,6 +35,7 @@ class UnattendedOrderCancellerTest {
     @Mock private OrderRepositoryPort orderRepository;
     @Mock private DeliveryPort deliveryPort;
     @Mock private EventPublisherPort eventPublisher;
+    @Mock private OrderStatusHistoryPort statusHistory;
 
     private UnattendedOrderCanceller canceller;
     private final Order order = Order.builder().id(UUID.randomUUID()).status(OrderStatus.PREPARANDO).build();
@@ -40,7 +43,7 @@ class UnattendedOrderCancellerTest {
     @BeforeEach
     void setUp() {
         canceller = new UnattendedOrderCanceller(orderRepository, deliveryPort, eventPublisher,
-                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC), statusHistory);
         ReflectionTestUtils.setField(canceller, "statusUpdatedRoutingKey", "order.status.updated");
     }
 
@@ -57,6 +60,8 @@ class UnattendedOrderCancellerTest {
         assertEquals("Preparando", event.getValue().getPreviousStatus());
         assertEquals("Cancelado", event.getValue().getNewStatus());
         assertEquals("NO_COURIER", event.getValue().getReason());
+        verify(statusHistory).record(order.getId(), OrderStatus.PREPARANDO, OrderStatus.CANCELADO,
+                StatusActor.SISTEMA, NOW);
     }
 
     @Test
@@ -65,7 +70,7 @@ class UnattendedOrderCancellerTest {
 
         assertFalse(canceller.cancel(order, CancellationReason.NO_COURIER));
 
-        verifyNoInteractions(deliveryPort, eventPublisher);
+        verifyNoInteractions(deliveryPort, eventPublisher, statusHistory);
     }
 
     @Test

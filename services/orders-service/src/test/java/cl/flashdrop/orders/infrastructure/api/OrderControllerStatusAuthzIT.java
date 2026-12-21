@@ -1,5 +1,6 @@
 package cl.flashdrop.orders.infrastructure.api;
 
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.application.usecase.CreateOrderUseCase;
 import cl.flashdrop.orders.application.usecase.GetOrderDetailUseCase;
 import cl.flashdrop.orders.application.usecase.ListAvailableOrdersUseCase;
@@ -65,6 +66,7 @@ class OrderControllerStatusAuthzIT {
     @Mock private OrderRepositoryPort orderRepository;
     @Mock private DeliveryPort deliveryPort;
     @Mock private EventPublisherPort eventPublisher;
+    @Mock private OrderStatusHistoryPort statusHistory;
     @Mock private CatalogPort catalogPort;
     @Mock private cl.flashdrop.orders.domain.port.ClientPort clientPort;
     @Mock private cl.flashdrop.orders.application.service.OrderPolicyResolver policyResolver;
@@ -80,7 +82,7 @@ class OrderControllerStatusAuthzIT {
     void setUp() {
         UpdateOrderStatusUseCase updateOrderStatusUseCase =
                 new UpdateOrderStatusUseCase(orderRepository, deliveryPort, eventPublisher, catalogPort, clientPort,
-                        policyResolver, java.time.Clock.systemUTC());
+                        policyResolver, java.time.Clock.systemUTC(), statusHistory);
         org.mockito.Mockito.lenient().when(orderRepository.updateStatusIfCurrent(any(), any(), any())).thenReturn(true);
         org.mockito.Mockito.lenient().when(orderRepository.acceptByStore(any(), any(), any(), any(), any())).thenReturn(true);
         org.mockito.Mockito.lenient().when(orderRepository.markReadyForPickup(any(), any(), any(), any())).thenReturn(true);

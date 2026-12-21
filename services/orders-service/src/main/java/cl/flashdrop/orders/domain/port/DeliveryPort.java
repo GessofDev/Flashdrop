@@ -1,5 +1,6 @@
 package cl.flashdrop.orders.domain.port;
 
+import cl.flashdrop.orders.domain.model.CourierProfile;
 import cl.flashdrop.orders.domain.model.DeliveryRoute;
 
 import java.util.List;
@@ -23,6 +24,14 @@ public interface DeliveryPort {
      * @return el UUID del perfil de repartidor, o vacío si el usuario no es repartidor
      */
     Optional<UUID> findDeliveryIdByUserId(UUID userId);
+
+    /**
+     * Igual que {@link #findDeliveryIdByUserId} pero con el estado del repartidor ({@code active}). Lo usa el claim
+     * para rechazar a un repartidor bloqueado por soporte.
+     */
+    default Optional<CourierProfile> findCourierByUserId(UUID userId) {
+        return findDeliveryIdByUserId(userId).map(id -> new CourierProfile(id, true));
+    }
 
     /**
      * Obtiene el usuario de Auth de un perfil de repartidor (el camino inverso al anterior).

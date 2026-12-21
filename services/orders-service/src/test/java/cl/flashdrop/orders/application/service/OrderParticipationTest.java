@@ -46,7 +46,7 @@ class OrderParticipationTest {
     private DeliveryOperation released(Order order, OffsetDateTime at) {
         return new DeliveryOperation(1L, order.getId(), DeliveryOperationType.RELEASE, DeliveryOperationState.SUCCEEDED,
                 USER, Role.REPARTIDOR, "Pinchadura", null, COURIER, null, OrderStatus.LISTO_PARA_RETIRO,
-                OrderStatus.LISTO_PARA_RETIRO, "c1", null, at, at);
+                OrderStatus.LISTO_PARA_RETIRO, "c1", null, at, at, null, null);
     }
 
     @Test

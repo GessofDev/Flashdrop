@@ -85,7 +85,7 @@ class DeliveryCodeConcurrencyTest extends PostgresIntegrationTestSupport {
             VerifyDeliveryCodeUseCase useCase = new VerifyDeliveryCodeUseCase(
                     new JpaOrderRepositoryAdapter(orderRepository, orderItemRepository, attemptRepository),
                     deliveryPort, clientPort, new HmacDeliveryCodeAdapter("concurrency-secret"),
-                    mock(EventPublisherPort.class));
+                    mock(EventPublisherPort.class), mock(cl.flashdrop.orders.domain.port.OrderStatusHistoryPort.class));
             ReflectionTestUtils.setField(useCase, "statusUpdatedRoutingKey", "order.status.updated");
 
             int contenders = 8;

@@ -23,6 +23,8 @@ public interface SpringDataDeliveryOperationRepository extends JpaRepository<Ord
 
     List<OrderDeliveryOperationEntity> findByOrderIdOrderByCreatedAtAsc(Long orderId);
 
+    Optional<OrderDeliveryOperationEntity> findByOrderIdAndIdempotencyKey(Long orderId, String idempotencyKey);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE OrderDeliveryOperationEntity o SET o.actorUserId = 0, o.reason = 'Dato eliminado' "
             + "WHERE o.actorUserId = :userId")

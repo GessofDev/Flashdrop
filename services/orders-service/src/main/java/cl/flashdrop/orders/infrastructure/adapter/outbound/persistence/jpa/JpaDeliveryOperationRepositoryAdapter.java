@@ -61,6 +61,13 @@ public class JpaDeliveryOperationRepositoryAdapter implements DeliveryOperationR
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<DeliveryOperation> findByOrderIdAndIdempotencyKey(UUID orderId, String idempotencyKey) {
+        return repository.findByOrderIdAndIdempotencyKey(IdConverter.toLong(orderId), idempotencyKey)
+                .map(this::toDomain);
+    }
+
+    @Override
     @Transactional
     public DeliveryOperation save(DeliveryOperation operation) {
         OrderDeliveryOperationEntity entity;
@@ -120,6 +127,8 @@ public class JpaDeliveryOperationRepositoryAdapter implements DeliveryOperationR
                 .failureCode(operation.failureCode())
                 .createdAt(operation.createdAt())
                 .updatedAt(operation.updatedAt())
+                .actorEmail(operation.actorEmail())
+                .idempotencyKey(operation.idempotencyKey())
                 .build();
     }
 
@@ -140,7 +149,9 @@ public class JpaDeliveryOperationRepositoryAdapter implements DeliveryOperationR
                 entity.getCorrelationId(),
                 entity.getFailureCode(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt()
+                entity.getUpdatedAt(),
+                entity.getActorEmail(),
+                entity.getIdempotencyKey()
         );
     }
 }

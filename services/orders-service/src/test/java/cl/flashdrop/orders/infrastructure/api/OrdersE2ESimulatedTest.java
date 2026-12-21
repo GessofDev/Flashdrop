@@ -127,14 +127,15 @@ class OrdersE2ESimulatedTest {
                         tariffRepository, new cl.flashdrop.orders.infrastructure.adapter.outbound.geo.HaversineDistanceCalculator(),
                         BigDecimal.valueOf(2500), 1),
                 paymentRepository, paymentGateway, policyResolver, java.time.Clock.systemUTC(),
-                mock(org.springframework.transaction.PlatformTransactionManager.class));
+                mock(org.springframework.transaction.PlatformTransactionManager.class),
+                mock(cl.flashdrop.orders.domain.port.OrderStatusHistoryPort.class));
         ReflectionTestUtils.setField(createOrderUseCase, "defaultDistanceKm", BigDecimal.valueOf(3.2));
         ReflectionTestUtils.setField(createOrderUseCase, "defaultEstimatedMinutes", 20);
 
         UpdateOrderStatusUseCase updateOrderStatusUseCase = new UpdateOrderStatusUseCase(
                 orderRepositoryAdapter, deliveryAdapter, eventPublisher, catalogAdapter, clientAdapter,
                 org.mockito.Mockito.mock(cl.flashdrop.orders.application.service.OrderPolicyResolver.class),
-                java.time.Clock.systemUTC());
+                java.time.Clock.systemUTC(), mock(cl.flashdrop.orders.domain.port.OrderStatusHistoryPort.class));
         ReflectionTestUtils.setField(updateOrderStatusUseCase, "statusUpdatedRoutingKey", "order.status.updated");
 
         ListOrdersUseCase listOrdersUseCase = new ListOrdersUseCase(

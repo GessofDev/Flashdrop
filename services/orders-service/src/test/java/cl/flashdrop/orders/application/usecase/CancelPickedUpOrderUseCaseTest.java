@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.domain.exception.ForbiddenOperationException;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.*;
@@ -38,6 +40,9 @@ class CancelPickedUpOrderUseCaseTest {
 
     @Mock
     private DeliveryOperationRepositoryPort deliveryOperationRepository;
+
+    @Mock
+    private OrderStatusHistoryPort statusHistory;
 
     @InjectMocks
     private CancelPickedUpOrderUseCase useCase;
@@ -105,6 +110,8 @@ class CancelPickedUpOrderUseCaseTest {
                 saved.getStatus() == OrderStatus.CANCELADO && deliveryId.equals(saved.getDeliveryId())));
         verify(deliveryOperationRepository).save(argThat(saved ->
                 saved.state() == DeliveryOperationState.SUCCEEDED && saved.resultingStatus() == OrderStatus.CANCELADO));
+        verify(statusHistory).record(eq(orderId), eq(OrderStatus.RETIRADO), eq(OrderStatus.CANCELADO),
+                eq(StatusActor.REPARTIDOR), any());
     }
 
     @Test
@@ -149,6 +156,8 @@ class CancelPickedUpOrderUseCaseTest {
         verify(deliveryPort).closeRoute(orderId, OrderStatus.RECHAZADO.getValue());
         verify(orderRepository).save(argThat(saved ->
                 saved.getStatus() == OrderStatus.RECHAZADO && deliveryId.equals(saved.getDeliveryId())));
+        verify(statusHistory).record(eq(orderId), eq(OrderStatus.EN_CAMINO), eq(OrderStatus.RECHAZADO),
+                eq(StatusActor.SOPORTE), any());
     }
 
     @Test
@@ -215,6 +224,7 @@ class CancelPickedUpOrderUseCaseTest {
                 saved.state() == DeliveryOperationState.FAILED && "CONFLICT".equals(saved.failureCode())));
         // Order status must NOT change
         verify(orderRepository, never()).save(any());
+        verifyNoInteractions(statusHistory);
     }
 
     @Test

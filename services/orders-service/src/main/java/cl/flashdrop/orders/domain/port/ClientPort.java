@@ -2,6 +2,9 @@ package cl.flashdrop.orders.domain.port;
 
 import cl.flashdrop.orders.domain.model.ClientInfo;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -43,5 +46,15 @@ public interface ClientPort {
      */
     default Optional<UUID> findUserIdByClientId(UUID clientId) {
         return Optional.empty();
+    }
+
+    /** Version por lotes de {@link #findUserIdByClientId}: perfil de cliente a usuario. Omite los anonimizados. */
+    default Map<UUID, UUID> findUserIdsByClientIds(Collection<UUID> clientIds) {
+        return Map.of();
+    }
+
+    /** Perfiles de cliente de esos usuarios. El buscador de soporte lo usa para pasar de nombre a pedidos. */
+    default List<UUID> findClientIdsByUserIds(Collection<UUID> userIds) {
+        return List.of();
     }
 }

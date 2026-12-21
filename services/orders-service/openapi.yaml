@@ -977,6 +977,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: |
+            El usuario no tiene perfil de repartidor, o su cuenta está **bloqueada por soporte**:
+            en ese caso `error` es `COURIER_BLOCKED` y `message` «Tu cuenta de repartidor está bloqueada,
+            contacta a soporte». Si delivery no informa el estado del repartidor, se trata como activo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/internal/orders/claim:
     post:
@@ -1040,7 +1049,10 @@ paths:
         '403':
           description: |
             `X-Internal-Api-Key` ausente o incorrecta, **o** el `userId` no
-            tiene perfil de repartidor registrado en delivery-service.
+            tiene perfil de repartidor registrado en delivery-service, **o** el
+            repartidor está bloqueado por soporte (`error: COURIER_BLOCKED`).
+            Cuando delivery delega con `deliveryPersonId` ya resuelto, orders no
+            vuelve a revisar el estado: lo hizo delivery.
           content:
             application/json:
               schema:
@@ -1365,11 +1377,189 @@ paths:
         '400': { description: Falta X-Support-Actor o el mensaje es inválido }
         '409': { description: Ticket resuelto o cerrado }
 
+  /api/internal/support/orders:
+    get:
+      tags: [Internal]
+      summary: Buscador de pedidos para el agente
+      description: |
+        Lista paginada, del más nuevo al más antiguo (`createdAt` y luego `id`, descendentes). Todos los filtros
+        son opcionales y se combinan. Sin dirección, teléfono ni correo del cliente.
+
+        - **`q`:** `FD-41` o `41` busca por código del pedido. Otro texto, de 2 a 60 caracteres, busca por nombre
+          del cliente en auth (`GET /api/internal/users/search`, hasta 50 usuarios). Si auth no responde, **503**:
+          no se devuelve una lista vacía que parezca «sin resultados».
+        - **`status`:** uno solo (`Pendiente de pago`, `Nuevo pedido`, `Preparando`, `Listo para retiro`,
+          `Retirado`, `En camino`, `Entregado`, `Cancelado`, `Rechazado`).
+        - **`from` / `to`:** fecha de creación, ISO-8601 **con zona**. `from` se incluye y `to` se excluye.
+        - **`courierId`:** id del repartidor en delivery, no su `userId`. Las entregas fallidas de un repartidor
+          son `courierId` + `status=Cancelado`.
+        - `restaurantName` y `clientName` salen `null` si catalog o auth no responden. El nombre sale recortado
+          («Ana P.»).
+      operationId: searchSupportOrders
+      security:
+        - internalApiKey: []
+      parameters:
+        - { name: q, in: query, schema: { type: string, minLength: 2, maxLength: 60 } }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [Pendiente de pago, Nuevo pedido, Preparando, Listo para retiro, Retirado, En camino, Entregado, Cancelado, Rechazado]
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: restaurantId, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: courierId, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Página de pedidos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer, format: int64, example: 41 }
+                        code: { type: string, example: FD-41 }
+                        status: { type: string, example: Cancelado }
+                        createdAt: { type: string, format: date-time }
+                        restaurantId: { type: integer, format: int64 }
+                        restaurantName: { type: string, nullable: true }
+                        clientName: { type: string, nullable: true, example: Ana P. }
+                        commune: { type: string, nullable: true }
+                        courierId: { type: integer, format: int64, nullable: true }
+                        total: { type: number, example: 14000 }
+                        cancelReason: { type: string, nullable: true, example: ANULADO_TRAS_RETIRO }
+                        cancelReasonText: { type: string, nullable: true }
+                  page: { type: integer }
+                  size: { type: integer }
+                  totalElements: { type: integer, format: int64 }
+                  totalPages: { type: integer }
+        '400': { description: "`size` fuera de 1 a 50, `page` negativa, estado inexistente, fecha sin zona, `from` posterior a `to`, o `q` fuera de 2 a 60 caracteres" }
+        '503': { description: Auth no responde y se buscaba por nombre }
+
+  /api/internal/support/restaurants/{restaurantId}/metrics:
+    get:
+      tags: [Internal]
+      summary: Métricas de un comercio para el agente
+      description: |
+        Cuenta los pedidos **pagados** del periodo, en una sola consulta. Quedan fuera los «Pendiente de pago» y
+        los «Cancelado» que nunca tuvieron un pago aprobado. Sin fechas, los últimos 30 días; `from` se incluye y
+        `to` se excluye.
+
+        - `rejectedOrders` son los «Rechazado»; `cancelledOrders`, los «Cancelado» con pago aprobado.
+        - `rejectionRate` es `rejectedOrders / totalOrders`, de 0 a 1 con 4 decimales, y 0 si no hay pedidos.
+        - Un rechazo o cancelación sin motivo se informa como `SIN_MOTIVO`.
+        - Los pedidos que el comercio no respondió quedan «Cancelado» (`NO_STORE_RESPONSE`): salen en
+          `cancelReasons` y no suben la tasa de rechazo.
+        - Un comercio sin pedidos devuelve ceros, no 404: orders no sabe qué comercios existen.
+      operationId: getSupportRestaurantMetrics
+      security:
+        - internalApiKey: []
+      parameters:
+        - { name: restaurantId, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: Métricas del periodo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  restaurantId: { type: integer, format: int64 }
+                  from: { type: string, format: date-time }
+                  to: { type: string, format: date-time }
+                  totalOrders: { type: integer, format: int64 }
+                  rejectedOrders: { type: integer, format: int64 }
+                  cancelledOrders: { type: integer, format: int64 }
+                  rejectionRate: { type: number, example: 0.15 }
+                  rejectionReasons:
+                    type: array
+                    items: { $ref: '#/components/schemas/SupportReasonCount' }
+                  cancelReasons:
+                    type: array
+                    items: { $ref: '#/components/schemas/SupportReasonCount' }
+        '400': { description: "Fecha sin zona, `from` posterior a `to`, o `restaurantId` no positivo" }
+
+  /api/internal/support/orders/{orderId}/release:
+    post:
+      tags: [Internal]
+      summary: Liberar el pedido de un repartidor bloqueado
+      description: |
+        Lo llama delivery al bloquear con `force=true`, **después** de marcar `active=false` y fuera de cualquier
+        bloqueo de ruta. Orders **no revisa `active`**: solo que el pedido siga asignado a ese `courierId` y sin
+        retirar (`Nuevo pedido`, `Preparando` o `Listo para retiro`, porque un repartidor puede tomarlo antes de
+        que esté listo). Quita el repartidor, libera la ruta en delivery, reinicia la espera de repartidor y
+        registra la operación con rol `SOPORTE` y el correo de `X-Support-Actor`. El pedido vuelve a estar
+        disponible. No cambia el estado del pedido, así que no entra al historial de estados; queda en
+        `deliveryEvents` del detalle.
+
+        **Reintentable.** Repetir la llamada con la misma `Idempotency-Key` o con otra:
+        - ya liberado de ese repartidor: 200 con `alreadyReleased: true`, sin repetir nada;
+        - liberación pendiente: la retoma, sin crear otra operación;
+        - liberación fallida con la misma clave: la reabre; con clave nueva: crea otra operación.
+
+        Si delivery no responde, **503**: la operación queda pendiente y orders la completa sola en unos minutos.
+      operationId: supportReleaseOrder
+      security:
+        - internalApiKey: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            oneOf:
+              - { type: integer, format: int64 }
+              - { type: string, format: uuid }
+        - { name: X-Support-Actor, in: header, required: true, description: Correo del agente, máximo 254, se guarda en minúsculas, schema: { type: string, format: email } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 1, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courierId, reason]
+              properties:
+                courierId: { type: integer, format: int64, minimum: 1, description: "Id del repartidor en delivery, no su `userId`", example: 3 }
+                reason: { type: string, minLength: 10, maxLength: 500, description: "Sin `<`, `>` ni caracteres de control" }
+      responses:
+        '200':
+          description: Pedido liberado, o ya lo estaba
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orderId: { type: integer, format: int64 }
+                  courierId: { type: integer, format: int64 }
+                  orderStatus: { type: string, example: Listo para retiro }
+                  alreadyReleased: { type: boolean }
+        '400': { description: "Falta o es inválido `X-Support-Actor`, `Idempotency-Key`, `courierId` o `reason`" }
+        '404': { description: El pedido no existe }
+        '409': { description: "El pedido ya fue retirado o está cerrado, no está asignado a ese repartidor, o la clave ya se usó en otra operación" }
+        '503': { description: Delivery no responde; la liberación queda pendiente }
+
   /api/internal/support/orders/{orderId}:
     get:
       tags: [Internal]
       summary: Detalle del pedido para el agente
-      description: Pedido con local, cliente, líneas, bitácora de reparto y reembolsos. Nunca incluye el código de entrega.
+      description: |
+        Pedido con local, cliente, líneas, bitácora de reparto y reembolsos. Nunca incluye el código de entrega.
+
+        **Campos al final de la respuesta:** `paymentMethod`; `deliveredAt` (`deliveryCodeVerifiedAt` si se
+        entregó con código, si no la hora del paso a «Entregado» del historial); `statusHistory`, del más antiguo
+        al más nuevo, con `previousStatus` en `null` en el primero y `actorRole` `CLIENTE`, `RESTAURANTE`,
+        `REPARTIDOR`, `SOPORTE` o `SISTEMA`. Los pedidos anteriores al historial lo traen vacío.
+        `clientName` sale recortado («Ana P.»). Los eventos de `deliveryEvents` traen `actorEmail` cuando la
+        acción la hizo soporte.
       operationId: getSupportOrderDetail
       security:
         - internalApiKey: []
@@ -2300,6 +2490,12 @@ components:
         codeRenewed:
           type: boolean
           example: false
+
+    SupportReasonCount:
+      type: object
+      properties:
+        reason: { type: string, example: SIN_STOCK }
+        count: { type: integer, format: int64 }
 
     ErrorResponse:
       type: object

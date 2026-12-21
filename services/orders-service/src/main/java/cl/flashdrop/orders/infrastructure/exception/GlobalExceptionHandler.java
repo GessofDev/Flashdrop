@@ -1,8 +1,10 @@
 package cl.flashdrop.orders.infrastructure.exception;
 
 import cl.flashdrop.orders.domain.exception.AccountDeletionBlockedException;
+import cl.flashdrop.orders.domain.exception.CourierBlockedException;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.exception.ForbiddenOperationException;
+import cl.flashdrop.orders.domain.exception.SupportConflictException;
 import cl.flashdrop.orders.domain.exception.TicketConflictException;
 import cl.flashdrop.orders.domain.exception.TicketNotFoundException;
 import cl.flashdrop.orders.domain.exception.TicketRateLimitException;
@@ -121,10 +123,24 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.TOO_MANY_REQUESTS.value()).error("TOO_MANY_REQUESTS").message(ex.getMessage()).build());
     }
 
+    @ExceptionHandler(SupportConflictException.class)
+    public ResponseEntity<ErrorResponse> handleSupportConflict(SupportConflictException ex) {
+        log.warn("Accion de soporte en conflicto: {}", ex.getMessage());
+        return build(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
     @ExceptionHandler(TicketConflictException.class)
     public ResponseEntity<TicketConflictResponse> handleTicketConflict(TicketConflictException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new TicketConflictResponse(
                 HttpStatus.CONFLICT.value(), "CONFLICT", ex.getMessage(), ex.getExistingTicketId()));
+    }
+
+    /** Repartidor bloqueado por soporte. La app lo reconoce por el codigo en {@code error}, no por el mensaje. */
+    @ExceptionHandler(CourierBlockedException.class)
+    public ResponseEntity<ErrorResponse> handleCourierBlocked(CourierBlockedException ex) {
+        log.warn("Repartidor bloqueado: no puede tomar pedidos");
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErrorResponse.builder()
+                .status(HttpStatus.FORBIDDEN.value()).error(CourierBlockedException.CODE).message(ex.getMessage()).build());
     }
 
     @ExceptionHandler(AccountDeletionBlockedException.class)
