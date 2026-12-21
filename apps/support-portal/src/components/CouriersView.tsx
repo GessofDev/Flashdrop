@@ -6,6 +6,7 @@ import { courierActionLabel, failedLabel, orderRisk, pendingOrderWarning } from 
 import type { Courier, CourierHistoryItem, CourierPage } from "../../server/couriers";
 import type { SupportOrder } from "../../server/flashdrop";
 import { ErrorNotice, toShownError, type ShownError } from "./ErrorNotice";
+import type { OrderOwner } from "./OrdersView";
 import { useSafeAction } from "./useSafeAction";
 import { TicketOrderPanel, type OrderState } from "./TicketOrderPanel";
 
@@ -18,7 +19,7 @@ const nameOf = (courier: { id: number; name: string | null }) => courier.name ??
 const StatusBadge = ({ blocked }: { blocked: boolean }) => <span className={"fd-badge " + (blocked ? "red" : "green")}>{blocked ? "Bloqueado" : "Activo"}</span>;
 
 /** Repartidores de la app: buscar, ver la ficha con su historial y, para Supervisión y Administración, bloquear. */
-export function CouriersView({ role, initialId }: { role: Role; initialId: number | null }) {
+export function CouriersView({ role, initialId, onOpenOrders }: { role: Role; initialId: number | null; onOpenOrders: (owner: OrderOwner) => void }) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [text, setText] = useState("");
   const [search, setSearch] = useState({ q: "", page: 0 });
@@ -183,13 +184,14 @@ export function CouriersView({ role, initialId }: { role: Role; initialId: numbe
                 <dt>Pedido en curso</dt>
                 <dd>{courier.orderId ? <button type="button" className="fd-link" onClick={() => void openOrder(courier.orderId!)}>FD-{courier.orderId}</button> : "Ninguno"}</dd>
               </dl>
-              {SUPPORT_ACTION_ROLES.includes(role) && (
-                <div className="fd-card-actions">
+              <div className="fd-card-actions">
+                <button type="button" className="fd-button" onClick={() => onOpenOrders({ kind: "courierId", id: courier.id, name: nameOf(courier) })}>Ver sus pedidos</button>
+                {SUPPORT_ACTION_ROLES.includes(role) && (
                   <button type="button" className={"fd-button" + (courier.blocked ? "" : " danger")} onClick={() => setDialog(courier.blocked ? "unblock" : "block")}>
                     {courier.blocked ? "Desbloquear" : "Bloquear"}
                   </button>
-                </div>
-              )}
+                )}
+              </div>
               <div className="fd-order-grid">
                 <div className="fd-order-box">
                   <h4>Últimos pedidos que no se entregaron</h4>

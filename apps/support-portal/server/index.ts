@@ -25,6 +25,7 @@ import {
 } from "./flashdrop.ts";
 import { auditCsv, parseAuditFilter, searchAudit } from "./audit.ts";
 import { createCourierClient, parseCourierSearch, parseForce } from "./couriers.ts";
+import { createOrderSearch, parseOrderSearch } from "./orders.ts";
 import { createRestaurantClient, parseDuration } from "./restaurants.ts";
 import { createAuditedRunner, parseEntityId, parseOperationKey, parseReason, parseSearch, SupportConflict } from "./support-actions.ts";
 import { serviceConfigFromEnv, type ServiceConfig } from "./upstream.ts";
@@ -51,6 +52,7 @@ export function createApp(
   const flashdropConfig = options.flashdrop === undefined ? flashdropConfigFromEnv() : options.flashdrop;
   const ticketCache = createTicketCache(store.db);
   const flashdrop = flashdropConfig ? createFlashdropClient(flashdropConfig) : null;
+  const searchOrders = flashdropConfig ? createOrderSearch(flashdropConfig) : null;
   const ticketSync = flashdrop ? createTicketSync(flashdrop, ticketCache, now, flashdropConfig?.pageSize) : null;
   // Repartidores (delivery-service) y restaurantes (catalog-service): cada uno con su URL y se activan por separado.
   const deliveryConfig = options.delivery === undefined ? serviceConfigFromEnv("FLASHDROP_DELIVERY_URL") : options.delivery;
@@ -540,6 +542,21 @@ export function createApp(
       next(error);
     }
   });
+  const EMPTY_PAGE = { enabled: false, items: [], page: 0, totalPages: 0, total: 0 };
+  // Buscador de pedidos: por código, cliente, estado, fecha, restaurante o repartidor.
+  app.get("/api/app-orders", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      if (!searchOrders) {
+        res.json(EMPTY_PAGE);
+        return;
+      }
+      const { filter, page } = parseOrderSearch(req.query);
+      res.json({ enabled: true, ...(await searchOrders(filter, page)) });
+    } catch (error) {
+      next(error);
+    }
+  });
   // Detalle de un pedido por id, por ejemplo desde la ficha de un repartidor. Siempre en vivo, sin copia local.
   app.get("/api/app-orders/:id", async (req, res, next) => {
     try {
@@ -556,7 +573,6 @@ export function createApp(
     requireThat(SUPPORT_ACTION_ROLES.includes(actor.role), "Tu perfil no tiene permiso para esta acción.", 403);
     return actor;
   }
-  const EMPTY_PAGE = { enabled: false, items: [], page: 0, totalPages: 0, total: 0 };
   const courierEntity = (id: number) => "Repartidor " + id;
   function requireCouriers() {
     requireThat(couriers, "La conexión con los repartidores no está configurada en este portal.", 503);

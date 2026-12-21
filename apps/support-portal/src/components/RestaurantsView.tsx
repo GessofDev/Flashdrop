@@ -5,6 +5,7 @@ import { SUPPORT_ACTION_ROLES, type Role } from "../v1/model";
 import { DURATION, pauseLimit, pauseTitle, RESTAURANT_STATUS, weekHours } from "../v1/restaurantStory";
 import type { PauseDuration, Restaurant, RestaurantPage, RestaurantSummary } from "../../server/restaurants";
 import { ErrorNotice, toShownError, type ShownError } from "./ErrorNotice";
+import type { OrderOwner } from "./OrdersView";
 import { useSafeAction } from "./useSafeAction";
 
 type Listing = RestaurantPage & { enabled: boolean };
@@ -14,7 +15,7 @@ const when = (value: string) => new Date(value).toLocaleString("es-CL", { timeZo
 const StatusBadge = ({ status }: { status: RestaurantSummary["status"] }) => <span className={"fd-badge " + RESTAURANT_STATUS[status].badge}>{RESTAURANT_STATUS[status].text}</span>;
 
 /** Restaurantes de la app: buscar, ver la ficha con sus pausas y, para Supervisión y Administración, pausar. */
-export function RestaurantsView({ role, initialId }: { role: Role; initialId: number | null }) {
+export function RestaurantsView({ role, initialId, onOpenOrders }: { role: Role; initialId: number | null; onOpenOrders: (owner: OrderOwner) => void }) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [text, setText] = useState("");
   const [search, setSearch] = useState({ q: "", page: 0 });
@@ -143,11 +144,12 @@ export function RestaurantsView({ role, initialId }: { role: Role; initialId: nu
               <h3>{restaurant.name}</h3>
               <div className="fd-meta">{restaurant.address ?? "Sin dirección"}</div>
               {paused && <div className="fd-error fd-spaced">Pausado por soporte {pauseLimit(restaurant.pausedUntil)}: {restaurant.pauseReason ?? "sin motivo registrado"}</div>}
-              {SUPPORT_ACTION_ROLES.includes(role) && (
-                <div className="fd-card-actions">
+              <div className="fd-card-actions">
+                <button type="button" className="fd-button" onClick={() => onOpenOrders({ kind: "restaurantId", id: restaurant.id, name: restaurant.name })}>Ver sus pedidos</button>
+                {SUPPORT_ACTION_ROLES.includes(role) && (
                   <button type="button" className={"fd-button" + (paused ? "" : " danger")} onClick={() => setDialog(paused ? "resume" : "pause")}>{paused ? "Reanudar" : "Pausar"}</button>
-                </div>
-              )}
+                )}
+              </div>
               <div className="fd-order-grid fd-spaced">
                 <div className="fd-order-box">
                   <h4>Horario</h4>

@@ -143,6 +143,10 @@ Qué puede hacer el agente (perfiles Atención, Operaciones, Supervisión y Admi
 
 Cada cambio envía la versión que el agente vio; si otro agente lo modificó antes, FlashDrop responde 409, la copia local se actualiza y el agente vuelve a revisar. Cada respuesta y cambio queda en la auditoría del portal (`app_ticket_reply`, `app_ticket_update`).
 
+## Pedidos
+
+La sección **Pedidos** busca en `orders-service` (`GET /api/internal/support/orders`) siempre en vivo, con los mismos perfiles que Repartidores. Se busca por código (`FD-41` o `41`) o por nombre del cliente (2 a 60 caracteres), y se filtra por estado y fecha de creación (días completos de Chile). **Ver sus pedidos**, en la ficha de un repartidor o de un restaurante, abre la búsqueda filtrada por ese id. Si la versión desplegada de orders todavía no trae el buscador, la sección lo avisa y el resto del portal funciona igual.
+
 ## Repartidores
 
 La sección **Repartidores** consulta a `delivery-service` (`/api/internal/support/delivery-persons`) siempre en vivo, sin copia local. Se busca por nombre (2 a 60 caracteres) o por id. La ficha muestra entregas de 30 días, cancelaciones de 7 días, pedido en curso, bloqueo vigente, los últimos pedidos que no se entregaron y lo que soporte hizo desde el portal.

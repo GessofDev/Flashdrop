@@ -32,12 +32,17 @@ export function parseAuditFilter(query: Record<string, unknown>): AuditFilter {
     requireThat(value === undefined || (typeof value === "string" && value.length <= max && !/[\u0000-\u001F\u007F]/.test(value)), "Filtro inválido.");
     return ((value as string | undefined) ?? "").trim();
   };
-  const from = read("from", 10), to = read("to", 10);
+  return { entity: read("entity", 100), actor: read("actor", 100), action: read("action", 60), ...parseDayRange(read("from", 10), read("to", 10)) };
+}
+/** Rango de días completos de Chile, en milisegundos: `from` se incluye y `to` se excluye. */
+export function parseDayRange(rawFrom: unknown, rawTo: unknown): { from: number | null; to: number | null } {
+  const from = rawFrom ?? "", to = rawTo ?? "";
+  requireThat(typeof from === "string" && typeof to === "string", "Fecha inválida.");
   const start = from ? dayStart(parseDay(from, "Fecha desde")) : null;
   // «Hasta» incluye el día completo: se corta al empezar el siguiente.
   const end = to ? dayStart(new Date(Date.parse(parseDay(to, "Fecha hasta") + "T00:00:00Z") + 86_400_000).toISOString().slice(0, 10)) : null;
   requireThat(start === null || end === null || start < end, "La fecha «desde» no puede ser posterior a «hasta».");
-  return { entity: read("entity", 100), actor: read("actor", 100), action: read("action", 60), from: start, to: end };
+  return { from: start, to: end };
 }
 
 function where(filter: AuditFilter) {

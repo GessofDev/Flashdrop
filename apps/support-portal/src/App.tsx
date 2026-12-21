@@ -7,6 +7,7 @@ import {
   FileText,
   Landmark,
   LogOut,
+  Package,
   RefreshCw,
   ShieldCheck,
   Store,
@@ -18,6 +19,7 @@ import { OrderTriageView } from "./components/OrderTriageView";
 import { AppTicketsView } from "./components/AppTicketsView";
 import { AuditView } from "./components/AuditView";
 import { CouriersView } from "./components/CouriersView";
+import { OrdersView, type OrderOwner } from "./components/OrdersView";
 import { RestaurantsView } from "./components/RestaurantsView";
 import {
   APP_DATA_ROLES,
@@ -421,6 +423,7 @@ type Tab =
   | "triage"
   | "incidentes"
   | "reportes_app"
+  | "pedidos"
   | "repartidores"
   | "restaurantes"
   | "aprobaciones"
@@ -439,7 +442,9 @@ export default function App() {
     [totpOpen, setTotpOpen] = useState(false),
     // Ficha a mostrar al llegar desde el pedido de un reporte.
     [courierId, setCourierId] = useState<number | null>(null),
-    [restaurantId, setRestaurantId] = useState<number | null>(null);
+    [restaurantId, setRestaurantId] = useState<number | null>(null),
+    // Restaurante o repartidor cuyos pedidos se piden desde su ficha.
+    [orderOwner, setOrderOwner] = useState<OrderOwner | null>(null);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [query, setQuery] = useState("");
@@ -505,6 +510,7 @@ export default function App() {
       icon: Smartphone,
       roles: APP_DATA_ROLES,
     },
+    { id: "pedidos", label: "Pedidos", icon: Package, roles: APP_DATA_ROLES },
     { id: "repartidores", label: "Repartidores", icon: Bike, roles: APP_DATA_ROLES },
     { id: "restaurantes", label: "Restaurantes", icon: Store, roles: APP_DATA_ROLES },
     {
@@ -556,6 +562,9 @@ export default function App() {
     (item) => role && item.roles.includes(role) && (!item.demo || snapshot?.demoMode),
   );
   const active = visible.some((item) => item.id === tab) ? tab : visible[0]?.id;
+  const openCourier = (id: number) => { setCourierId(id); setTab("repartidores"); };
+  const openRestaurant = (id: number) => { setRestaurantId(id); setTab("restaurantes"); };
+  const openOrders = (owner: OrderOwner) => { setOrderOwner(owner); setTab("pedidos"); };
   function open(value: Form) {
     setOrderId(null);
     setForm(value);
@@ -662,6 +671,7 @@ export default function App() {
               className={item.id === active ? "selected" : ""}
               onClick={() => {
                 setTab(item.id);
+                setOrderOwner(null);
                 setQuery("");
               }}
             >
@@ -965,9 +975,10 @@ export default function App() {
               </div>
             </>
           )}
-          {active === "reportes_app" && <AppTicketsView me={snapshot.user.email} onOpenCourier={(id) => { setCourierId(id); setTab("repartidores"); }} onOpenRestaurant={(id) => { setRestaurantId(id); setTab("restaurantes"); }} />}
-          {active === "repartidores" && <CouriersView role={snapshot.user.role} initialId={courierId} />}
-          {active === "restaurantes" && <RestaurantsView role={snapshot.user.role} initialId={restaurantId} />}
+          {active === "reportes_app" && <AppTicketsView me={snapshot.user.email} onOpenCourier={openCourier} onOpenRestaurant={openRestaurant} />}
+          {active === "pedidos" && <OrdersView initialOwner={orderOwner} onOpenCourier={openCourier} onOpenRestaurant={openRestaurant} />}
+          {active === "repartidores" && <CouriersView role={snapshot.user.role} initialId={courierId} onOpenOrders={openOrders} />}
+          {active === "restaurantes" && <RestaurantsView role={snapshot.user.role} initialId={restaurantId} onOpenOrders={openOrders} />}
           {active === "aprobaciones" && (
             <>
               <div className="fd-section-head">

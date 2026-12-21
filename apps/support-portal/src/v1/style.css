@@ -954,5 +954,7 @@
 .fd-audit-filters .fd-field { margin-bottom: 0; min-width: 0; }
 .fd-audit-buttons { display: flex; gap: 8px; }
 a.fd-button { text-decoration: none; }
+.fd-order-filters { grid-template-columns: 1.6fr 1fr auto auto auto; }
+.fd-order-owner { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 @media (max-width: 1100px) { .fd-audit-filters { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .fd-audit-filters { grid-template-columns: 1fr; } }

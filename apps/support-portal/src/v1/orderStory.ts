@@ -49,7 +49,11 @@ const IN_PROGRESS = ["Nuevo pedido", "Preparando", "Listo para retiro", "Retirad
 export const clp = (value: number | null) =>
   value === null ? "—" : new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(value);
 
-function cancelText(order: SupportOrder) {
+/** Estados en el orden del flujo, con el color de su etiqueta. */
+export const ORDER_STATUS_BADGE: Record<string, string> = {
+  "Pendiente de pago": "amber", "Nuevo pedido": "", Preparando: "", "Listo para retiro": "", Retirado: "", "En camino": "", Entregado: "green", Cancelado: "red", Rechazado: "red",
+};
+export function cancelText(order: Pick<SupportOrder, "cancelReason" | "cancelReasonText">) {
   const reason = order.cancelReason ? CANCEL_REASON[order.cancelReason] ?? order.cancelReason.toLowerCase() : null;
   return [reason, order.cancelReasonText].filter(Boolean).join(": ") || null;
 }

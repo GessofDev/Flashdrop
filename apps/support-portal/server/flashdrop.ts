@@ -132,7 +132,7 @@ export type FlashdropClient = ReturnType<typeof createFlashdropClient>;
 export const str = (value: unknown) => (typeof value === "string" && value.length <= 2000 ? value : null);
 export const int = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : null);
 /** Montos en CLP. Jackson puede serializar BigDecimal como número o como texto. */
-const money = (value: unknown) => {
+export const money = (value: unknown) => {
   const parsed = typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value;
   return typeof parsed === "number" && Number.isFinite(parsed) ? Math.round(parsed) : null;
 };
