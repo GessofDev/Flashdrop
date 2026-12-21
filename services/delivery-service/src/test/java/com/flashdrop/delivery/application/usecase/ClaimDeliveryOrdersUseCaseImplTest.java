@@ -6,6 +6,7 @@ import com.flashdrop.delivery.application.port.outbound.DeliveryPersonRepository
 import com.flashdrop.delivery.application.port.outbound.InternalOrdersClientPort;
 import com.flashdrop.delivery.application.port.outbound.OrderServicePort;
 import com.flashdrop.delivery.application.port.outbound.RouteRepository;
+import com.flashdrop.delivery.domain.exception.CourierBlockedException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonNotFoundException;
 import com.flashdrop.delivery.domain.exception.OrderClaimFailedException;
 import com.flashdrop.delivery.domain.exception.RouteAlreadyAssignedException;
@@ -91,6 +92,17 @@ class ClaimDeliveryOrdersUseCaseImplTest {
 
     private DeliveryPerson personForUserId(String userId) {
         return new DeliveryPerson(5L, userId, VehicleType.MOTO, Instant.now());
+    }
+
+    @Test
+    @DisplayName("execute rejects a blocked courier with CourierBlockedException before touching orders or routes")
+    void execute_whenCourierBlocked_throwsCourierBlockedException() {
+        DeliveryPerson blocked = new DeliveryPerson(5L, "42", VehicleType.MOTO, Instant.now(), false);
+        when(deliveryPersonRepository.findByUserId("42")).thenReturn(java.util.Optional.of(blocked));
+
+        assertThatThrownBy(() -> useCase.execute(42L, new ClaimDeliveryRequest(List.of(100L))))
+                .isInstanceOf(CourierBlockedException.class);
+        verifyNoInteractions(orderServicePort, routeRepository, internalOrdersClient);
     }
 
     private OrderServicePort.OrderInfo orderInfo(long orderId, long restaurantId) {

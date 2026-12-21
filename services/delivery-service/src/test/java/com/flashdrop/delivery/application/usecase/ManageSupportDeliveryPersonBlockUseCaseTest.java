@@ -6,6 +6,7 @@ import com.flashdrop.delivery.application.port.outbound.BlockAction;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonBlockEventRecord;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonBlockEventRepository;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonRepository;
+import com.flashdrop.delivery.application.port.outbound.InternalOrdersClientPort;
 import com.flashdrop.delivery.application.port.outbound.RouteRepository;
 import com.flashdrop.delivery.application.port.outbound.SupportDeliveryPersonView;
 import com.flashdrop.delivery.application.port.outbound.UserDirectoryPort;
@@ -13,6 +14,10 @@ import com.flashdrop.delivery.domain.exception.DeliveryPersonActiveRouteConflict
 import com.flashdrop.delivery.domain.exception.DeliveryPersonNotFoundException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonStateConflictException;
 import com.flashdrop.delivery.domain.exception.UserDirectoryUnavailableException;
+import com.flashdrop.delivery.domain.model.DeliveryRoute;
+import com.flashdrop.delivery.domain.valueobjects.Distance;
+import com.flashdrop.delivery.domain.valueobjects.EstimatedTime;
+import com.flashdrop.delivery.domain.valueobjects.RouteStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -53,6 +58,9 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
     private UserDirectoryPort userDirectoryPort;
 
     @Mock
+    private InternalOrdersClientPort internalOrdersClient;
+
+    @Mock
     private GetSupportDeliveryPersonsUseCase getSupportDeliveryPersonsUseCase;
 
     private ManageSupportDeliveryPersonBlockUseCase useCase;
@@ -65,8 +73,15 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
                 blockEventRepository,
                 routeRepository,
                 userDirectoryPort,
+                internalOrdersClient,
                 getSupportDeliveryPersonsUseCase,
                 fixedClock);
+    }
+
+    private static DeliveryRoute routeWithStatus(long orderId, RouteStatus status) {
+        return new DeliveryRoute(
+                50L, orderId, 1L, "Pickup", "Delivery",
+                Distance.zero(), EstimatedTime.zero(), status, FIXED_NOW);
     }
 
     @Test
@@ -154,13 +169,15 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
     }
 
     @Test
-    void block_whenActiveRouteAndForceTrue_releasesRouteFirstThenBlocks() {
+    void block_whenActiveRouteAndForceTrue_blocksFirstThenCallsOrdersRelease() {
         when(deliveryPersonRepository.findSupportByIdForUpdate(1L))
                 .thenReturn(Optional.of(new SupportDeliveryPersonView(1L, "101", true)));
         when(blockEventRepository.findByDeliveryPersonIdAndActionAndIdempotencyKey(1L, BlockAction.BLOCK, "idem-1"))
                 .thenReturn(Optional.empty());
         when(routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(1L)))
                 .thenReturn(Map.of(1L, 9001L));
+        when(routeRepository.findByOrderId(9001L))
+                .thenReturn(Optional.of(routeWithStatus(9001L, RouteStatus.ASSIGNED)));
         SupportDeliveryPersonDetailResponse expected = new SupportDeliveryPersonDetailResponse(
                 1L, "101", "Ana P.", "BLOQUEADO", 5L, 0L, null,
                 new ActiveBlockInfo("Incumplimiento grave", FIXED_NOW, "soporte@flashdrop.cl"),
@@ -171,9 +188,83 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
                 1L, "soporte@flashdrop.cl", "idem-1", "Incumplimiento grave", true);
 
         assertThat(result).isEqualTo(expected);
-        verify(routeRepository).releaseDeliveryPerson(9001L, 1L);
+        verify(routeRepository, never()).releaseDeliveryPerson(any(), any());
         verify(deliveryPersonRepository).updateActive(1L, false);
         verify(userDirectoryPort).suspendUser(101L, "Incumplimiento grave", "soporte@flashdrop.cl");
+        verify(internalOrdersClient).releaseSupportOrder(
+                9001L, "Incumplimiento grave", "soporte@flashdrop.cl", "idem-1");
+    }
+
+    @Test
+    void block_whenRouteEnCaminoAndForceTrue_blocksWithoutReleasingOrder() {
+        when(deliveryPersonRepository.findSupportByIdForUpdate(1L))
+                .thenReturn(Optional.of(new SupportDeliveryPersonView(1L, "101", true)));
+        when(blockEventRepository.findByDeliveryPersonIdAndActionAndIdempotencyKey(1L, BlockAction.BLOCK, "idem-1"))
+                .thenReturn(Optional.empty());
+        when(routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(1L)))
+                .thenReturn(Map.of(1L, 9001L));
+        when(routeRepository.findByOrderId(9001L))
+                .thenReturn(Optional.of(routeWithStatus(9001L, RouteStatus.EN_CAMINO)));
+        SupportDeliveryPersonDetailResponse expected = new SupportDeliveryPersonDetailResponse(
+                1L, "101", "Ana P.", "BLOQUEADO", 5L, 0L, 9001L,
+                new ActiveBlockInfo("Incumplimiento grave", FIXED_NOW, "soporte@flashdrop.cl"),
+                List.of());
+        when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(expected);
+
+        SupportDeliveryPersonDetailResponse result = useCase.block(
+                1L, "soporte@flashdrop.cl", "idem-1", "Incumplimiento grave", true);
+
+        assertThat(result.orderId()).isEqualTo(9001L);
+        verify(deliveryPersonRepository).updateActive(1L, false);
+        verify(userDirectoryPort).suspendUser(101L, "Incumplimiento grave", "soporte@flashdrop.cl");
+        verifyNoInteractions(internalOrdersClient);
+    }
+
+    @Test
+    void block_whenAlreadyBlockedWithReleasableRouteAndForceTrue_retriesOnlyOrdersRelease() {
+        when(deliveryPersonRepository.findSupportByIdForUpdate(1L))
+                .thenReturn(Optional.of(new SupportDeliveryPersonView(1L, "101", false)));
+        when(blockEventRepository.findByDeliveryPersonIdAndActionAndIdempotencyKey(1L, BlockAction.BLOCK, "idem-retry"))
+                .thenReturn(Optional.empty());
+        when(routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(1L)))
+                .thenReturn(Map.of(1L, 9001L));
+        when(routeRepository.findByOrderId(9001L))
+                .thenReturn(Optional.of(routeWithStatus(9001L, RouteStatus.RETIRAR_PEDIDO)));
+        SupportDeliveryPersonDetailResponse expected = new SupportDeliveryPersonDetailResponse(
+                1L, "101", "Ana P.", "BLOQUEADO", 5L, 0L, null,
+                new ActiveBlockInfo("Previo", FIXED_NOW, "soporte@flashdrop.cl"),
+                List.of());
+        when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(expected);
+
+        SupportDeliveryPersonDetailResponse result = useCase.block(
+                1L, "soporte@flashdrop.cl", "idem-retry", "Reintento de liberacion", true);
+
+        assertThat(result).isEqualTo(expected);
+        verify(deliveryPersonRepository, never()).updateActive(any(), any(Boolean.class));
+        verify(blockEventRepository, never()).save(any());
+        verifyNoInteractions(userDirectoryPort);
+        verify(internalOrdersClient).releaseSupportOrder(
+                9001L, "Reintento de liberacion", "soporte@flashdrop.cl", "idem-retry");
+    }
+
+    @Test
+    void block_whenSameIdempotencyKeyAfterUnblock_returnsCurrentWithoutReblocking() {
+        when(deliveryPersonRepository.findSupportByIdForUpdate(1L))
+                .thenReturn(Optional.of(new SupportDeliveryPersonView(1L, "101", true)));
+        when(blockEventRepository.findByDeliveryPersonIdAndActionAndIdempotencyKey(1L, BlockAction.BLOCK, "idem-1"))
+                .thenReturn(Optional.of(new DeliveryPersonBlockEventRecord(
+                        10L, 1L, BlockAction.BLOCK, "Incumplimiento grave", "soporte@flashdrop.cl", "idem-1", FIXED_NOW)));
+        SupportDeliveryPersonDetailResponse expected = new SupportDeliveryPersonDetailResponse(
+                1L, "101", "Ana P.", "ACTIVO", 5L, 0L, null, null, List.of());
+        when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(expected);
+
+        SupportDeliveryPersonDetailResponse result = useCase.block(
+                1L, "soporte@flashdrop.cl", "idem-1", "Incumplimiento grave", true);
+
+        assertThat(result).isEqualTo(expected);
+        verify(deliveryPersonRepository, never()).updateActive(any(), any(Boolean.class));
+        verify(blockEventRepository, never()).save(any());
+        verifyNoInteractions(userDirectoryPort, internalOrdersClient, routeRepository);
     }
 
     @Test

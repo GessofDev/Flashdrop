@@ -5,12 +5,15 @@ import com.flashdrop.delivery.application.port.outbound.BlockAction;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonBlockEventRecord;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonBlockEventRepository;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonRepository;
+import com.flashdrop.delivery.application.port.outbound.InternalOrdersClientPort;
 import com.flashdrop.delivery.application.port.outbound.RouteRepository;
 import com.flashdrop.delivery.application.port.outbound.SupportDeliveryPersonView;
 import com.flashdrop.delivery.application.port.outbound.UserDirectoryPort;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonActiveRouteConflictException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonNotFoundException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonStateConflictException;
+import com.flashdrop.delivery.domain.model.DeliveryRoute;
+import com.flashdrop.delivery.domain.valueobjects.RouteStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -36,9 +39,13 @@ public class ManageSupportDeliveryPersonBlockUseCase {
     private final DeliveryPersonBlockEventRepository blockEventRepository;
     private final RouteRepository routeRepository;
     private final UserDirectoryPort userDirectoryPort;
+    private final InternalOrdersClientPort internalOrdersClient;
     private final GetSupportDeliveryPersonsUseCase getSupportDeliveryPersonsUseCase;
     private final TransactionOperations transactionOperations;
     private final Clock clock;
+
+    private record BlockOutcome(boolean alreadyBlockedConflict, Long orderIdToRelease) {
+    }
 
     @Autowired
     public ManageSupportDeliveryPersonBlockUseCase(
@@ -46,6 +53,7 @@ public class ManageSupportDeliveryPersonBlockUseCase {
             DeliveryPersonBlockEventRepository blockEventRepository,
             RouteRepository routeRepository,
             UserDirectoryPort userDirectoryPort,
+            InternalOrdersClientPort internalOrdersClient,
             GetSupportDeliveryPersonsUseCase getSupportDeliveryPersonsUseCase,
             PlatformTransactionManager transactionManager) {
         this(
@@ -53,6 +61,7 @@ public class ManageSupportDeliveryPersonBlockUseCase {
                 blockEventRepository,
                 routeRepository,
                 userDirectoryPort,
+                internalOrdersClient,
                 getSupportDeliveryPersonsUseCase,
                 new TransactionTemplate(transactionManager),
                 Clock.systemUTC());
@@ -63,6 +72,7 @@ public class ManageSupportDeliveryPersonBlockUseCase {
             DeliveryPersonBlockEventRepository blockEventRepository,
             RouteRepository routeRepository,
             UserDirectoryPort userDirectoryPort,
+            InternalOrdersClientPort internalOrdersClient,
             GetSupportDeliveryPersonsUseCase getSupportDeliveryPersonsUseCase,
             Clock clock) {
         this(
@@ -70,6 +80,7 @@ public class ManageSupportDeliveryPersonBlockUseCase {
                 blockEventRepository,
                 routeRepository,
                 userDirectoryPort,
+                internalOrdersClient,
                 getSupportDeliveryPersonsUseCase,
                 TransactionOperations.withoutTransaction(),
                 clock);
@@ -80,6 +91,7 @@ public class ManageSupportDeliveryPersonBlockUseCase {
             DeliveryPersonBlockEventRepository blockEventRepository,
             RouteRepository routeRepository,
             UserDirectoryPort userDirectoryPort,
+            InternalOrdersClientPort internalOrdersClient,
             GetSupportDeliveryPersonsUseCase getSupportDeliveryPersonsUseCase,
             TransactionOperations transactionOperations,
             Clock clock) {
@@ -87,6 +99,7 @@ public class ManageSupportDeliveryPersonBlockUseCase {
         this.blockEventRepository = blockEventRepository;
         this.routeRepository = routeRepository;
         this.userDirectoryPort = userDirectoryPort;
+        this.internalOrdersClient = internalOrdersClient;
         this.getSupportDeliveryPersonsUseCase = getSupportDeliveryPersonsUseCase;
         this.transactionOperations = transactionOperations;
         this.clock = clock;
@@ -102,27 +115,33 @@ public class ManageSupportDeliveryPersonBlockUseCase {
         String normalizedKey = requireNonBlank(idempotencyKey, "Idempotency-Key header is required", MAX_IDEMPOTENCY_KEY_LENGTH);
         String normalizedReason = requireReason(reason);
 
-        Boolean alreadyBlockedConflict = transactionOperations.execute(status -> {
+        BlockOutcome outcome = transactionOperations.execute(status -> {
             SupportDeliveryPersonView person = deliveryPersonRepository.findSupportByIdForUpdate(id)
                     .orElseThrow(() -> new DeliveryPersonNotFoundException(id));
 
-            if (blockEventRepository.findByDeliveryPersonIdAndActionAndIdempotencyKey(
-                    id, BlockAction.BLOCK, normalizedKey).isPresent()) {
-                return false;
-            }
+            boolean sameKey = blockEventRepository.findByDeliveryPersonIdAndActionAndIdempotencyKey(
+                    id, BlockAction.BLOCK, normalizedKey).isPresent();
 
             if (!person.active()) {
-                return true;
+                if (force) {
+                    Long activeOrderId = routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(id)).get(id);
+                    Long releasableOrderId = findReleasableOrderId(activeOrderId);
+                    if (releasableOrderId != null) {
+                        return new BlockOutcome(false, releasableOrderId);
+                    }
+                }
+                return new BlockOutcome(!sameKey, null);
             }
 
-            Map<Long, Long> activeOrders = routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(id));
-            Long activeOrderId = activeOrders.get(id);
-            if (activeOrderId != null) {
-                if (!force) {
-                    throw new DeliveryPersonActiveRouteConflictException(id, activeOrderId);
-                }
-                routeRepository.releaseDeliveryPerson(activeOrderId, id);
+            if (sameKey) {
+                return new BlockOutcome(false, null);
             }
+
+            Long activeOrderId = routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(id)).get(id);
+            if (activeOrderId != null && !force) {
+                throw new DeliveryPersonActiveRouteConflictException(id, activeOrderId);
+            }
+            Long releasableOrderId = force ? findReleasableOrderId(activeOrderId) : null;
 
             deliveryPersonRepository.updateActive(id, false);
             Instant now = clock.instant();
@@ -137,16 +156,35 @@ public class ManageSupportDeliveryPersonBlockUseCase {
 
             Long authUserId = parseAuthUserId(person.userId());
             userDirectoryPort.suspendUser(authUserId, normalizedReason, normalizedActor);
-            return false;
+            return new BlockOutcome(false, force ? releasableOrderId : null);
         });
 
+        if (outcome != null && outcome.orderIdToRelease() != null) {
+            internalOrdersClient.releaseSupportOrder(
+                    outcome.orderIdToRelease(),
+                    normalizedReason,
+                    normalizedActor,
+                    normalizedKey);
+        }
+
         SupportDeliveryPersonDetailResponse current = getSupportDeliveryPersonsUseCase.getById(id);
-        if (Boolean.TRUE.equals(alreadyBlockedConflict)) {
+        if (outcome != null && outcome.alreadyBlockedConflict()) {
             throw new DeliveryPersonStateConflictException(
                     "Delivery person " + id + " is already blocked",
                     current);
         }
         return current;
+    }
+
+    private Long findReleasableOrderId(Long activeOrderId) {
+        if (activeOrderId == null) {
+            return null;
+        }
+        return routeRepository.findByOrderId(activeOrderId)
+                .map(DeliveryRoute::getStatus)
+                .filter(status -> status == RouteStatus.ASSIGNED || status == RouteStatus.RETIRAR_PEDIDO)
+                .map(ignored -> activeOrderId)
+                .orElse(null);
     }
 
     public SupportDeliveryPersonDetailResponse unblock(

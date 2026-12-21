@@ -1,5 +1,6 @@
 package com.flashdrop.delivery.infrastructure.exception;
 
+import com.flashdrop.delivery.domain.exception.CourierBlockedException;
 import com.flashdrop.delivery.domain.exception.CourierLocationNotFoundException;
 import com.flashdrop.delivery.domain.exception.CourierRoleMissingException;
 import com.flashdrop.delivery.domain.exception.DeliveryUserNotFoundException;
@@ -10,6 +11,7 @@ import com.flashdrop.delivery.domain.exception.DeliveryPersonNotFoundException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonStateConflictException;
 import com.flashdrop.delivery.domain.exception.NoActiveRouteException;
 import com.flashdrop.delivery.domain.exception.OrderClaimFailedException;
+import com.flashdrop.delivery.domain.exception.OrderReleaseFailedException;
 import com.flashdrop.delivery.domain.exception.RouteAlreadyAssignedException;
 import com.flashdrop.delivery.domain.exception.RouteNotFoundException;
 import com.flashdrop.delivery.domain.exception.RouteNotPrecreatedException;
@@ -37,6 +39,25 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(CourierBlockedException.class)
+    public ResponseEntity<Map<String, Object>> handleCourierBlocked(CourierBlockedException ex) {
+        log.warn("Blocked courier attempted action: {}", ex.getMessage());
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", HttpStatus.FORBIDDEN.value());
+        body.put("error", CourierBlockedException.ERROR_CODE);
+        body.put("code", CourierBlockedException.ERROR_CODE);
+        body.put("message", ex.getMessage());
+        return new ResponseEntity<>(body, HttpStatus.FORBIDDEN);
+    }
+
+    @ExceptionHandler(OrderReleaseFailedException.class)
+    public ResponseEntity<Map<String, Object>> handleOrderReleaseFailed(OrderReleaseFailedException ex) {
+        HttpStatus status = ex.getStatus() != null ? ex.getStatus() : HttpStatus.SERVICE_UNAVAILABLE;
+        log.warn("Order release delegation failed (status={}): {}", status, ex.getMessage());
+        return buildErrorResponse(status, ex.getMessage());
+    }
 
     @ExceptionHandler(RouteAccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleRouteAccessDenied(RouteAccessDeniedException ex) {

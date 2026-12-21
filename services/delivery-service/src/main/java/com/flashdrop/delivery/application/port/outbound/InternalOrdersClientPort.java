@@ -1,6 +1,7 @@
 package com.flashdrop.delivery.application.port.outbound;
 
 import com.flashdrop.delivery.domain.exception.OrderClaimFailedException;
+import com.flashdrop.delivery.domain.exception.OrderReleaseFailedException;
 
 import java.util.List;
 
@@ -26,4 +27,12 @@ public interface InternalOrdersClientPort {
      * on every non-2xx response or network failure.
      */
     void claimOrders(Long userId, Long deliveryPersonId, List<Long> orderIds) throws OrderClaimFailedException;
+
+    /**
+     * Releases an assigned order from a blocked courier in both orders-service
+     * and delivery-service via {@code POST /api/internal/support/orders/{orderId}/release}.
+     * Must be invoked outside any open lock on {@code delivery_routes}.
+     */
+    void releaseSupportOrder(Long orderId, String reason, String actor, String idempotencyKey)
+            throws OrderReleaseFailedException;
 }
