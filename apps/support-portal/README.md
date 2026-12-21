@@ -162,6 +162,7 @@ La sección **Repartidores** consulta a `delivery-service` (`/api/internal/suppo
 La sección **Restaurantes** consulta a `catalog-service` (`/api/internal/support/restaurants`) siempre en vivo. Se busca por nombre o por id. La ficha muestra dirección, estado (abierto, cerrado o pausado), horario de la semana e historial de pausas, que guarda catalog.
 
 - **Pausar y reanudar**: mismos permisos, motivo y protección ante reintentos que en Repartidores. Se pausa por 1 hora, hasta el cierre o sin plazo; deja de recibir pedidos nuevos y los pedidos en curso siguen.
+- **Métricas**: la ficha muestra los pedidos de los últimos 7, 30 o 90 días (30 por defecto), cuántos rechazó y canceló y por qué. Las calcula `orders-service` (`/api/internal/support/restaurants/{id}/metrics`) y no cuentan los pedidos que nunca se pagaron. Sin `FLASHDROP_ORDERS_URL` el cuadro no aparece; si falla, el resto de la ficha se muestra igual.
 - **Hasta el cierre** necesita un horario con un cierre próximo; si no lo hay, se pide elegir otra duración.
 - Auditoría: `restaurante_pausado`, `restaurante_reanudado`, `pausa_sin_confirmar` y `reanudacion_sin_confirmar`.
 

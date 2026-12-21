@@ -3,8 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import { API_KEY, listen, portal } from "./test-portal.ts";
-import { ORDER_STATUSES, parseOrderSearch, toOrderSummary } from "./orders.ts";
+import { ORDER_STATUSES, parseOrderSearch, toOrderSummary, toRestaurantMetrics } from "./orders.ts";
 import { cancelText, ORDER_STATUS_BADGE } from "../src/v1/orderStory.ts";
+import { percent, reasonLabel } from "../src/v1/restaurantStory.ts";
 
 const BASE = "/api/internal/support/orders";
 
@@ -17,6 +18,15 @@ async function fakeOrders(t: test.TestContext) {
   const calls: { query: Record<string, unknown>; requestId?: string }[] = [];
   const state: { status: number; body: unknown } = { status: 200, body: null };
   const app = express();
+  app.get("/api/internal/support/restaurants/:id/metrics", (req, res) => {
+    calls.push({ query: { id: req.params.id, ...req.query }, requestId: req.get("X-Request-Id") });
+    if (state.status !== 200) return void res.status(state.status).json({ message: "auth-service timeout at 10.0.0.5" });
+    if (state.body) return void res.json(state.body);
+    res.json({
+      restaurantId: Number(req.params.id), from: req.query.from, to: req.query.to, totalOrders: 120, rejectedOrders: 18, cancelledOrders: 6, rejectionRate: 0.15,
+      rejectionReasons: [{ reason: "SIN_MOTIVO", count: 7 }, { reason: "SIN_STOCK", count: 11 }], cancelReasons: [{ reason: "NO_STORE_RESPONSE", count: 4 }, { reason: "NO_COURIER", count: 2 }], ownerEmail: "dueno@privado.test",
+    });
+  });
   app.get(BASE, (req, res) => {
     calls.push({ query: req.query, requestId: req.get("X-Request-Id") });
     if (req.get("X-Internal-Api-Key") !== API_KEY) return void res.status(403).json({ message: "forbidden" });
@@ -91,6 +101,34 @@ test("Si orders falla o aún no trae el buscador, se explica sin mostrar una lis
   assert.equal((await p.call("/api/app-orders", p.admin)).status, 502);
 });
 
+test("Métricas del restaurante: periodo, campos conocidos, permisos y errores", async (t) => {
+  const orders = await fakeOrders(t);
+  const p = await portal(t, { orders: orders.url });
+  const before = Date.now();
+  const metrics = await p.call("/api/restaurants/9/metrics?days=7", await p.userWithRole("operaciones"));
+  assert.equal(metrics.status, 200, JSON.stringify(metrics.data));
+  assert.deepEqual(metrics.data.rejectionReasons, [{ reason: "SIN_STOCK", count: 11 }, { reason: "SIN_MOTIVO", count: 7 }], "ordenados de más a menos");
+  assert.deepEqual([metrics.data.enabled, metrics.data.days, metrics.data.totalOrders, metrics.data.rejectionRate], [true, 7, 120, 0.15]);
+  assert.doesNotMatch(JSON.stringify(metrics.data), /ownerEmail|privado/);
+  const sent = orders.calls[0].query as Record<string, string>;
+  assert.equal(sent.id, "9");
+  assert.ok(Math.abs(Date.parse(sent.to) - Date.parse(sent.from) - 7 * 86_400_000) < 1000 && Date.parse(sent.to) >= before - 1000);
+  assert.equal((await p.call("/api/restaurants/9/metrics", p.admin)).data.days, 30);
+  for (const query of ["days=31", "days=abc", "days=7&days=30"]) assert.equal((await p.call("/api/restaurants/9/metrics?" + query, p.admin)).status, 400, query);
+  assert.equal((await p.call("/api/restaurants/0/metrics", p.admin)).status, 404);
+  assert.equal((await p.call("/api/restaurants/9/metrics", await p.userWithRole("finanzas"))).status, 403);
+  orders.state.status = 404;
+  const missing = await p.call("/api/restaurants/9/metrics", p.admin);
+  assert.deepEqual([missing.status, /todavía no están disponibles/.test(missing.data.error)], [503, true]);
+  orders.state.status = 503;
+  const down = await p.call("/api/restaurants/9/metrics", p.admin);
+  assert.deepEqual([down.status, JSON.stringify(down.data).includes("10.0.0.5")], [502, false]);
+  Object.assign(orders.state, { status: 200, body: { totalOrders: 3, rejectedOrders: 1, cancelledOrders: 0, rejectionRate: 1.5, rejectionReasons: [], cancelReasons: [] } });
+  assert.equal((await p.call("/api/restaurants/9/metrics", p.admin)).status, 502);
+  const off = await portal(t, {});
+  assert.deepEqual((await off.call("/api/restaurants/9/metrics", off.admin)).data, { enabled: false });
+});
+
 test("Datos opcionales vacíos, textos del motivo y estados", () => {
   const summary = toOrderSummary({ id: 5, code: "FD-5", status: "Nuevo pedido", createdAt: "2026-12-11T15:00:00Z" });
   assert.deepEqual([summary?.clientName, summary?.restaurantName, summary?.courierId, summary?.total], [null, null, null, null]);
@@ -99,6 +137,10 @@ test("Datos opcionales vacíos, textos del motivo y estados", () => {
   assert.equal(parseOrderSearch({ q: "Ana" }).filter.q, "Ana");
   assert.equal(cancelText({ cancelReason: "OTRO", cancelReasonText: "Se cayó" }), "otro motivo: Se cayó");
   assert.equal(cancelText({ cancelReason: null, cancelReasonText: null }), null);
+  assert.equal(toRestaurantMetrics({ totalOrders: 0, rejectedOrders: 0, cancelledOrders: 0, rejectionRate: 0, rejectionReasons: [], cancelReasons: [] })?.totalOrders, 0);
+  assert.equal(toRestaurantMetrics({ totalOrders: -1, rejectedOrders: 0, cancelledOrders: 0, rejectionRate: 0, rejectionReasons: [], cancelReasons: [] }), null);
+  assert.deepEqual([reasonLabel("SIN_STOCK"), reasonLabel("SIN_MOTIVO"), reasonLabel("NUEVO_CODIGO")], ["Sin stock", "Sin motivo indicado", "Nuevo codigo"]);
+  assert.equal(percent(0.15).replace(/\s/g, ""), "15%");
   // El selector de la vista ofrece los mismos estados que acepta el servidor.
   assert.deepEqual(Object.keys(ORDER_STATUS_BADGE), [...ORDER_STATUSES]);
 });

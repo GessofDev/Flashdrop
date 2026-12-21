@@ -25,7 +25,7 @@ import {
 } from "./flashdrop.ts";
 import { auditCsv, parseAuditFilter, searchAudit } from "./audit.ts";
 import { createCourierClient, parseCourierSearch, parseForce } from "./couriers.ts";
-import { createOrderSearch, parseOrderSearch } from "./orders.ts";
+import { createOrderSearch, createRestaurantMetrics, parseMetricDays, parseOrderSearch } from "./orders.ts";
 import { createRestaurantClient, parseDuration } from "./restaurants.ts";
 import { createAuditedRunner, parseEntityId, parseOperationKey, parseReason, parseSearch, SupportConflict } from "./support-actions.ts";
 import { serviceConfigFromEnv, type ServiceConfig } from "./upstream.ts";
@@ -53,6 +53,7 @@ export function createApp(
   const ticketCache = createTicketCache(store.db);
   const flashdrop = flashdropConfig ? createFlashdropClient(flashdropConfig) : null;
   const searchOrders = flashdropConfig ? createOrderSearch(flashdropConfig) : null;
+  const restaurantMetrics = flashdropConfig ? createRestaurantMetrics(flashdropConfig) : null;
   const ticketSync = flashdrop ? createTicketSync(flashdrop, ticketCache, now, flashdropConfig?.pageSize) : null;
   // Repartidores (delivery-service) y restaurantes (catalog-service): cada uno con su URL y se activan por separado.
   const deliveryConfig = options.delivery === undefined ? serviceConfigFromEnv("FLASHDROP_DELIVERY_URL") : options.delivery;
@@ -680,6 +681,21 @@ export function createApp(
     try {
       ticketActor(res);
       res.json(await requireRestaurants().get(parseEntityId(req.params.id, "Restaurante")));
+    } catch (error) {
+      next(error);
+    }
+  });
+  // Métricas del restaurante: las calcula orders, no catalog. Sin orders configurado la ficha simplemente no las muestra.
+  app.get("/api/restaurants/:id/metrics", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      const id = parseEntityId(req.params.id, "Restaurante"), days = parseMetricDays(req.query.days);
+      if (!restaurantMetrics) {
+        res.json({ enabled: false });
+        return;
+      }
+      const to = now();
+      res.json({ enabled: true, days, ...(await restaurantMetrics(id, to - days * 86_400_000, to)) });
     } catch (error) {
       next(error);
     }

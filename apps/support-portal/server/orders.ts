@@ -72,6 +72,62 @@ export function parseOrderSearch(query: Record<string, unknown>): { filter: Orde
   };
 }
 
+export interface RestaurantMetrics {
+  from: string | null;
+  to: string | null;
+  totalOrders: number;
+  rejectedOrders: number;
+  cancelledOrders: number;
+  /** De 0 a 1: rechazados sobre el total. */
+  rejectionRate: number;
+  rejectionReasons: { reason: string; count: number }[];
+  cancelReasons: { reason: string; count: number }[];
+}
+/** Periodos que ofrece la ficha, en días hacia atrás desde ahora. */
+export const METRIC_DAYS = [7, 30, 90] as const;
+
+const count = (value: unknown) => {
+  const parsed = int(value);
+  return parsed !== null && parsed >= 0 ? parsed : null;
+};
+function reasons(value: unknown) {
+  if (!Array.isArray(value)) return null;
+  const items = value.slice(0, 50).map((item: Record<string, unknown>) => ({ reason: str(item?.reason), count: count(item?.count) }));
+  return items.every((item) => item.reason && item.count !== null) ? (items as RestaurantMetrics["rejectionReasons"]).sort((a, b) => b.count - a.count) : null;
+}
+export function toRestaurantMetrics(value: unknown): RestaurantMetrics | null {
+  const raw = value as Record<string, unknown> | null;
+  if (!raw || typeof raw !== "object") return null;
+  const totalOrders = count(raw.totalOrders), rejectedOrders = count(raw.rejectedOrders), cancelledOrders = count(raw.cancelledOrders);
+  const rate = typeof raw.rejectionRate === "number" && raw.rejectionRate >= 0 && raw.rejectionRate <= 1 ? raw.rejectionRate : null;
+  const rejectionReasons = reasons(raw.rejectionReasons), cancelReasons = reasons(raw.cancelReasons);
+  if (totalOrders === null || rejectedOrders === null || cancelledOrders === null || rate === null || !rejectionReasons || !cancelReasons) return null;
+  return { from: str(raw.from), to: str(raw.to), totalOrders, rejectedOrders, cancelledOrders, rejectionRate: rate, rejectionReasons, cancelReasons };
+}
+export function parseMetricDays(value: unknown) {
+  const days = value === undefined ? 30 : Number(value);
+  requireThat((METRIC_DAYS as readonly number[]).includes(days) && typeof value !== "object", "Periodo inválido.");
+  return days;
+}
+
+/** Pedidos, rechazos y cancelaciones de un restaurante (orders, GET /api/internal/support/restaurants/{id}/metrics). */
+export function createRestaurantMetrics(config: ServiceConfig) {
+  const call = createServiceCall(config);
+  return async function metrics(restaurantId: number, from: number, to: number): Promise<RestaurantMetrics> {
+    const query = new URLSearchParams({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
+    const data = await call<unknown>("/api/internal/support/restaurants/" + restaurantId + "/metrics?" + query.toString()).catch((error) => {
+      if (!(error instanceof UpstreamRejection)) throw error;
+      logWithReference("orders rechazó las métricas del restaurante " + restaurantId + " (" + error.status + "): " + error.message.slice(0, 300));
+      if (error.status === 404) throw new ApiError(503, "Las métricas de pedidos todavía no están disponibles en FlashDrop.");
+      throw new ApiError(error.status === 429 ? 429 : 502, error.status === 429 ? "Demasiadas solicitudes. Espera unos segundos." : "FlashDrop no pudo calcular las métricas.");
+    });
+    const result = toRestaurantMetrics(data);
+    if (!result) logWithReference("orders devolvió métricas de restaurante con formato inesperado.");
+    requireThat(result, "Respuesta de FlashDrop inválida.", 502);
+    return result;
+  };
+}
+
 export function createOrderSearch(config: ServiceConfig) {
   const call = createServiceCall(config);
   function explain(error: unknown): never {

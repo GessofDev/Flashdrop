@@ -1,5 +1,6 @@
 // Textos de la ficha del restaurante. Sin React: se prueba con node --test (server/restaurants.test.ts).
 import type { PauseDuration, Restaurant, RestaurantSummary } from "../../server/restaurants.ts";
+import { CANCEL_REASON } from "./orderStory.ts";
 
 export const RESTAURANT_STATUS: Record<RestaurantSummary["status"], { text: string; badge: string }> = {
   ABIERTO: { text: "Abierto", badge: "green" },
@@ -19,6 +20,13 @@ export function weekHours(hours: Restaurant["hours"]) {
     return { name, text: slots.length ? slots.map((item) => item.opensAt.slice(0, 5) + " a " + item.closesAt.slice(0, 5)).join(" y ") : "Cerrado" };
   });
 }
+/** Motivo de rechazo o cancelación en palabras, con mayúscula inicial. */
+export function reasonLabel(code: string) {
+  const text = code === "SIN_MOTIVO" ? "sin motivo indicado" : CANCEL_REASON[code] ?? code.replaceAll("_", " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+export const percent = (rate: number) => new Intl.NumberFormat("es-CL", { style: "percent", maximumFractionDigits: 1 }).format(rate);
+
 export function pauseTitle(item: Restaurant["history"][number]) {
   const by = item.actor ? " por " + item.actor : "";
   return item.action === "RESUME" ? "Reanudado" + by : "Pausado " + pauseLimit(item.pausedUntil) + by;

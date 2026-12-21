@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Search, Store, X } from "lucide-react";
 import { request } from "../v1/api";
 import { SUPPORT_ACTION_ROLES, type Role } from "../v1/model";
-import { DURATION, pauseLimit, pauseTitle, RESTAURANT_STATUS, weekHours } from "../v1/restaurantStory";
+import { DURATION, pauseLimit, pauseTitle, percent, reasonLabel, RESTAURANT_STATUS, weekHours } from "../v1/restaurantStory";
+import type { RestaurantMetrics } from "../../server/orders";
 import type { PauseDuration, Restaurant, RestaurantPage, RestaurantSummary } from "../../server/restaurants";
 import { ErrorNotice, toShownError, type ShownError } from "./ErrorNotice";
 import type { OrderOwner } from "./OrdersView";
@@ -171,6 +172,7 @@ export function RestaurantsView({ role, initialId, onOpenOrders }: { role: Role;
                   </ol>
                 </div>
               </div>
+              <MetricsBox key={restaurant.id} restaurantId={restaurant.id} />
             </article>
           )}
         </div>
@@ -190,6 +192,61 @@ export function RestaurantsView({ role, initialId, onOpenOrders }: { role: Role;
         />
       )}
     </>
+  );
+}
+
+type MetricsState = { status: "loading" } | { status: "off" } | { status: "error"; error: ShownError } | { status: "ready"; data: RestaurantMetrics };
+
+/** Pedidos, rechazos y cancelaciones del periodo. Si falla, la ficha sigue igual y solo este cuadro muestra el error. */
+function MetricsBox({ restaurantId }: { restaurantId: number }) {
+  const [days, setDays] = useState(30);
+  const [state, setState] = useState<MetricsState>({ status: "loading" });
+  const turn = useRef(0);
+  async function load(period: number) {
+    const current = ++turn.current;
+    setDays(period);
+    setState({ status: "loading" });
+    try {
+      const data = await request<RestaurantMetrics & { enabled: boolean }>("/api/restaurants/" + restaurantId + "/metrics?days=" + period);
+      if (current === turn.current) setState(data.enabled ? { status: "ready", data } : { status: "off" });
+    } catch (cause) {
+      if (current === turn.current) setState({ status: "error", error: toShownError(cause) });
+    }
+  }
+  useEffect(() => void load(30), []);
+  if (state.status === "off") return null;
+  const list = (items: RestaurantMetrics["rejectionReasons"]) => (
+    <ul className="fd-plain-list">{items.map((item) => <li key={item.reason}><span>{reasonLabel(item.reason)}</span><b>{item.count}</b></li>)}</ul>
+  );
+  return (
+    <div className="fd-order-box fd-spaced" aria-label="Métricas de pedidos">
+      <h4 className="fd-order-title">
+        Pedidos de los últimos {days} días
+        <select aria-label="Periodo" value={days} disabled={state.status === "loading"} onChange={(event) => void load(Number(event.target.value))}>
+          {[7, 30, 90].map((value) => <option key={value} value={value}>{value} días</option>)}
+        </select>
+      </h4>
+      {state.status === "loading" && <div className="fd-meta">Cargando métricas…</div>}
+      {state.status === "error" && (
+        <>
+          <ErrorNotice error={state.error} prefix="No se pudieron cargar las métricas: " />
+          <button type="button" className="fd-button" onClick={() => void load(days)}>Reintentar</button>
+        </>
+      )}
+      {state.status === "ready" && (
+        <>
+          <dl className="fd-kv fd-kv-wide">
+            <dt>Pedidos</dt><dd>{state.data.totalOrders}</dd>
+            <dt>Rechazados</dt><dd>{state.data.rejectedOrders}{state.data.totalOrders ? " (" + percent(state.data.rejectionRate) + " del total)" : ""}</dd>
+            <dt>Cancelados</dt><dd>{state.data.cancelledOrders}</dd>
+          </dl>
+          {state.data.totalOrders === 0 && <div className="fd-meta">Sin pedidos pagados en este periodo.</div>}
+          {state.data.rejectionReasons.length > 0 && <><h4>Por qué rechaza</h4>{list(state.data.rejectionReasons)}</>}
+          {state.data.cancelReasons.length > 0 && <><h4 className="fd-spaced">Por qué se cancelaron</h4>{list(state.data.cancelReasons)}</>}
+          <div className="fd-meta fd-spaced">No cuenta los pedidos que nunca se pagaron, porque el restaurante no llegó a verlos.</div>
+        </>
+      )}
+    </div>
   );
 }
 
