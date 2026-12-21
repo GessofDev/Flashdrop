@@ -18,7 +18,7 @@ function order(overrides: Partial<SupportOrder> = {}): SupportOrder {
 
 test("Pedido en curso: línea de tiempo en orden y estado actual al final", () => {
   const steps = orderTimeline(order());
-  assert.deepEqual(steps.map((step) => step.title), ["Pedido creado", "El local aceptó el pedido", "Estado actual: en camino"]);
+  assert.deepEqual(steps.map((step) => step.title), ["Pedido creado", "El restaurante aceptó el pedido", "Estado actual: en camino"]);
   assert.equal(steps.at(-1)!.at, null);
   assert.match(orderDiagnosis(order()).text, /sigue en curso \(en camino\)/);
 });
@@ -35,7 +35,7 @@ test("Anulado después del retiro: muestra la operación, el motivo, quién y el
   const steps = orderTimeline(cancelled);
   assert.deepEqual(steps.map((step) => step.title), [
     "Pedido creado",
-    "El local aceptó el pedido",
+    "El restaurante aceptó el pedido",
     "El repartidor anuló el pedido después de retirarlo",
     "Pedido cancelado",
     "Reembolso total de $14.000: hecho",
@@ -48,13 +48,13 @@ test("Anulado después del retiro: muestra la operación, el motivo, quién y el
   assert.match(diagnosis.text, /se canceló: el repartidor anuló.*Ya se devolvieron \$14\.000 \(el total del pedido\)/);
 });
 
-test("Rechazo del local sin reembolso registrado pide revisar el pago", () => {
+test("Rechazo del restaurante sin reembolso registrado pide revisar el pago", () => {
   const rejected = order({ status: "Rechazado", acceptedAt: null, cancelledAt: "2026-12-11T15:03:00Z", cancelReason: "SIN_STOCK", cancelReasonText: "Sin salmón" });
-  assert.equal(orderTimeline(rejected).at(-1)!.title, "El local rechazó el pedido");
+  assert.equal(orderTimeline(rejected).at(-1)!.title, "El restaurante rechazó el pedido");
   assert.equal(orderTimeline(rejected).at(-1)!.detail, "Motivo: sin stock: Sin salmón");
   const diagnosis = orderDiagnosis(rejected);
   assert.equal(diagnosis.tone, "warn");
-  assert.match(diagnosis.text, /El local rechazó el pedido: sin stock: Sin salmón\. No aparece un reembolso registrado/);
+  assert.match(diagnosis.text, /El restaurante rechazó el pedido: sin stock: Sin salmón\. No aparece un reembolso registrado/);
 });
 
 test("Pago vencido no sugiere un reembolso que no corresponde", () => {

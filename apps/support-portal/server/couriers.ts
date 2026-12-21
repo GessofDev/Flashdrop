@@ -1,8 +1,9 @@
 // Repartidores para soporte (delivery-service, /api/internal/support/delivery-persons): buscar, ver la ficha,
 // bloquear y desbloquear. Se copia solo lo que el portal muestra: si delivery agrega campos, no pasan al navegador.
 import { ApiError, requireThat } from "./validation.ts";
-import { int, list, str, supportText } from "./flashdrop.ts";
+import { int, list, str } from "./flashdrop.ts";
 import { createServiceCall, UpstreamRejection, type ServiceConfig } from "./upstream.ts";
+import { parseSearch, SupportConflict } from "./support-actions.ts";
 import { logWithReference } from "./request-context.ts";
 
 const PATH = "/api/internal/support/delivery-persons";
@@ -37,15 +38,6 @@ export interface CourierHistoryItem {
   reason: string;
 }
 
-/** Conflicto que la vista sabe explicar: ya estaba en ese estado, o tiene un pedido en curso. */
-export class CourierConflict extends ApiError {
-  data: { conflict: "state" | "active_order" | "order_moved"; orderId?: number };
-  constructor(message: string, data: CourierConflict["data"]) {
-    super(409, message);
-    this.data = data;
-  }
-}
-
 /** delivery responde { success, message, data }. */
 const unwrap = (value: unknown) => (value as { data?: unknown } | null)?.data;
 
@@ -75,26 +67,15 @@ export function toCourier(value: unknown): Courier | null {
   };
 }
 
-export function parseCourierId(raw: string) {
-  const id = Number(raw);
-  requireThat(/^\d+$/.test(raw) && Number.isSafeInteger(id) && id > 0, "Repartidor inválido.", 404);
-  return id;
-}
 /** Mismas reglas que delivery: un número busca por id; un texto de 2 a 60 caracteres, por nombre. */
 export function parseCourierSearch(query: Record<string, unknown>) {
-  const q = typeof query.q === "string" ? query.q.trim() : "";
-  requireThat(query.q === undefined || typeof query.q === "string", "Búsqueda inválida.");
-  requireThat(!/[\u0000-\u001F\u007F]/.test(q), "La búsqueda no puede llevar caracteres de control.");
-  requireThat(!q || q.length <= 60, "Escribe como máximo 60 caracteres.");
-  requireThat(!q || /^\d+$/.test(q) || q.length >= 2, "Escribe al menos 2 letras del nombre o el número de id.");
-  const page = query.page === undefined ? 0 : Number(query.page);
-  requireThat(Number.isInteger(page) && page >= 0 && page <= 100_000, "Página inválida.");
-  return { q, page };
+  const search = parseSearch(query, 60);
+  requireThat(!search.q || /^\d+$/.test(search.q) || search.q.length >= 2, "Escribe al menos 2 letras del nombre o el número de id.");
+  return search;
 }
-export function parseCourierAction(body: Record<string, unknown>, key: string | undefined) {
-  requireThat(key && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key), "Falta la clave de la operación. Actualiza la página.");
-  requireThat(body.force === undefined || typeof body.force === "boolean", "Datos de la acción inválidos.");
-  return { key: key.toLowerCase(), reason: supportText(body.reason, "Motivo (10 a 500 caracteres)", 10, 500), force: body.force === true };
+export function parseForce(value: unknown) {
+  requireThat(value === undefined || typeof value === "boolean", "Datos de la acción inválidos.");
+  return value === true;
 }
 
 export function createCourierClient(config: ServiceConfig) {
@@ -105,10 +86,10 @@ export function createCourierClient(config: ServiceConfig) {
     if (error.status === 404) throw new ApiError(404, "No existe un repartidor con ese id.");
     if (error.status === 409) {
       const orderId = int(error.payload.orderId);
-      if (orderId !== null) throw new CourierConflict("El repartidor tiene un pedido en curso (FD-" + orderId + ").", { conflict: "active_order", orderId });
+      if (orderId !== null) throw new SupportConflict("El repartidor tiene un pedido en curso (FD-" + orderId + ").", { conflict: "active_order", orderId });
       const current = toCourierSummary(error.payload.currentState);
-      if (current) throw new CourierConflict(current.blocked ? "El repartidor ya estaba bloqueado." : "El repartidor ya estaba activo.", { conflict: "state" });
-      throw new CourierConflict("No se bloqueó: el pedido en curso cambió de estado o ya fue retirado del local. Revisa el pedido e inténtalo de nuevo.", { conflict: "order_moved" });
+      if (current) throw new SupportConflict(current.blocked ? "El repartidor ya estaba bloqueado." : "El repartidor ya estaba activo.", { conflict: "state" });
+      throw new SupportConflict("No se bloqueó: el pedido en curso cambió de estado o ya fue retirado del local. Revisa el pedido e inténtalo de nuevo.", { conflict: "order_moved" });
     }
     logWithReference("delivery rechazó la operación (" + error.status + "): " + error.message.slice(0, 300));
     throw new ApiError(error.status, error.status === 429 ? "Demasiadas solicitudes. Espera unos segundos." : "FlashDrop no aceptó los datos. Revisa la búsqueda o el motivo.");

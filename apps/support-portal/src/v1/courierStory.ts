@@ -11,9 +11,9 @@ export function courierActionLabel(action: string) {
   return ACTIONS[action] ?? { text: action.replaceAll("_", " "), tone: "info" as Tone };
 }
 
-/** delivery incluye también los rechazos del comercio: no son una falla del repartidor y se dice claro. */
+/** delivery incluye también los rechazos del restaurante: no son una falla del repartidor y se dice claro. */
 export function failedLabel(status: string | null) {
-  if (status?.toLowerCase() === "rechazado") return "Lo rechazó el comercio (no es falla del repartidor)";
+  if (status?.toLowerCase() === "rechazado") return "Lo rechazó el restaurante (no es falla del repartidor)";
   if (status?.toLowerCase() === "cancelado") return "Cancelado";
   return status ?? "Sin estado";
 }

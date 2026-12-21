@@ -57,9 +57,9 @@ export const PERMISSIONS = {
   user_create: ["admin"],
   user_update: ["admin"],
 } as const;
-/** Quién consulta los datos de la app (reportes, pedidos, repartidores) y quién puede bloquear. El servidor también lo exige. */
+/** Quién consulta los datos de la app (reportes, pedidos, repartidores, restaurantes) y quién puede bloquear o pausar. El servidor también lo exige. */
 export const APP_DATA_ROLES: readonly Role[] = ["atencion", "operaciones", "supervision", "admin"];
-export const COURIER_ACTION_ROLES: readonly Role[] = ["supervision", "admin"];
+export const SUPPORT_ACTION_ROLES: readonly Role[] = ["supervision", "admin"];
 export type Action = keyof typeof PERMISSIONS;
 export function can(role: Role, action: Action) {
   return (PERMISSIONS[action] as readonly string[]).includes(role);

@@ -117,6 +117,7 @@ Configuración (en `.env`, nunca en el código):
 | --- | --- |
 | `FLASHDROP_ORDERS_URL` | URL de orders-service visible desde el portal, por ejemplo `http://orders-service:8083`. |
 | `FLASHDROP_DELIVERY_URL` | URL de delivery-service, por ejemplo `http://delivery-service:8084`. Activa la sección **Repartidores**. |
+| `FLASHDROP_CATALOG_URL` | URL de catalog-service, por ejemplo `http://catalog-service:8082`. Activa la sección **Restaurantes**. |
 | `FLASHDROP_INTERNAL_API_KEY` | La misma `INTERNAL_API_KEY` del stack. Solo la usa el servidor del portal; el navegador nunca la recibe. |
 | `FLASHDROP_SYNC_MS` | Intervalo de sincronización (mínimo 5000). |
 | `FLASHDROP_TIMEOUT_MS` | Tiempo máximo por llamada a FlashDrop (8000 por defecto). |
@@ -150,5 +151,13 @@ La sección **Repartidores** consulta a `delivery-service` (`/api/internal/suppo
 - **Bloquear y desbloquear** (solo Supervisión y Administración; el servidor responde 403 al resto). Exige un motivo de 10 a 500 caracteres. Si tiene un pedido en curso, la vista explica qué pasa con ese pedido y pide confirmar.
 - Cada acción lleva un `Idempotency-Key` (UUID): reintentar la misma operación no la ejecuta ni la audita dos veces.
 - Auditoría: `repartidor_bloqueado` y `repartidor_desbloqueado`. Si FlashDrop no confirma el resultado queda `bloqueo_sin_confirmar` o `desbloqueo_sin_confirmar`, con el código de referencia.
+
+## Restaurantes
+
+La sección **Restaurantes** consulta a `catalog-service` (`/api/internal/support/restaurants`) siempre en vivo. Se busca por nombre o por id. La ficha muestra dirección, estado (abierto, cerrado o pausado), horario de la semana e historial de pausas, que guarda catalog.
+
+- **Pausar y reanudar**: mismos permisos, motivo y protección ante reintentos que en Repartidores. Se pausa por 1 hora, hasta el cierre o sin plazo; deja de recibir pedidos nuevos y los pedidos en curso siguen.
+- **Hasta el cierre** necesita un horario con un cierre próximo; si no lo hay, se pide elegir otra duración.
+- Auditoría: `restaurante_pausado`, `restaurante_reanudado`, `pausa_sin_confirmar` y `reanudacion_sin_confirmar`.
 
 El código de referencia de cada solicitud viaja como `X-Request-Id` (orders) y `X-Trace-Id` (auth, catalog y delivery).

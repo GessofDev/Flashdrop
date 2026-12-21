@@ -17,10 +17,10 @@ export interface Diagnosis {
 /** Mismos códigos que CancellationReason de orders-service, con el texto que ve el ejecutivo. */
 export const CANCEL_REASON: Record<string, string> = {
   NO_COURIER: "no se encontró un repartidor a tiempo",
-  NO_STORE_RESPONSE: "el local no respondió a tiempo",
+  NO_STORE_RESPONSE: "el restaurante no respondió a tiempo",
   SIN_STOCK: "sin stock",
-  LOCAL_CERRADO: "el local estaba cerrado",
-  ALTA_DEMANDA: "alta demanda en el local",
+  LOCAL_CERRADO: "el restaurante estaba cerrado",
+  ALTA_DEMANDA: "alta demanda en el restaurante",
   FUERA_COBERTURA: "fuera de la zona de despacho",
   OTRO: "otro motivo",
   ANULADO_TRAS_RETIRO: "el repartidor anuló el pedido después de retirarlo",
@@ -28,7 +28,7 @@ export const CANCEL_REASON: Record<string, string> = {
   PAGO_VENCIDO: "venció el plazo para pagar",
 };
 const REFUND_REASON: Record<string, string> = {
-  RECHAZO: "rechazo del local",
+  RECHAZO: "rechazo del restaurante",
   CANCELACION: "cancelación",
   VENCIMIENTO: "nadie atendió el pedido a tiempo",
   F17: "anulado después del retiro",
@@ -38,7 +38,7 @@ const REFUND_REASON: Record<string, string> = {
 const REFUND_STATUS: Record<string, string> = { PENDIENTE: "en proceso", HECHO: "hecho", FALLIDO: "falló" };
 const ACTOR: Record<string, string> = {
   REPARTIDOR: "repartidor", DELIVERY: "repartidor", CLIENTE: "cliente", CLIENT: "cliente",
-  RESTAURANTE: "local", RESTAURANT: "local", ADMIN: "administración", SOPORTE: "soporte", SYSTEM: "sistema", SISTEMA: "sistema",
+  RESTAURANTE: "restaurante", RESTAURANT: "restaurante", ADMIN: "administración", SOPORTE: "soporte", SYSTEM: "sistema", SISTEMA: "sistema",
 };
 const EVENT: Record<string, string> = {
   RELEASE: "El repartidor liberó el pedido",
@@ -62,7 +62,7 @@ export function orderTimeline(order: SupportOrder): StoryStep[] {
   const steps: StoryStep[] = [
     { at: order.createdAt, tone: "info", title: "Pedido creado", detail: order.restaurantName ? "En " + order.restaurantName : undefined },
   ];
-  if (order.acceptedAt) steps.push({ at: order.acceptedAt, tone: "ok", title: "El local aceptó el pedido" });
+  if (order.acceptedAt) steps.push({ at: order.acceptedAt, tone: "ok", title: "El restaurante aceptó el pedido" });
   for (const event of order.deliveryEvents) {
     const failed = event.state === "FAILED";
     const pending = event.state === "PENDING";
@@ -80,7 +80,7 @@ export function orderTimeline(order: SupportOrder): StoryStep[] {
     steps.push({
       at: order.cancelledAt,
       tone: "bad",
-      title: rejected ? "El local rechazó el pedido" : "Pedido cancelado",
+      title: rejected ? "El restaurante rechazó el pedido" : "Pedido cancelado",
       detail: cancelText(order) ? "Motivo: " + cancelText(order) : undefined,
     });
   }
@@ -109,7 +109,7 @@ export function orderDiagnosis(order: SupportOrder, ticketCategory?: string): Di
 
   if (order.status === "Rechazado" || order.status === "Cancelado") {
     tone = "warn";
-    parts.push((order.status === "Rechazado" ? "El local rechazó el pedido" : "El pedido se canceló") + (cancelText(order) ? ": " + cancelText(order) : "") + ".");
+    parts.push((order.status === "Rechazado" ? "El restaurante rechazó el pedido" : "El pedido se canceló") + (cancelText(order) ? ": " + cancelText(order) : "") + ".");
   } else if (order.status === "Entregado") {
     tone = "ok";
     parts.push("El pedido figura como entregado.");
@@ -118,7 +118,7 @@ export function orderDiagnosis(order: SupportOrder, ticketCategory?: string): Di
       parts.push("El cliente reporta un problema con la entrega: revisa con el repartidor antes de responder.");
     }
   } else if (order.status === "Pendiente de pago") {
-    parts.push("El pago todavía no se confirma: el local y los repartidores aún no ven el pedido.");
+    parts.push("El pago todavía no se confirma: el restaurante y los repartidores aún no ven el pedido.");
   } else if (IN_PROGRESS.includes(order.status)) {
     parts.push("El pedido sigue en curso (" + order.status.toLowerCase() + ").");
     if (!order.courierId && ["Listo para retiro", "Preparando", "Nuevo pedido"].includes(order.status)) parts.push("Todavía no tiene repartidor asignado.");

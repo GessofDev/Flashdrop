@@ -937,7 +937,7 @@
 .fd-timeline li.bad em { color: #9f3734; }
 @media (max-width: 1100px) { .fd-order-grid { grid-template-columns: 1fr; } }
 
-/* Repartidores */
+/* Repartidores y restaurantes */
 .fd-badge.red { background: #fdeceb; color: #a8322e; }
 .fd-button.danger { background: #b93632; border-color: #b93632; color: #fff; }
 .fd-button.danger:hover { background: #9f2c29; }
@@ -947,4 +947,4 @@
 .fd-plain-list { list-style: none; margin: 0; padding: 0; font-size: 12px; }
 .fd-plain-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid #f1f4f8; }
 .fd-order-title { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 0; font-size: 13px; }
-.fd-card-actions + .fd-order-grid { margin-top: 14px; }
+.fd-card-actions + .fd-order-grid, .fd-spaced { margin-top: 14px; }

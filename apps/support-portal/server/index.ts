@@ -22,16 +22,18 @@ import {
   createFlashdropClient, createTicketCache, createTicketSync, flashdropConfigFromEnv,
   parseChange, parseTicketId, supportText, type FlashdropConfig,
 } from "./flashdrop.ts";
-import { CourierConflict, createCourierClient, parseCourierAction, parseCourierId, parseCourierSearch } from "./couriers.ts";
+import { createCourierClient, parseCourierSearch, parseForce } from "./couriers.ts";
+import { createRestaurantClient, parseDuration } from "./restaurants.ts";
+import { createAuditedRunner, parseEntityId, parseOperationKey, parseReason, parseSearch, SupportConflict } from "./support-actions.ts";
 import { serviceConfigFromEnv, type ServiceConfig } from "./upstream.ts";
 import {
-  PERMISSIONS, can, APP_DATA_ROLES, COURIER_ACTION_ROLES,
+  PERMISSIONS, can, APP_DATA_ROLES, SUPPORT_ACTION_ROLES,
   type User,
   type Action,
 } from "../src/v1/model.ts";
 
 export function createApp(
-  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; delivery?: ServiceConfig | null; allowedHosts?: string[]; secureCookie?: boolean; trustedProxies?: string[]; totpRoles?: string[]; devServer?: boolean } = {},
+  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; delivery?: ServiceConfig | null; catalog?: ServiceConfig | null; allowedHosts?: string[]; secureCookie?: boolean; trustedProxies?: string[]; totpRoles?: string[]; devServer?: boolean } = {},
 ) {
   const now = options.now ?? Date.now;
   const setupToken = options.setupToken ?? randomBytes(32).toString("hex");
@@ -48,9 +50,12 @@ export function createApp(
   const ticketCache = createTicketCache(store.db);
   const flashdrop = flashdropConfig ? createFlashdropClient(flashdropConfig) : null;
   const ticketSync = flashdrop ? createTicketSync(flashdrop, ticketCache, now, flashdropConfig?.pageSize) : null;
-  // Repartidores (delivery-service): tiene su propia URL y se puede activar por separado.
+  // Repartidores (delivery-service) y restaurantes (catalog-service): cada uno con su URL y se activan por separado.
   const deliveryConfig = options.delivery === undefined ? serviceConfigFromEnv("FLASHDROP_DELIVERY_URL") : options.delivery;
   const couriers = deliveryConfig ? createCourierClient(deliveryConfig) : null;
+  const catalogConfig = options.catalog === undefined ? serviceConfigFromEnv("FLASHDROP_CATALOG_URL") : options.catalog;
+  const restaurants = catalogConfig ? createRestaurantClient(catalogConfig) : null;
+  const runAudited = createAuditedRunner(store);
   const app = express();
   app.disable("x-powered-by");
   app.use(requestIdMiddleware);
@@ -515,13 +520,18 @@ export function createApp(
     try {
       ticketActor(res);
       const { client } = requireFlashdrop();
-      const id = Number(req.params.id);
-      requireThat(/^\d+$/.test(req.params.id) && Number.isSafeInteger(id) && id > 0, "Pedido inválido.", 404);
-      res.json(await client.order(id));
+      res.json(await client.order(parseEntityId(req.params.id, "Pedido")));
     } catch (error) {
       next(error);
     }
   });
+  /** Bloquear y pausar: solo Supervisión y Administración. */
+  function supportActor(res: express.Response) {
+    const actor = res.locals.user as User;
+    requireThat(SUPPORT_ACTION_ROLES.includes(actor.role), "Tu perfil no tiene permiso para esta acción.", 403);
+    return actor;
+  }
+  const EMPTY_PAGE = { enabled: false, items: [], page: 0, totalPages: 0, total: 0 };
   const courierEntity = (id: number) => "Repartidor " + id;
   function requireCouriers() {
     requireThat(couriers, "La conexión con los repartidores no está configurada en este portal.", 503);
@@ -531,7 +541,7 @@ export function createApp(
     try {
       ticketActor(res);
       if (!couriers) {
-        res.json({ enabled: false, items: [], page: 0, totalPages: 0, total: 0 });
+        res.json(EMPTY_PAGE);
         return;
       }
       const { q, page } = parseCourierSearch(req.query);
@@ -543,58 +553,93 @@ export function createApp(
   app.get("/api/couriers/:id", async (req, res, next) => {
     try {
       ticketActor(res);
-      const id = parseCourierId(req.params.id);
+      const id = parseEntityId(req.params.id, "Repartidor");
       const courier = await requireCouriers().get(id);
       res.json({ courier, history: store.auditFor(courierEntity(id)) });
     } catch (error) {
       next(error);
     }
   });
-  const COURIER_ACTIONS = {
-    block: { done: "repartidor_bloqueado", unconfirmed: "bloqueo_sin_confirmar" },
-    unblock: { done: "repartidor_desbloqueado", unconfirmed: "desbloqueo_sin_confirmar" },
-  } as const;
-  for (const kind of ["block", "unblock"] as const) {
-    app.post("/api/couriers/:id/" + kind, async (req, res, next) => {
-      try {
-        const actor = res.locals.user as User;
-        requireThat(COURIER_ACTION_ROLES.includes(actor.role), "Tu perfil no tiene permiso para esta acción.", 403);
-        const client = requireCouriers();
-        const id = parseCourierId(req.params.id);
-        const { key, reason, force } = parseCourierAction(req.body, req.get("Idempotency-Key"));
-        const entity = courierEntity(id);
-        const hash = digest(JSON.stringify([kind, id, reason, force]));
-        /** true si esta misma operación ya quedó registrada: reintentar no debe duplicar la auditoría. */
-        const recorded = (state: string) => {
-          const row = store.db.prepare("SELECT digest FROM commands WHERE id=? AND user_id=?").get(key + state, actor.id) as { digest: string } | undefined;
-          requireThat(!row || row.digest === hash, "La clave ya corresponde a otra operación.", 409);
-          return Boolean(row);
-        };
-        const record = (state: string, action: string, detail: string) =>
-          store.transaction(() => {
-            if (recorded(state)) return;
-            store.db.prepare("INSERT INTO commands VALUES (?,?,?,?)").run(key + state, actor.id, hash, JSON.stringify({ ok: true, entity }));
-            store.audit(actor.name, action, entity, detail);
-          });
-        recorded("");
-        recorded(":sin-confirmar");
-        try {
-          const courier = kind === "block"
-            ? await client.block(id, actor.email, key, reason, force)
-            : await client.unblock(id, actor.email, key, reason);
-          record("", COURIER_ACTIONS[kind].done, reason + (force ? " (se bloqueó aunque tenía un pedido en curso)" : ""));
-          res.json({ courier, history: store.auditFor(entity) });
-        } catch (error) {
-          // Sin respuesta no se sabe si FlashDrop alcanzó a aplicarlo: queda en la auditoría con el código para revisarlo.
-          if (((error as { status?: number }).status ?? 500) >= 500)
-            record(":sin-confirmar", COURIER_ACTIONS[kind].unconfirmed, reason + " · FlashDrop no confirmó el resultado (código " + res.locals.requestId + ")");
-          throw error;
-        }
-      } catch (error) {
-        next(error);
-      }
-    });
+  app.post("/api/couriers/:id/block", async (req, res, next) => {
+    try {
+      const actor = supportActor(res), client = requireCouriers();
+      const id = parseEntityId(req.params.id, "Repartidor"), entity = courierEntity(id);
+      const key = parseOperationKey(req.get("Idempotency-Key")), reason = parseReason(req.body.reason), force = parseForce(req.body.force);
+      const courier = await runAudited({
+        actor, key, entity, reason, content: [reason, force], done: "repartidor_bloqueado", unconfirmed: "bloqueo_sin_confirmar",
+        detail: reason + (force ? " (se bloqueó aunque tenía un pedido en curso)" : ""),
+        run: () => client.block(id, actor.email, key, reason, force),
+      });
+      res.json({ courier, history: store.auditFor(entity) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/couriers/:id/unblock", async (req, res, next) => {
+    try {
+      const actor = supportActor(res), client = requireCouriers();
+      const id = parseEntityId(req.params.id, "Repartidor"), entity = courierEntity(id);
+      const key = parseOperationKey(req.get("Idempotency-Key")), reason = parseReason(req.body.reason);
+      const courier = await runAudited({
+        actor, key, entity, reason, content: [reason], done: "repartidor_desbloqueado", unconfirmed: "desbloqueo_sin_confirmar",
+        run: () => client.unblock(id, actor.email, key, reason),
+      });
+      res.json({ courier, history: store.auditFor(entity) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  function requireRestaurants() {
+    requireThat(restaurants, "La conexión con los restaurantes no está configurada en este portal.", 503);
+    return restaurants;
   }
+  app.get("/api/restaurants", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      if (!restaurants) {
+        res.json(EMPTY_PAGE);
+        return;
+      }
+      const { q, page } = parseSearch(req.query, 100);
+      res.json({ enabled: true, ...(await restaurants.search(q, page)) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.get("/api/restaurants/:id", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      res.json(await requireRestaurants().get(parseEntityId(req.params.id, "Restaurante")));
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/restaurants/:id/pause", async (req, res, next) => {
+    try {
+      const actor = supportActor(res), client = requireRestaurants();
+      const id = parseEntityId(req.params.id, "Restaurante"), key = parseOperationKey(req.get("Idempotency-Key"));
+      const reason = parseReason(req.body.reason), duration = parseDuration(req.body.duration);
+      const length = { ONE_HOUR: "por 1 hora", UNTIL_CLOSE: "hasta el cierre", INDEFINITE: "sin plazo" }[duration];
+      res.json(await runAudited({
+        actor, key, entity: "Restaurante " + id, reason, content: [reason, duration], done: "restaurante_pausado", unconfirmed: "pausa_sin_confirmar",
+        detail: reason + " (" + length + ")", run: () => client.pause(id, actor.email, key, reason, duration),
+      }));
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/restaurants/:id/resume", async (req, res, next) => {
+    try {
+      const actor = supportActor(res), client = requireRestaurants();
+      const id = parseEntityId(req.params.id, "Restaurante"), key = parseOperationKey(req.get("Idempotency-Key")), reason = parseReason(req.body.reason);
+      res.json(await runAudited({
+        actor, key, entity: "Restaurante " + id, reason, content: [reason], done: "restaurante_reanudado", unconfirmed: "reanudacion_sin_confirmar",
+        run: () => client.resume(id, actor.email, key, reason),
+      }));
+    } catch (error) {
+      next(error);
+    }
+  });
   app.use("/api", (_req, res) =>
     res.status(404).json({ error: "Ruta no encontrada." }),
   );
@@ -622,7 +667,7 @@ export function createApp(
               ? "No se pudo completar la operación."
               : error.message,
           ...(reference ? { reference } : {}),
-          ...(error instanceof CourierConflict ? error.data : {}),
+          ...(error instanceof SupportConflict ? error.data : {}),
         });
     },
   );

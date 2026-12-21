@@ -18,6 +18,7 @@ import {
 import { OrderTriageView } from "./components/OrderTriageView";
 import { AppTicketsView } from "./components/AppTicketsView";
 import { CouriersView } from "./components/CouriersView";
+import { RestaurantsView } from "./components/RestaurantsView";
 import {
   APP_DATA_ROLES,
   can,
@@ -420,6 +421,7 @@ type Tab =
   | "incidentes"
   | "reportes_app"
   | "repartidores"
+  | "restaurantes"
   | "aprobaciones"
   | "finanzas"
   | "participantes"
@@ -434,8 +436,9 @@ export default function App() {
     [orderId, setOrderId] = useState<string | null>(null),
     // Activación voluntaria del 2FA desde la barra superior.
     [totpOpen, setTotpOpen] = useState(false),
-    // Repartidor a mostrar al llegar desde el pedido de un reporte.
-    [courierId, setCourierId] = useState<number | null>(null);
+    // Ficha a mostrar al llegar desde el pedido de un reporte.
+    [courierId, setCourierId] = useState<number | null>(null),
+    [restaurantId, setRestaurantId] = useState<number | null>(null);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [query, setQuery] = useState("");
@@ -502,6 +505,7 @@ export default function App() {
       roles: APP_DATA_ROLES,
     },
     { id: "repartidores", label: "Repartidores", icon: Bike, roles: APP_DATA_ROLES },
+    { id: "restaurantes", label: "Restaurantes", icon: Store, roles: APP_DATA_ROLES },
     {
       id: "aprobaciones", demo: true,
       label: "Aprobaciones",
@@ -989,8 +993,9 @@ export default function App() {
               </div>
             </>
           )}
-          {active === "reportes_app" && <AppTicketsView me={snapshot.user.email} onOpenCourier={(id) => { setCourierId(id); setTab("repartidores"); }} />}
+          {active === "reportes_app" && <AppTicketsView me={snapshot.user.email} onOpenCourier={(id) => { setCourierId(id); setTab("repartidores"); }} onOpenRestaurant={(id) => { setRestaurantId(id); setTab("restaurantes"); }} />}
           {active === "repartidores" && <CouriersView role={snapshot.user.role} initialId={courierId} />}
+          {active === "restaurantes" && <RestaurantsView role={snapshot.user.role} initialId={restaurantId} />}
           {active === "aprobaciones" && (
             <>
               <div className="fd-section-head">

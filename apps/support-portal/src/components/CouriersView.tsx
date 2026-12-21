@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bike, Search, X } from "lucide-react";
-import { request, RequestError } from "../v1/api";
-import { COURIER_ACTION_ROLES, type Role } from "../v1/model";
+import { request } from "../v1/api";
+import { SUPPORT_ACTION_ROLES, type Role } from "../v1/model";
 import { courierActionLabel, failedLabel, orderRisk } from "../v1/courierStory";
 import type { Courier, CourierHistoryItem, CourierPage } from "../../server/couriers";
 import type { SupportOrder } from "../../server/flashdrop";
 import { ErrorNotice, toShownError, type ShownError } from "./ErrorNotice";
+import { useSafeAction } from "./useSafeAction";
 import { TicketOrderPanel, type OrderState } from "./TicketOrderPanel";
 
 type Listing = CourierPage & { enabled: boolean };
@@ -176,7 +177,7 @@ export function CouriersView({ role, initialId }: { role: Role; initialId: numbe
                 <dt>Pedido en curso</dt>
                 <dd>{courier.orderId ? <button type="button" className="fd-link" onClick={() => void openOrder(courier.orderId!)}>FD-{courier.orderId}</button> : "Ninguno"}</dd>
               </dl>
-              {COURIER_ACTION_ROLES.includes(role) && (
+              {SUPPORT_ACTION_ROLES.includes(role) && (
                 <div className="fd-card-actions">
                   <button type="button" className={"fd-button" + (courier.blocked ? "" : " danger")} onClick={() => setDialog(courier.blocked ? "unblock" : "block")}>
                     {courier.blocked ? "Desbloquear" : "Bloquear"}
@@ -248,14 +249,16 @@ export function CouriersView({ role, initialId }: { role: Role; initialId: numbe
 
 function CourierActionDialog({ kind, courier, onClose, onDone }: { kind: Kind; courier: Courier; onClose: (refresh: boolean) => void; onDone: (data: Detail) => void }) {
   const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ShownError | null>(null);
   const [activeOrder, setActiveOrder] = useState<number | null>(kind === "block" ? courier.orderId : null);
   const [orderStatus, setOrderStatus] = useState<string | null | undefined>(undefined);
   const [accepted, setAccepted] = useState(false);
-  // Si no se sabe si se aplicó, se conserva la misma operación (misma clave): repetirla no la ejecuta dos veces.
-  const attempt = useRef<{ key: string; body: { reason: string; force?: boolean } } | null>(null);
-  const [uncertain, setUncertain] = useState(false);
+  const { send, busy, locked, uncertain, error } = useSafeAction<Detail>("/api/couriers/" + courier.id + "/" + kind, onDone, (failure) => {
+    // Tomó un pedido después de abrir la ficha: se muestra la advertencia y se pide confirmar.
+    if (failure.data?.conflict === "active_order" && typeof failure.data.orderId === "number") {
+      setAccepted(false);
+      setActiveOrder(failure.data.orderId);
+    }
+  });
 
   // El estado del pedido en curso decide qué se le advierte a quien bloquea.
   useEffect(() => {
@@ -270,31 +273,11 @@ function CourierActionDialog({ kind, courier, onClose, onDone }: { kind: Kind; c
     };
   }, [activeOrder]);
 
-  async function submit(event: React.FormEvent) {
+  function submit(event: React.FormEvent) {
     event.preventDefault();
-    setBusy(true);
-    setError(null);
-    attempt.current ??= { key: crypto.randomUUID(), body: { reason: reason.trim(), ...(kind === "block" ? { force: Boolean(activeOrder) && accepted } : {}) } };
-    try {
-      onDone(await request<Detail>("/api/couriers/" + courier.id + "/" + kind, "POST", attempt.current.body, attempt.current.key));
-    } catch (cause) {
-      const failure = cause as RequestError;
-      setError(toShownError(cause));
-      if (failure.status === 0 || failure.status >= 500) setUncertain(true);
-      else {
-        attempt.current = null;
-        setUncertain(false);
-        // Tomó un pedido después de abrir la ficha: se muestra la advertencia y se pide confirmar.
-        if (failure.data?.conflict === "active_order" && typeof failure.data.orderId === "number") {
-          setAccepted(false);
-          setActiveOrder(failure.data.orderId);
-        }
-      }
-      setBusy(false);
-    }
+    void send({ reason: reason.trim(), ...(kind === "block" ? { force: Boolean(activeOrder) && accepted } : {}) });
   }
   const block = kind === "block";
-  const locked = busy || uncertain;
   return (
     <div className="fd-overlay" role="dialog" aria-modal="true" aria-labelledby="courier-action-title">
       <form className="fd-dialog" onSubmit={submit}>
