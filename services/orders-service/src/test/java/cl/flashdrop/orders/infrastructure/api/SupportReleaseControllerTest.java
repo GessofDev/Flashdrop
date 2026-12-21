@@ -42,7 +42,8 @@ class SupportReleaseControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new InternalSupportController(
-                        mock(InternalSupportTicketsUseCase.class), mock(SupportOrderDetailUseCase.class), release))
+                        mock(InternalSupportTicketsUseCase.class), mock(SupportOrderDetailUseCase.class), release,
+                        mock(cl.flashdrop.orders.application.usecase.support.SearchSupportOrdersUseCase.class)))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 

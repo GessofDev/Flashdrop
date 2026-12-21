@@ -13,6 +13,8 @@ import java.util.Optional;
 public interface SpringDataClientRepository extends JpaRepository<ClientEntity, Long> {
     Optional<ClientEntity> findByUserId(Long userId);
 
+    java.util.List<ClientEntity> findByUserIdIn(java.util.Collection<Long> userIds);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE ClientEntity c SET c.userId = NULL, c.endDate = CURRENT_TIMESTAMP WHERE c.userId = :userId")
     int anonymizeByUserId(@Param("userId") Long userId);

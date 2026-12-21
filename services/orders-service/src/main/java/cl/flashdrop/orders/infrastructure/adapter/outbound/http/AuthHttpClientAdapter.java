@@ -13,8 +13,13 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Cliente HTTP hacia Auth Service (contrato C-4).
@@ -61,6 +66,60 @@ public class AuthHttpClientAdapter implements UserPort {
         } catch (ResourceAccessException e) {
             throw InternalHttpSupport.connectionFailure(SERVICE, e);
         }
+    }
+
+    @Override
+    public Map<UUID, UserInfo> findUsersByIds(Collection<UUID> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Map.of();
+        }
+        String ids = userIds.stream().map(id -> String.valueOf(IdConverter.toLong(id))).distinct()
+                .collect(Collectors.joining(","));
+        try {
+            InternalUserDto[] users = authInternalRestClient.get()
+                    .uri(uriBuilder -> uriBuilder.path("/api/internal/users").queryParam("ids", ids).build())
+                    .retrieve()
+                    .body(InternalUserDto[].class);
+            Map<UUID, UserInfo> byId = new HashMap<>();
+            for (InternalUserDto dto : users == null ? new InternalUserDto[0] : users) {
+                if (dto.id() == null) {
+                    continue;
+                }
+                byId.put(IdConverter.toUuid(dto.id()), UserInfo.builder()
+                        .fullName(buildFullName(dto.name(), dto.lastName()))
+                        .firstName(blankToNull(dto.name()))
+                        .lastName(blankToNull(dto.lastName()))
+                        .email(dto.email())
+                        .phone(dto.phone())
+                        .build());
+            }
+            return byId;
+        } catch (HttpStatusCodeException e) {
+            throw InternalHttpSupport.httpError(SERVICE, e);
+        } catch (ResourceAccessException e) {
+            throw InternalHttpSupport.connectionFailure(SERVICE, e);
+        }
+    }
+
+    @Override
+    public List<UUID> searchUserIdsByName(String query, String role, int limit) {
+        try {
+            InternalUserSummaryDto[] found = authInternalRestClient.get()
+                    .uri(uriBuilder -> uriBuilder.path("/api/internal/users/search")
+                            .queryParam("q", query).queryParam("role", role).queryParam("limit", limit).build())
+                    .retrieve()
+                    .body(InternalUserSummaryDto[].class);
+            return found == null ? List.of() : java.util.Arrays.stream(found)
+                    .filter(user -> user.id() != null).map(user -> IdConverter.toUuid(user.id())).toList();
+        } catch (HttpStatusCodeException e) {
+            throw InternalHttpSupport.httpError(SERVICE, e);
+        } catch (ResourceAccessException e) {
+            throw InternalHttpSupport.connectionFailure(SERVICE, e);
+        }
+    }
+
+    /** Respuesta de {@code GET /api/internal/users/search}: solo id y nombre, sin datos de contacto. */
+    private record InternalUserSummaryDto(Long id, String name, String lastName) {
     }
 
     private static String blankToNull(String value) {

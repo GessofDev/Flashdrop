@@ -3,6 +3,7 @@ package cl.flashdrop.orders.infrastructure.adapter.outbound.persistence.jpa.repo
 import cl.flashdrop.orders.infrastructure.adapter.outbound.persistence.jpa.entity.OrderEntity;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -16,7 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface SpringDataOrderRepository extends JpaRepository<OrderEntity, Long> {
+public interface SpringDataOrderRepository extends JpaRepository<OrderEntity, Long>, JpaSpecificationExecutor<OrderEntity> {
     List<OrderEntity> findByClientId(Long clientId);
     List<OrderEntity> findByRestaurantId(Long restaurantId);
     List<OrderEntity> findByRestaurantIdAndStatusNot(Long restaurantId, String status);

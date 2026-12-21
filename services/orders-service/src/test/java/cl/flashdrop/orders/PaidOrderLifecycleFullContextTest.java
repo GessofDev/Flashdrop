@@ -13,7 +13,10 @@ import cl.flashdrop.orders.application.usecase.support.SupportReleaseOrderUseCas
 import cl.flashdrop.orders.domain.exception.SupportConflictException;
 import cl.flashdrop.orders.domain.model.DeliveryOperation;
 import cl.flashdrop.orders.domain.model.DeliveryOperationState;
+import cl.flashdrop.orders.domain.port.ClientPort;
 import cl.flashdrop.orders.domain.port.DeliveryOperationRepositoryPort;
+import cl.flashdrop.orders.domain.port.SupportOrderSearchPort;
+import cl.flashdrop.orders.domain.model.support.SupportOrderRow;
 import cl.flashdrop.orders.infrastructure.exception.ExternalServiceException;
 import org.springframework.http.HttpStatus;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
@@ -110,6 +113,9 @@ class PaidOrderLifecycleFullContextTest {
     @Autowired private OrderStatusHistoryPort history;
     @Autowired private SupportReleaseOrderUseCase supportRelease;
     @Autowired private DeliveryOperationRepositoryPort deliveryOperations;
+    @Autowired private SupportOrderSearchPort supportSearch;
+    @Autowired private ClientPort clientPort;
+    @Autowired private org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired private PaymentRepositoryPort payments;
     @Autowired private AdminDeliveryTariffController adminTariff;
     @Autowired private AdminOrderPolicyController adminPolicy;
@@ -634,6 +640,136 @@ class PaidOrderLifecycleFullContextTest {
         List<DeliveryOperation> ops = deliveryOperations.findByOrderId(created.id());
         assertEquals(1, ops.size());
         assertEquals(DeliveryOperationState.SUCCEEDED, ops.get(0).state());
+    }
+
+    // ------------------------------------------------------------------ buscador de soporte
+
+    private SupportOrderSearchPort.Page searchOf(SupportOrderSearchPort.Filter filter, int page, int size) {
+        return supportSearch.search(filter, page, size);
+    }
+
+    private SupportOrderSearchPort.Filter onlyClient(UUID... clientIds) {
+        return new SupportOrderSearchPort.Filter(null, null, null, null, null, null, List.of(clientIds));
+    }
+
+    private UUID clientOf(UUID orderId) {
+        return reload(orderId).getClientId();
+    }
+
+    @Test
+    void buscador_porCodigo_devuelveElPedidoConSusDatosSinDireccion() {
+        CreatedOrderResult created = createAndPay();
+        Order order = reload(created.id());
+
+        var page = searchOf(new SupportOrderSearchPort.Filter(created.id(), null, null, null, null, null, null), 0, 20);
+
+        assertEquals(1, page.totalElements());
+        SupportOrderRow row = page.rows().get(0);
+        assertEquals(created.id(), row.orderId());
+        assertEquals(OrderStatus.NUEVO_PEDIDO, row.status());
+        assertEquals(order.getRestaurantId(), row.restaurantId());
+        assertEquals(order.getClientId(), row.clientId());
+        assertEquals(0, order.getTotal().compareTo(row.total()));
+        assertNull(row.courierId());
+        assertNull(row.cancelReason());
+        // El perfil de cliente resuelve a su usuario, que es lo que luego se manda a Auth por nombre.
+        assertEquals(clientUser, clientPort.findUserIdsByClientIds(List.of(row.clientId())).get(row.clientId()));
+        assertEquals(List.of(row.clientId()), clientPort.findClientIdsByUserIds(List.of(clientUser)));
+    }
+
+    @Test
+    void buscador_porCliente_ordenaDelMasNuevoAlMasAntiguo_ypagina() {
+        CreatedOrderResult first = createAndPay();
+        UUID client = clientOf(first.id());
+        CreatedOrderResult second = createOrder.execute(command("search-second").build());
+        CreatedOrderResult third = createOrder.execute(command("search-third").build());
+
+        var all = searchOf(onlyClient(client), 0, 20);
+        assertEquals(3, all.totalElements());
+        var ids = all.rows().stream().map(SupportOrderRow::orderId).toList();
+        assertEquals(List.of(third.id(), second.id(), first.id()), ids, "createdAt desc y luego id desc");
+
+        var firstPage = searchOf(onlyClient(client), 0, 2);
+        var secondPage = searchOf(onlyClient(client), 1, 2);
+        assertEquals(3, firstPage.totalElements());
+        assertEquals(List.of(third.id(), second.id()), firstPage.rows().stream().map(SupportOrderRow::orderId).toList());
+        assertEquals(List.of(first.id()), secondPage.rows().stream().map(SupportOrderRow::orderId).toList());
+        assertTrue(searchOf(onlyClient(client), 5, 2).rows().isEmpty());
+    }
+
+    @Test
+    void buscador_porEstado_yPorFechas_conDesdeIncluidoYHastaExcluido() {
+        CreatedOrderResult paid = createAndPay();
+        UUID client = clientOf(paid.id());
+        CreatedOrderResult unpaid = createOrder.execute(command("search-unpaid").build());
+
+        var pending = searchOf(new SupportOrderSearchPort.Filter(null, OrderStatus.PENDIENTE_PAGO, null, null, null, null,
+                List.of(client)), 0, 20);
+        assertEquals(List.of(unpaid.id()), pending.rows().stream().map(SupportOrderRow::orderId).toList());
+        assertTrue(searchOf(new SupportOrderSearchPort.Filter(null, OrderStatus.ENTREGADO, null, null, null, null,
+                List.of(client)), 0, 20).rows().isEmpty());
+
+        OffsetDateTime at = reload(paid.id()).getCreatedAt();
+        assertEquals(1, searchOf(new SupportOrderSearchPort.Filter(paid.id(), null, at, null, null, null, null), 0, 20)
+                .totalElements(), "from se incluye");
+        assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(paid.id(), null, null, at, null, null, null), 0, 20)
+                .totalElements(), "to se excluye");
+        assertEquals(1, searchOf(new SupportOrderSearchPort.Filter(paid.id(), null, at.minusSeconds(1), at.plusSeconds(1),
+                null, null, null), 0, 20).totalElements());
+        assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(paid.id(), null, at.plusSeconds(1), null, null, null, null),
+                0, 20).totalElements());
+    }
+
+    @Test
+    void buscador_porRepartidorYEstadoCancelado_ymuestraElMotivo() {
+        CreatedOrderResult created = assignedTo(9200L);
+        CreatedOrderResult other = assignedTo(9201L);
+        orders.updateStatus(created.id(), OrderStatus.CANCELADO);
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx ->
+                orders.recordCancellationReason(created.id(),
+                        cl.flashdrop.orders.domain.model.CancellationReason.ANULADO_TRAS_RETIRO,
+                        "Accidente en el camino", OffsetDateTime.now()));
+        orders.updateStatus(other.id(), OrderStatus.CANCELADO);
+        UUID courier = IdConverter.toUuid(9200L);
+
+        var failed = searchOf(new SupportOrderSearchPort.Filter(null, OrderStatus.CANCELADO, null, null, null, courier, null),
+                0, 20);
+
+        assertEquals(List.of(created.id()), failed.rows().stream().map(SupportOrderRow::orderId).toList());
+        SupportOrderRow row = failed.rows().get(0);
+        assertEquals(courier, row.courierId());
+        assertEquals("ANULADO_TRAS_RETIRO", row.cancelReason());
+        assertEquals("Accidente en el camino", row.cancelReasonText());
+        assertTrue(searchOf(new SupportOrderSearchPort.Filter(null, OrderStatus.ENTREGADO, null, null, null, courier, null),
+                0, 20).rows().isEmpty());
+    }
+
+    @Test
+    void buscador_porComercio_yConListaVaciaDeClientes_noDevuelveNada() {
+        CreatedOrderResult created = createAndPay();
+        UUID restaurant = reload(created.id()).getRestaurantId();
+
+        var byRestaurant = searchOf(new SupportOrderSearchPort.Filter(created.id(), null, null, null, restaurant, null, null), 0, 20);
+        assertEquals(1, byRestaurant.totalElements());
+        assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(created.id(), null, null, null,
+                IdConverter.toUuid(424242L), null, null), 0, 20).totalElements());
+        assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(created.id(), null, null, null, null, null, List.of()), 0, 20)
+                .totalElements(), "una lista vacia de clientes no es 'sin filtro'");
+    }
+
+    @Test
+    void buscador_combinaTodosLosFiltros() {
+        CreatedOrderResult created = assignedTo(9202L);
+        Order order = reload(created.id());
+
+        var page = searchOf(new SupportOrderSearchPort.Filter(created.id(), OrderStatus.LISTO_PARA_RETIRO,
+                order.getCreatedAt().minusMinutes(1), order.getCreatedAt().plusMinutes(1), order.getRestaurantId(),
+                IdConverter.toUuid(9202L), List.of(order.getClientId())), 0, 20);
+
+        assertEquals(1, page.totalElements());
+        assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(created.id(), OrderStatus.LISTO_PARA_RETIRO,
+                order.getCreatedAt().minusMinutes(1), order.getCreatedAt().plusMinutes(1), order.getRestaurantId(),
+                IdConverter.toUuid(9203L), List.of(order.getClientId())), 0, 20).totalElements());
     }
 
     // ------------------------------------------------------------------ administrador

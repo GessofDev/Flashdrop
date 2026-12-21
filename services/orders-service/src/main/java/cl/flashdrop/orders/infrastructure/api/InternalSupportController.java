@@ -1,7 +1,9 @@
 package cl.flashdrop.orders.infrastructure.api;
 
 import cl.flashdrop.orders.application.usecase.support.InternalSupportTicketsUseCase;
+import cl.flashdrop.orders.application.usecase.support.SearchSupportOrdersUseCase;
 import cl.flashdrop.orders.application.usecase.support.SupportOrderDetailUseCase;
+import cl.flashdrop.orders.infrastructure.api.dto.response.SupportOrderSearchResponse;
 import cl.flashdrop.orders.application.usecase.support.SupportReleaseOrderUseCase;
 import cl.flashdrop.orders.infrastructure.adapter.outbound.IdConverter;
 import cl.flashdrop.orders.infrastructure.api.dto.request.SupportReleaseRequest;
@@ -36,6 +38,7 @@ public class InternalSupportController {
     private final InternalSupportTicketsUseCase tickets;
     private final SupportOrderDetailUseCase orderDetail;
     private final SupportReleaseOrderUseCase releaseOrder;
+    private final SearchSupportOrdersUseCase searchOrders;
 
     @GetMapping("/tickets")
     public InternalSupportTicketResponse.SyncPage sync(
@@ -75,6 +78,21 @@ public class InternalSupportController {
                 request.resolutionSummary())));
     }
 
+    /** Buscador. {@code from} se incluye y {@code to} se excluye, ambos ISO-8601 con zona. */
+    @GetMapping("/orders")
+    public SupportOrderSearchResponse searchOrders(
+            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "restaurantId", required = false) Long restaurantId,
+            @RequestParam(value = "courierId", required = false) Long courierId,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        return SupportOrderSearchResponse.from(searchOrders.execute(new SearchSupportOrdersUseCase.Criteria(q, status,
+                parseZoned(from, "from"), parseZoned(to, "to"), restaurantId, courierId, page, size)));
+    }
+
     @GetMapping("/orders/{orderId}")
     public SupportOrderDetailResponse order(@PathVariable("orderId") String orderId) {
         return SupportOrderDetailResponse.from(orderDetail.execute(OrderIdResolver.resolve(orderId)));
@@ -94,6 +112,15 @@ public class InternalSupportController {
                 actor, idempotencyKey, request.reason());
         return new SupportReleaseResponse(IdConverter.toLong(result.order().getId()), request.courierId(),
                 result.order().getStatus().getValue(), result.alreadyReleased());
+    }
+
+    private static OffsetDateTime parseZoned(String raw, String field) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return OffsetDateTime.parse(raw.strip());
+        } catch (DateTimeParseException e) {
+            throw new TicketValidationException(field + " debe ser una fecha ISO-8601 con zona, por ejemplo 2026-12-10T12:00:00Z");
+        }
     }
 
     private static OffsetDateTime parseInstant(String raw) {

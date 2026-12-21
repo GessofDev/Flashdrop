@@ -7,6 +7,7 @@ import cl.flashdrop.orders.application.usecase.support.CreateSupportTicketUseCas
 import cl.flashdrop.orders.application.usecase.support.InternalSupportTicketsUseCase;
 import cl.flashdrop.orders.application.usecase.support.SupportOrderDetailUseCase;
 import cl.flashdrop.orders.application.usecase.support.SupportReleaseOrderUseCase;
+import cl.flashdrop.orders.application.usecase.support.SearchSupportOrdersUseCase;
 import cl.flashdrop.orders.application.usecase.support.UserSupportTicketsUseCase;
 import cl.flashdrop.orders.infrastructure.api.CurrentUserResolver;
 import cl.flashdrop.orders.infrastructure.api.InternalSupportController;
@@ -92,6 +93,8 @@ class RequestIdSecurityIntegrationTest {
     private SupportOrderDetailUseCase orderDetail;
     @MockBean
     private SupportReleaseOrderUseCase releaseOrder;
+    @MockBean
+    private SearchSupportOrdersUseCase searchOrders;
 
     private final CapturingAppender appender = new CapturingAppender();
     private final Logger apiKeyLogger = (Logger) LoggerFactory.getLogger(InternalApiKeyFilter.class);

@@ -4,6 +4,7 @@ import cl.flashdrop.orders.application.usecase.support.CreateSupportTicketUseCas
 import cl.flashdrop.orders.application.usecase.support.InternalSupportTicketsUseCase;
 import cl.flashdrop.orders.application.usecase.support.SupportOrderDetailUseCase;
 import cl.flashdrop.orders.application.usecase.support.SupportReleaseOrderUseCase;
+import cl.flashdrop.orders.application.usecase.support.SearchSupportOrdersUseCase;
 import cl.flashdrop.orders.application.usecase.support.TicketView;
 import cl.flashdrop.orders.application.usecase.support.UserSupportTicketsUseCase;
 import cl.flashdrop.orders.domain.exception.TicketConflictException;
@@ -44,6 +45,7 @@ class SupportTicketControllersTest {
     private final InternalSupportTicketsUseCase internal = mock(InternalSupportTicketsUseCase.class);
     private final SupportOrderDetailUseCase orderDetail = mock(SupportOrderDetailUseCase.class);
     private final SupportReleaseOrderUseCase releaseOrder = mock(SupportReleaseOrderUseCase.class);
+    private final SearchSupportOrdersUseCase searchOrders = mock(SearchSupportOrdersUseCase.class);
     private final CurrentUserResolver currentUser = mock(CurrentUserResolver.class);
     private MockMvc mvc;
     private SupportTicket ticket;
@@ -53,7 +55,7 @@ class SupportTicketControllersTest {
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(
                         new SupportTicketController(create, user, currentUser),
-                        new InternalSupportController(internal, orderDetail, releaseOrder))
+                        new InternalSupportController(internal, orderDetail, releaseOrder, searchOrders))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
         when(currentUser.requireCurrentUserId()).thenReturn(USER);

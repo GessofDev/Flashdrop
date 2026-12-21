@@ -13,8 +13,12 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -62,6 +66,28 @@ public class JpaClientAdapter implements ClientPort {
         return clientRepository.findById(IdConverter.toLong(clientId))
                 .map(ClientEntity::getUserId)
                 .map(IdConverter::toUuid);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, UUID> findUserIdsByClientIds(Collection<UUID> clientIds) {
+        if (clientIds == null || clientIds.isEmpty()) {
+            return Map.of();
+        }
+        return clientRepository.findAllById(clientIds.stream().map(IdConverter::toLong).toList()).stream()
+                .filter(client -> client.getUserId() != null)
+                .collect(Collectors.toMap(client -> IdConverter.toUuid(client.getId()),
+                        client -> IdConverter.toUuid(client.getUserId())));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UUID> findClientIdsByUserIds(Collection<UUID> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return List.of();
+        }
+        return clientRepository.findByUserIdIn(userIds.stream().map(IdConverter::toLong).toList()).stream()
+                .map(client -> IdConverter.toUuid(client.getId())).toList();
     }
 
     @Override

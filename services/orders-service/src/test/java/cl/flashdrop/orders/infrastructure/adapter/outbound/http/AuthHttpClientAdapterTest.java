@@ -118,6 +118,51 @@ class AuthHttpClientAdapterTest {
         assertTrue(ex.getMessage().contains("Auth no disponible"));
     }
 
+    @Test
+    void findUsersByIds_pideTodosEnUnaLlamada_yOmiteLosQueNoExisten() {
+        wireMock.stubFor(com.github.tomakehurst.wiremock.client.WireMock.get(
+                        com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo("/api/internal/users"))
+                .withQueryParam("ids", com.github.tomakehurst.wiremock.client.WireMock.equalTo("7,8,9"))
+                .willReturn(com.github.tomakehurst.wiremock.client.WireMock.okJson(
+                        "[{\"id\":7,\"name\":\"Ana\",\"lastName\":\"Pérez\",\"email\":\"a@x.cl\",\"phone\":\"+56\"},"
+                                + "{\"id\":9,\"name\":\"Luis\",\"lastName\":null,\"email\":null,\"phone\":null}]")));
+
+        var found = adapter.findUsersByIds(java.util.List.of(toUuid(7), toUuid(8), toUuid(9), toUuid(7)));
+
+        assertEquals(2, found.size());
+        assertEquals("Ana", found.get(toUuid(7)).getFirstName());
+        assertEquals("Pérez", found.get(toUuid(7)).getLastName());
+        assertNull(found.get(toUuid(8)));
+        assertEquals("Luis", found.get(toUuid(9)).getFullName());
+        wireMock.verify(1, com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(
+                com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo("/api/internal/users")));
+        assertTrue(adapter.findUsersByIds(java.util.List.of()).isEmpty());
+    }
+
+    @Test
+    void searchUserIdsByName_usaElRolYElLimite_yDevuelveSoloLosIds() {
+        wireMock.stubFor(com.github.tomakehurst.wiremock.client.WireMock.get(
+                        com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo("/api/internal/users/search"))
+                .withQueryParam("q", com.github.tomakehurst.wiremock.client.WireMock.equalTo("Ana María"))
+                .withQueryParam("role", com.github.tomakehurst.wiremock.client.WireMock.equalTo("Cliente"))
+                .withQueryParam("limit", com.github.tomakehurst.wiremock.client.WireMock.equalTo("50"))
+                .willReturn(com.github.tomakehurst.wiremock.client.WireMock.okJson(
+                        "[{\"id\":7,\"name\":\"Ana\",\"lastName\":\"Pérez\"},{\"id\":8,\"name\":\"Ana\",\"lastName\":\"Soto\"}]")));
+
+        assertEquals(java.util.List.of(toUuid(7), toUuid(8)), adapter.searchUserIdsByName("Ana María", "Cliente", 50));
+    }
+
+    @Test
+    void searchUserIdsByName_authConError_lanzaYNoDevuelveUnaListaVacia() {
+        wireMock.stubFor(com.github.tomakehurst.wiremock.client.WireMock.get(
+                        com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo("/api/internal/users/search"))
+                .willReturn(com.github.tomakehurst.wiremock.client.WireMock.serverError()));
+
+        var ex = assertThrows(cl.flashdrop.orders.infrastructure.exception.ExternalServiceException.class,
+                () -> adapter.searchUserIdsByName("Ana", "Cliente", 50));
+        assertTrue(ex.getStatus().is5xxServerError());
+    }
+
     private static UUID toUuid(long id) {
         return new UUID(0L, id);
     }
