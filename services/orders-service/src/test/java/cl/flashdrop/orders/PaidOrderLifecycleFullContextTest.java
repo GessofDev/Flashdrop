@@ -115,6 +115,7 @@ class PaidOrderLifecycleFullContextTest {
     @Autowired private DeliveryOperationRepositoryPort deliveryOperations;
     @Autowired private SupportOrderSearchPort supportSearch;
     @Autowired private ClientPort clientPort;
+    @Autowired private cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase supportMetrics;
     @Autowired private org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired private PaymentRepositoryPort payments;
     @Autowired private AdminDeliveryTariffController adminTariff;
@@ -770,6 +771,79 @@ class PaidOrderLifecycleFullContextTest {
         assertEquals(0, searchOf(new SupportOrderSearchPort.Filter(created.id(), OrderStatus.LISTO_PARA_RETIRO,
                 order.getCreatedAt().minusMinutes(1), order.getCreatedAt().plusMinutes(1), order.getRestaurantId(),
                 IdConverter.toUuid(9203L), List.of(order.getClientId())), 0, 20).totalElements());
+    }
+
+    // ------------------------------------------------------------------ metricas de soporte
+
+    private void inTx(Runnable action) {
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx -> action.run());
+    }
+
+    private CreatedOrderResult paidAndRejected(cl.flashdrop.orders.domain.model.CancellationReason reason) {
+        CreatedOrderResult created = createAndPay();
+        orders.updateStatus(created.id(), OrderStatus.RECHAZADO);
+        if (reason != null) {
+            inTx(() -> orders.recordRejectionReason(created.id(), reason, null, OffsetDateTime.now()));
+        }
+        return created;
+    }
+
+    @Test
+    void metricas_cuentanSoloPedidosPagados_yClasificanRechazosYCancelaciones() throws Exception {
+        // Cada prueba comparte la base: el periodo [antes, despues) deja fuera los pedidos de las demas.
+        OffsetDateTime before = OffsetDateTime.now().minusNanos(1_000);
+
+        CreatedOrderResult delivered = createAndPay();
+        orders.updateStatus(delivered.id(), OrderStatus.ENTREGADO);
+        paidAndRejected(null);                                                     // rechazo sin motivo
+        paidAndRejected(cl.flashdrop.orders.domain.model.CancellationReason.SIN_STOCK);
+        paidAndRejected(cl.flashdrop.orders.domain.model.CancellationReason.SIN_STOCK);
+        CreatedOrderResult cancelledAfterPaying = createAndPay();                  // cancelado tras pagar, sin motivo
+        orders.updateStatus(cancelledAfterPaying.id(), OrderStatus.CANCELADO);
+        CreatedOrderResult noStore = createAndPay();                               // la tienda no respondio
+        inTx(() -> assertTrue(orders.cancelStoreTimeout(noStore.id(), OrderStatus.NUEVO_PEDIDO,
+                cl.flashdrop.orders.domain.model.CancellationReason.NO_STORE_RESPONSE, OffsetDateTime.now())));
+
+        // Nunca se pagaron: no cuentan.
+        CreatedOrderResult cancelledBeforePaying = createOrder.execute(command("m-cancelled-unpaid").build());
+        orders.updateStatus(cancelledBeforePaying.id(), OrderStatus.CANCELADO);
+        CreatedOrderResult expired = createOrder.execute(command("m-expired").build());
+        orders.updateStatus(expired.id(), OrderStatus.CANCELADO);
+        inTx(() -> orders.recordCancellationReason(expired.id(),
+                cl.flashdrop.orders.domain.model.CancellationReason.PAGO_VENCIDO, null, OffsetDateTime.now()));
+        createOrder.execute(command("m-pending").build());
+
+        OffsetDateTime after = OffsetDateTime.now().plusSeconds(1);
+        var m = supportMetrics.execute(7, before, after);
+
+        assertEquals(6, m.totalOrders(), "entregado + 3 rechazados + cancelado tras pagar + sin respuesta del comercio");
+        assertEquals(3, m.rejectedOrders());
+        assertEquals(2, m.cancelledOrders());
+        assertEquals(new java.math.BigDecimal("0.5000"), m.rejectionRate());
+        assertEquals(List.of(new cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase.ReasonCount("SIN_STOCK", 2),
+                        new cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase.ReasonCount("SIN_MOTIVO", 1)),
+                m.rejectionReasons());
+        assertEquals(List.of(new cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase.ReasonCount("NO_STORE_RESPONSE", 1),
+                        new cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase.ReasonCount("SIN_MOTIVO", 1)),
+                m.cancelReasons());
+    }
+
+    @Test
+    void metricas_comercioSinPedidos_devuelveCeros_yLosLimitesDeFechaSonDesdeIncluidoYHastaExcluido() {
+        var empty = supportMetrics.execute(987654, null, null);
+        assertEquals(0, empty.totalOrders());
+        assertEquals(0, java.math.BigDecimal.ZERO.compareTo(empty.rejectionRate()));
+
+        CreatedOrderResult created = createAndPay();
+        OffsetDateTime at = reload(created.id()).getCreatedAt();
+        // Otras pruebas dejan pedidos en la base: se compara el mismo periodo con y sin el pedido de este instante.
+        OffsetDateTime wide = at.minusDays(1);
+        OffsetDateTime end = at.plusSeconds(5);
+        OffsetDateTime justAfter = at.plusNanos(1_000);
+        assertEquals(1, supportMetrics.execute(7, wide, justAfter).totalOrders()
+                - supportMetrics.execute(7, wide, at).totalOrders(), "to se excluye");
+        assertEquals(1, supportMetrics.execute(7, at, end).totalOrders()
+                - supportMetrics.execute(7, justAfter, end).totalOrders(), "from se incluye");
     }
 
     // ------------------------------------------------------------------ administrador

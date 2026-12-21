@@ -1,6 +1,7 @@
 package cl.flashdrop.orders.infrastructure.api;
 
 import cl.flashdrop.orders.application.usecase.support.InternalSupportTicketsUseCase;
+import cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase;
 import cl.flashdrop.orders.application.usecase.support.SearchSupportOrdersUseCase;
 import cl.flashdrop.orders.application.usecase.support.SupportOrderDetailUseCase;
 import cl.flashdrop.orders.infrastructure.api.dto.response.SupportOrderSearchResponse;
@@ -39,6 +40,7 @@ public class InternalSupportController {
     private final SupportOrderDetailUseCase orderDetail;
     private final SupportReleaseOrderUseCase releaseOrder;
     private final SearchSupportOrdersUseCase searchOrders;
+    private final GetSupportRestaurantMetricsUseCase restaurantMetrics;
 
     @GetMapping("/tickets")
     public InternalSupportTicketResponse.SyncPage sync(
@@ -91,6 +93,18 @@ public class InternalSupportController {
             @RequestParam(value = "size", defaultValue = "20") int size) {
         return SupportOrderSearchResponse.from(searchOrders.execute(new SearchSupportOrdersUseCase.Criteria(q, status,
                 parseZoned(from, "from"), parseZoned(to, "to"), restaurantId, courierId, page, size)));
+    }
+
+    /**
+     * Metricas de un comercio. Sin fechas, los ultimos 30 dias. Un comercio sin pedidos devuelve ceros: orders no
+     * sabe que comercios existen, asi que no responde 404.
+     */
+    @GetMapping("/restaurants/{restaurantId}/metrics")
+    public GetSupportRestaurantMetricsUseCase.Metrics restaurantMetrics(
+            @PathVariable("restaurantId") Long restaurantId,
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to) {
+        return restaurantMetrics.execute(restaurantId, parseZoned(from, "from"), parseZoned(to, "to"));
     }
 
     @GetMapping("/orders/{orderId}")

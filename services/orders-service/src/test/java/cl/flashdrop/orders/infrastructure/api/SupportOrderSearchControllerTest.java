@@ -39,7 +39,8 @@ class SupportOrderSearchControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new InternalSupportController(mock(InternalSupportTicketsUseCase.class),
-                        mock(SupportOrderDetailUseCase.class), mock(SupportReleaseOrderUseCase.class), search))
+                        mock(SupportOrderDetailUseCase.class), mock(SupportReleaseOrderUseCase.class), search,
+                        mock(cl.flashdrop.orders.application.usecase.support.GetSupportRestaurantMetricsUseCase.class)))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
