@@ -5,9 +5,9 @@ con FK, identificador unico de idempotencia, accion, ejecutivo, fecha, motivo
 y duracion. Solo toca la base de catalog.
 
 SupportRestaurantUseCase abre una transaccion. En PostgreSQL, primero bloquea
-la operacion mediante un advisory lock transaccional derivado del UUID;
+la operacion mediante un advisory lock transaccional derivado de la clave;
 despues bloquea la fila del comercio. Esto serializa reintentos entre replicas
-y dos acciones simultaneas sobre el mismo local. La clave UUID unica de la
+y dos acciones simultaneas sobre el mismo local. La clave unica de la
 bitacora respalda la deduplicacion; reutilizar una clave en otra solicitud no
 autoriza esa solicitud.
 

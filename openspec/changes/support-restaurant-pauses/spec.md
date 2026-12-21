@@ -11,19 +11,21 @@
 - POST /{id}/resume: body reason. El motivo de reanudacion es propio, no una
   copia del motivo que origino la pausa.
 - Ambas escrituras exigen X-Internal-Api-Key, X-Support-Actor (correo del
-  ejecutivo) e Idempotency-Key UUID. Motivo obligatorio de 10 a 500 caracteres,
+  ejecutivo) e Idempotency-Key de 1 a 128 caracteres. Motivo obligatorio de 10 a 500 caracteres,
   sin HTML ni controles. Devuelven la ficha actualizada.
 - Un reintento de una operacion exitosa con la misma clave y contenido no
   vuelve a ejecutarla: responde con la ficha actual, sin extender la pausa
   ni reanudar una pausa posterior. Cambiar contenido, actor, entidad o accion
-  reutilizando esa clave devuelve 409.
+  reutilizando esa clave devuelve 409, aunque el comercio solicitado no exista
+  (en ese caso currentState es null).
 - Un estado incompatible devuelve 409 con status, error, message y currentState.
   Errores de validacion 400; clave interna invalida 403; ID inexistente 404.
 
 ## Tiempo y estado
 
-Fechas ISO locales del catalog: catalog.store-timezone (America/Santiago por
-defecto), igual que su horario existente. INDEFINITE tiene pausedUntil null
+Fechas ISO-8601 con zona en las respuestas. Se calculan y guardan en la hora
+local del catalog (catalog.store-timezone, America/Santiago por defecto),
+igual que su horario existente. INDEFINITE tiene pausedUntil null
 y pauseReason no nulo; sin pausa ambos son null. Una pausa finita vence al
 alcanzar su limite, sin scheduler ni escrituras de limpieza. El historial se
 conserva; la respuesta del dueno oculta metadatos de una pausa ya vencida.

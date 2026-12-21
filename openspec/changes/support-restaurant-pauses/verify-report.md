@@ -1,5 +1,14 @@
 # Resultado de la verificacion local
 
+## Correcciones de la revision (21 de diciembre de 2026)
+
+Con Docker activo, la suite completa de catalog paso 257 casos, 0 omitidos y
+0 fallos, incluidas las 4 pruebas de SupportRestaurantPersistenceIT sobre
+PostgreSQL 16 con la migracion V16. En Flutter pasaron 387 pruebas y
+flutter analyze no reporto incidencias. El gateway no cambio y no se repitio.
+
+Lo que sigue es la verificacion original, previa a estas correcciones.
+
 Base backend main 143abc6. App base main beee137 (1.0.64).
 
 | Comprobacion | Resultado |

@@ -3,7 +3,6 @@ package com.flashdrop.catalog.infrastructure.adapter.outbound.persistence.jpa;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import jakarta.persistence.EntityManager;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.PageRequest;
@@ -44,10 +43,10 @@ public class JpaSupportRestaurantRepositoryAdapter implements SupportRestaurantR
     }
 
     @Override
-    public Optional<RestaurantPauseEvent> findOperationForUpdate(UUID key) {
+    public Optional<RestaurantPauseEvent> findOperationForUpdate(String key) {
         // Serialize retries across JVMs, including reuse against a different restaurant.
-        jdbc.query("select pg_advisory_xact_lock(?)", (org.springframework.jdbc.core.RowCallbackHandler) row -> { },
-                key.getMostSignificantBits() ^ key.getLeastSignificantBits());
+        jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", (org.springframework.jdbc.core.RowCallbackHandler) row -> { },
+                key);
         return jdbc.query("select * from restaurant_pause_events where idempotency_key = ?",
                 (row, index) -> event(row), key).stream().findFirst();
     }
@@ -80,6 +79,6 @@ public class JpaSupportRestaurantRepositoryAdapter implements SupportRestaurantR
                 row.getString("action"), row.getString("actor"), row.getObject("occurred_at", LocalDateTime.class),
                 row.getString("reason"), row.getString("duration") == null ? null
                         : RestaurantPauseDuration.valueOf(row.getString("duration")),
-                row.getObject("paused_until", LocalDateTime.class), row.getObject("idempotency_key", UUID.class));
+                row.getObject("paused_until", LocalDateTime.class), row.getString("idempotency_key"));
     }
 }

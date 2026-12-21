@@ -31,7 +31,8 @@ public class RestExceptionHandler {
     public ResponseEntity<RestaurantPauseConflictResponse> handlePauseConflict(RestaurantPauseConflictException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new RestaurantPauseConflictResponse(
                 409, "RESTAURANT_PAUSE_CONFLICT", exception.getMessage(),
-                SupportRestaurantSummary.fromDomain(exception.getRestaurant(), exception.getMoment())));
+                exception.getRestaurant() == null ? null
+                        : SupportRestaurantSummary.fromDomain(exception.getRestaurant(), exception.getMoment())));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

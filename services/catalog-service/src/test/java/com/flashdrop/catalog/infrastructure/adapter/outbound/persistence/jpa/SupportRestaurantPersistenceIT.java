@@ -50,7 +50,7 @@ class SupportRestaurantPersistenceIT {
     @Test
     void pause_migrationPersistenceAndOwnerUpdates_preserveIndependentState() {
         jdbc.update("insert into restaurant (id, name, address) values (9001, 'Pause QA', 'Calle QA')");
-        UUID key = UUID.randomUUID();
+        String key = "k".repeat(128);
         support.pause(9001L, "Incidente de operacion QA", RestaurantPauseDuration.ONE_HOUR, "agent@example.test", key);
         support.pause(9001L, "Incidente de operacion QA", RestaurantPauseDuration.ONE_HOUR, "agent@example.test", key);
         entityManager.clear();
@@ -66,14 +66,30 @@ class SupportRestaurantPersistenceIT {
     @Test
     void resume_restoresOnlySupportColumnsAndPreservesHistory() {
         jdbc.update("insert into restaurant (id, name, accepting_orders) values (9002, 'Pause QA', false)");
-        support.pause(9002L, "Incidente de operacion QA", RestaurantPauseDuration.INDEFINITE, "agent@example.test", UUID.randomUUID());
+        support.pause(9002L, "Incidente de operacion QA", RestaurantPauseDuration.INDEFINITE, "agent@example.test", UUID.randomUUID().toString());
         entityManager.clear();
-        support.resume(9002L, "Operacion normal restablecida", "agent@example.test", UUID.randomUUID());
+        support.resume(9002L, "Operacion normal restablecida", "agent@example.test", UUID.randomUUID().toString());
         entityManager.clear();
         var store = restaurants.findById(9002L).orElseThrow();
         assertThat(store.getPauseReason()).isNull();
         assertThat(store.isAcceptingOrders()).isFalse();
         assertThat(support.history(9002L)).hasSize(2);
+    }
+
+    @Test
+    void pauseEvent_deadlineNotMatchingDuration_isRejectedByConstraint() {
+        jdbc.update("insert into restaurant (id, name) values (9004, 'Constraint QA')");
+        String insert = "insert into restaurant_pause_events (restaurant_id, action, actor, occurred_at, reason,"
+                + " duration, paused_until, idempotency_key) values (9004, 'PAUSE', 'agent@example.test', now(),"
+                + " 'Incidente de operacion QA', ?, ?::timestamp, ?)";
+        jdbc.update(insert, "INDEFINITE", null, "valid-indefinite");
+        jdbc.update(insert, "ONE_HOUR", "2026-11-02 13:00:00", "valid-hour");
+        jdbc.execute("savepoint before_invalid");
+        for (String[] row : new String[][] {{"INDEFINITE", "2026-11-02 13:00:00"}, {"ONE_HOUR", null}, {"UNTIL_CLOSE", null}, {null, null}}) {
+            assertThatThrownBy(() -> jdbc.update(insert, row[0], row[1], "invalid"))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            jdbc.execute("rollback to savepoint before_invalid");
+        }
     }
 
     @Test
@@ -83,7 +99,7 @@ class SupportRestaurantPersistenceIT {
         jdbc.execute("alter table restaurant_pause_events add constraint qa_reject_actor check (actor <> 'fail@example.test')");
         try {
             assertThatThrownBy(() -> support.pause(9003L, "Incidente de operacion QA",
-                    RestaurantPauseDuration.ONE_HOUR, "fail@example.test", UUID.randomUUID()))
+                    RestaurantPauseDuration.ONE_HOUR, "fail@example.test", UUID.randomUUID().toString()))
                     .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
             assertThat(jdbc.queryForObject("select pause_reason from restaurant where id = 9003", String.class)).isNull();
             assertThat(jdbc.queryForObject("select count(*) from restaurant_pause_events where restaurant_id = 9003", Long.class)).isZero();

@@ -54,7 +54,10 @@ class InternalSupportRestaurantControllerIT {
                         .header("X-Support-Actor", "agent@example.test").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reason\":\"Incidente de operacion QA\",\"duration\":\"ONE_HOUR\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSADO"))
+                .andExpect(jsonPath("$.pausedUntil").value("2026-11-02T13:00:00-03:00"))
                 .andExpect(jsonPath("$.pauseHistory", hasSize(1)))
+                .andExpect(jsonPath("$.pauseHistory[0].occurredAt").value("2026-11-02T12:00:00-03:00"))
+                .andExpect(jsonPath("$.pauseHistory[0].pausedUntil").value("2026-11-02T13:00:00-03:00"))
                 .andExpect(jsonPath("$.pauseHistory[0].actor").value("agent@example.test"))
                 .andExpect(jsonPath("$.userId").doesNotExist()).andExpect(jsonPath("$.merchantId").doesNotExist());
         mvc.perform(get("/api/internal/restaurants/1").header("X-Internal-Api-Key", "dev-key"))
@@ -66,7 +69,7 @@ class InternalSupportRestaurantControllerIT {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"acceptingOrders\":true}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.open").value(false))
                 .andExpect(jsonPath("$.acceptingOrders").value(true))
-                .andExpect(jsonPath("$.pausedUntil").value("2026-11-02T13:00:00"))
+                .andExpect(jsonPath("$.pausedUntil").value("2026-11-02T13:00:00-03:00"))
                 .andExpect(jsonPath("$.pauseReason").value("Incidente de operacion QA"))
                 .andExpect(jsonPath("$.pauseHistory").doesNotExist()).andExpect(jsonPath("$.actor").doesNotExist());
         when(clock.instant()).thenReturn(Instant.parse("2026-11-02T16:00:00Z"));
@@ -113,7 +116,11 @@ class InternalSupportRestaurantControllerIT {
         mvc.perform(post(ROOT + "/1/pause").header("X-Internal-Api-Key", "dev-key")
                         .header("X-Support-Actor", "agent@example.test").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
-        String key = UUID.randomUUID().toString();
+        mvc.perform(post(ROOT + "/1/pause").header("X-Internal-Api-Key", "dev-key")
+                        .header("X-Support-Actor", "agent@example.test").header("Idempotency-Key", "k".repeat(129))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        String key = "portal-pause-1";
         for (int i = 0; i < 2; i++) {
             mvc.perform(post(ROOT + "/1/pause").header("X-Internal-Api-Key", "dev-key")
                             .header("X-Support-Actor", "agent@example.test").header("Idempotency-Key", key)
@@ -124,5 +131,10 @@ class InternalSupportRestaurantControllerIT {
                         .header("X-Support-Actor", "agent@example.test").header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Operacion normal restablecida\"}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.currentState.status").value("PAUSADO"));
+        mvc.perform(post(ROOT + "/999/pause").header("X-Internal-Api-Key", "dev-key")
+                        .header("X-Support-Actor", "agent@example.test").header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("RESTAURANT_PAUSE_CONFLICT"))
+                .andExpect(jsonPath("$.currentState").isEmpty());
     }
 }

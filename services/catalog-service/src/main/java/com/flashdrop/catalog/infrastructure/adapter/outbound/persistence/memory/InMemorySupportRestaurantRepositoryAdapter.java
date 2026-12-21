@@ -6,7 +6,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
 import com.flashdrop.catalog.application.port.outbound.SupportRestaurantRepositoryPort;
@@ -37,7 +36,7 @@ public class InMemorySupportRestaurantRepositoryAdapter implements SupportRestau
     public Optional<Restaurant> findForUpdate(Long id) { return restaurants.findById(id); }
 
     @Override
-    public synchronized Optional<RestaurantPauseEvent> findOperationForUpdate(UUID key) {
+    public synchronized Optional<RestaurantPauseEvent> findOperationForUpdate(String key) {
         return events.stream().filter(e -> e.idempotencyKey().equals(key)).findFirst();
     }
 

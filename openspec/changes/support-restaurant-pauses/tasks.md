@@ -9,7 +9,7 @@
 - [x] Pruebas HTTP con clave invalida/ausente, JWT solo y proteccion del dueno.
 - [x] Gateway: comprobacion del YAML real, sin publicar rutas internas.
 - [x] OpenAPI actualizado y referencias locales verificadas.
-- [ ] Ejecutar SupportRestaurantPersistenceIT con PostgreSQL/Testcontainers.
+- [x] Ejecutar SupportRestaurantPersistenceIT con PostgreSQL/Testcontainers.
 - [ ] Repetir QA de extremo a extremo con portal, backend desplegado y telefono.
 - [ ] Revision, PR y despliegue coordinados con el equipo.
 

@@ -16,9 +16,11 @@ create table public.restaurant_pause_events (
     reason varchar(500) not null,
     duration varchar(20),
     paused_until timestamp(6),
-    idempotency_key uuid not null unique,
+    idempotency_key varchar(128) not null unique,
     constraint ck_restaurant_pause_event check (
-        (action = 'PAUSE' and duration is not null and duration in ('ONE_HOUR', 'UNTIL_CLOSE', 'INDEFINITE'))
+        (action = 'PAUSE' and duration is not null and (
+            (duration = 'INDEFINITE' and paused_until is null)
+            or (duration in ('ONE_HOUR', 'UNTIL_CLOSE') and paused_until is not null)))
         or (action = 'RESUME' and duration is null and paused_until is null)
     )
 );

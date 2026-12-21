@@ -137,7 +137,9 @@ public class MyStoreRestaurantController {
         LocalDateTime now = LocalDateTime.now(clock);
         boolean paused = restaurant.isPausedAt(now);
         return new OwnerRestaurantResponse(RestaurantResponse.fromDomain(restaurant, now, rating, merchantName),
-                paused ? restaurant.getPausedUntil() : null, paused ? restaurant.getPauseReason() : null);
+                paused && restaurant.getPausedUntil() != null
+                        ? restaurant.getPausedUntil().atZone(clock.getZone()).toOffsetDateTime() : null,
+                paused ? restaurant.getPauseReason() : null);
     }
 
     private Long userId(Jwt jwt) {

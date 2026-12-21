@@ -818,7 +818,7 @@ components:
       in: header
       name: Idempotency-Key
       required: true
-      schema: {type: string, format: uuid}
+      schema: {type: string, minLength: 1, maxLength: 128}
   securitySchemes:
     internalApiKey:
       type: apiKey
@@ -834,7 +834,7 @@ components:
         - {$ref: '#/components/schemas/RestaurantResponse'}
         - type: object
           properties:
-            pausedUntil: {type: string, nullable: true, description: Fecha ISO local del catalog (America/Santiago por defecto); null si indefinida o sin pausa}
+            pausedUntil: {type: string, format: date-time, nullable: true, description: Fecha ISO-8601 con zona; null si indefinida o sin pausa}
             pauseReason: {type: string, nullable: true, description: Solo durante una pausa vigente; null al vencer o reanudar}
     SupportRestaurantSummary:
       type: object
@@ -844,7 +844,7 @@ components:
         name: {type: string}
         address: {type: string, nullable: true}
         status: {type: string, enum: [ABIERTO, CERRADO, PAUSADO]}
-        pausedUntil: {type: string, nullable: true, description: Fecha ISO local del catalog; null si indefinida o sin pausa}
+        pausedUntil: {type: string, format: date-time, nullable: true, description: Fecha ISO-8601 con zona; null si indefinida o sin pausa}
         pauseReason: {type: string, nullable: true}
     SupportRestaurantPage:
       type: object
@@ -871,18 +871,22 @@ components:
         restaurantId: {type: integer, format: int64}
         action: {type: string, enum: [PAUSE, RESUME]}
         actor: {type: string, description: Ejecutivo de soporte; solo API interna}
-        occurredAt: {type: string, description: Fecha ISO local del catalog}
+        occurredAt: {type: string, format: date-time, description: Fecha ISO-8601 con zona}
         reason: {type: string}
         duration: {type: string, nullable: true, enum: [ONE_HOUR, UNTIL_CLOSE, INDEFINITE]}
-        pausedUntil: {type: string, nullable: true}
-        idempotencyKey: {type: string, format: uuid}
+        pausedUntil: {type: string, format: date-time, nullable: true}
+        idempotencyKey: {type: string, maxLength: 128}
     RestaurantPauseConflict:
       type: object
       properties:
         status: {type: integer, example: 409}
         error: {type: string, example: RESTAURANT_PAUSE_CONFLICT}
         message: {type: string}
-        currentState: {$ref: '#/components/schemas/SupportRestaurantSummary'}
+        currentState:
+          nullable: true
+          description: Null si la clave ya se uso y el comercio solicitado no existe
+          allOf:
+            - {$ref: '#/components/schemas/SupportRestaurantSummary'}
     CreateProductRequest:
       type: object
       required: [categoryId, restaurantId, name, price]
