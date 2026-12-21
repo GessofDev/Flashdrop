@@ -71,4 +71,10 @@ public class OrderDeliveryOperationEntity {
 
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    @Column(name = "actor_email", length = 254)
+    private String actorEmail;
+
+    @Column(name = "idempotency_key", length = 128)
+    private String idempotencyKey;
 }

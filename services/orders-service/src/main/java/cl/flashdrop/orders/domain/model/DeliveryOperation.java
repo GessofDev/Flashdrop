@@ -19,7 +19,9 @@ public record DeliveryOperation(
         String correlationId,
         String failureCode,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        String actorEmail,
+        String idempotencyKey
 ) {
 
     public static DeliveryOperation pending(
@@ -62,7 +64,9 @@ public record DeliveryOperation(
                 correlationId,
                 null,
                 createdAt,
-                createdAt
+                createdAt,
+                null,
+                null
         );
     }
 
@@ -86,7 +90,9 @@ public record DeliveryOperation(
                 this.correlationId,
                 null,
                 this.createdAt,
-                updatedAt
+                updatedAt,
+                this.actorEmail,
+                this.idempotencyKey
         );
     }
 
@@ -110,8 +116,43 @@ public record DeliveryOperation(
                 this.correlationId,
                 failureCode,
                 this.createdAt,
-                updatedAt
+                updatedAt,
+                this.actorEmail,
+                this.idempotencyKey
         );
+    }
+
+    /**
+     * Liberacion pedida por soporte: el actor es un correo, no un usuario, asi que {@code actorUserId} es el valor
+     * que orders ya usa para "sin usuario" (0). La clave de idempotencia es unica por pedido.
+     */
+    public static DeliveryOperation pendingBySupport(
+            UUID orderId,
+            UUID actorUserId,
+            String actorEmail,
+            String idempotencyKey,
+            String reason,
+            UUID previousDeliveryId,
+            OrderStatus previousStatus,
+            String correlationId,
+            OffsetDateTime createdAt
+    ) {
+        DeliveryOperation base = pending(orderId, DeliveryOperationType.RELEASE, actorUserId, Role.SOPORTE, reason,
+                null, previousDeliveryId, previousStatus, correlationId, createdAt);
+        return new DeliveryOperation(null, base.orderId, base.operationType, base.state, base.actorUserId,
+                base.actorRole, base.reason, null, base.previousDeliveryId, null, base.previousStatus, null,
+                base.correlationId, null, createdAt, createdAt, actorEmail, idempotencyKey);
+    }
+
+    /** Un reintento de soporte con la misma clave vuelve a dejar pendiente una operacion que habia fallado. */
+    public DeliveryOperation reopen(OffsetDateTime updatedAt) {
+        if (this.state != DeliveryOperationState.FAILED) {
+            throw new IllegalStateException("Solo se puede reabrir una operacion fallida: " + this.state);
+        }
+        return new DeliveryOperation(this.id, this.orderId, this.operationType, DeliveryOperationState.PENDING,
+                this.actorUserId, this.actorRole, this.reason, this.targetStatus, this.previousDeliveryId, null,
+                this.previousStatus, null, this.correlationId, null, this.createdAt, updatedAt, this.actorEmail,
+                this.idempotencyKey);
     }
 
     public DeliveryOperation withId(Long id) {
@@ -131,7 +172,9 @@ public record DeliveryOperation(
                 this.correlationId,
                 this.failureCode,
                 this.createdAt,
-                this.updatedAt
+                this.updatedAt,
+                this.actorEmail,
+                this.idempotencyKey
         );
     }
 }

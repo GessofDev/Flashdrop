@@ -43,7 +43,7 @@ public record SupportOrderDetailResponse(
     public record Line(Long productId, String name, int quantity, BigDecimal unitPrice, BigDecimal lineTotal) {
     }
 
-    public record Event(Long id, String type, String state, String actorRole, String reason,
+    public record Event(Long id, String type, String state, String actorRole, String actorEmail, String reason,
                         String previousStatus, String resultingStatus, OffsetDateTime createdAt) {
     }
 
@@ -94,7 +94,7 @@ public record SupportOrderDetailResponse(
 
     private static Event event(DeliveryOperation op) {
         return new Event(op.id(), op.operationType().name(), op.state().name(),
-                op.actorRole() == null ? null : op.actorRole().name(), op.reason(),
+                op.actorRole() == null ? null : op.actorRole().name(), op.actorEmail(), op.reason(),
                 op.previousStatus() == null ? null : op.previousStatus().getValue(),
                 op.resultingStatus() == null ? null : op.resultingStatus().getValue(), op.createdAt());
     }

@@ -2,6 +2,10 @@ package cl.flashdrop.orders.infrastructure.api;
 
 import cl.flashdrop.orders.application.usecase.support.InternalSupportTicketsUseCase;
 import cl.flashdrop.orders.application.usecase.support.SupportOrderDetailUseCase;
+import cl.flashdrop.orders.application.usecase.support.SupportReleaseOrderUseCase;
+import cl.flashdrop.orders.infrastructure.adapter.outbound.IdConverter;
+import cl.flashdrop.orders.infrastructure.api.dto.request.SupportReleaseRequest;
+import cl.flashdrop.orders.infrastructure.api.dto.response.SupportReleaseResponse;
 import cl.flashdrop.orders.domain.exception.TicketValidationException;
 import cl.flashdrop.orders.domain.model.support.TicketPriority;
 import cl.flashdrop.orders.domain.model.support.TicketStatus;
@@ -31,6 +35,7 @@ public class InternalSupportController {
 
     private final InternalSupportTicketsUseCase tickets;
     private final SupportOrderDetailUseCase orderDetail;
+    private final SupportReleaseOrderUseCase releaseOrder;
 
     @GetMapping("/tickets")
     public InternalSupportTicketResponse.SyncPage sync(
@@ -73,6 +78,22 @@ public class InternalSupportController {
     @GetMapping("/orders/{orderId}")
     public SupportOrderDetailResponse order(@PathVariable("orderId") String orderId) {
         return SupportOrderDetailResponse.from(orderDetail.execute(OrderIdResolver.resolve(orderId)));
+    }
+
+    /**
+     * Delivery lo llama al bloquear con {@code force=true}, con el repartidor ya bloqueado. Es reintentable: ver
+     * {@link SupportReleaseOrderUseCase}.
+     */
+    @PostMapping("/orders/{orderId}/release")
+    public SupportReleaseResponse release(
+            @PathVariable("orderId") String orderId,
+            @RequestHeader(value = ACTOR_HEADER, required = false) String actor,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody SupportReleaseRequest request) {
+        var result = releaseOrder.execute(OrderIdResolver.resolve(orderId), IdConverter.toUuid(request.courierId()),
+                actor, idempotencyKey, request.reason());
+        return new SupportReleaseResponse(IdConverter.toLong(result.order().getId()), request.courierId(),
+                result.order().getStatus().getValue(), result.alreadyReleased());
     }
 
     private static OffsetDateTime parseInstant(String raw) {

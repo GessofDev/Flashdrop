@@ -9,6 +9,13 @@ import cl.flashdrop.orders.application.usecase.CreateOrderUseCase;
 import cl.flashdrop.orders.application.usecase.QuoteOrderUseCase;
 import cl.flashdrop.orders.application.usecase.RetryPaymentUseCase;
 import cl.flashdrop.orders.application.usecase.UpdateOrderStatusUseCase;
+import cl.flashdrop.orders.application.usecase.support.SupportReleaseOrderUseCase;
+import cl.flashdrop.orders.domain.exception.SupportConflictException;
+import cl.flashdrop.orders.domain.model.DeliveryOperation;
+import cl.flashdrop.orders.domain.model.DeliveryOperationState;
+import cl.flashdrop.orders.domain.port.DeliveryOperationRepositoryPort;
+import cl.flashdrop.orders.infrastructure.exception.ExternalServiceException;
+import org.springframework.http.HttpStatus;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.DeliveryRoute;
 import cl.flashdrop.orders.domain.model.Order;
@@ -101,6 +108,8 @@ class PaidOrderLifecycleFullContextTest {
     @Autowired private UnattendedOrderTimeoutJobs timeoutJobs;
     @Autowired private OrderRepositoryPort orders;
     @Autowired private OrderStatusHistoryPort history;
+    @Autowired private SupportReleaseOrderUseCase supportRelease;
+    @Autowired private DeliveryOperationRepositoryPort deliveryOperations;
     @Autowired private PaymentRepositoryPort payments;
     @Autowired private AdminDeliveryTariffController adminTariff;
     @Autowired private AdminOrderPolicyController adminPolicy;
@@ -466,6 +475,165 @@ class PaidOrderLifecycleFullContextTest {
         assertThrows(Exception.class,
                 () -> updateStatus.execute(created.id(), "Cancelado", Set.of(Role.CLIENTE), clientUser));
         assertEquals(OrderStatus.LISTO_PARA_RETIRO, reload(created.id()).getStatus());
+    }
+
+    // ------------------------------------------------------------------ liberacion por soporte
+
+    private static final String AGENT = "Agente@FlashDrop.cl";
+    private static final String REASON = "Repartidor bloqueado por soporte";
+
+    private CreatedOrderResult assignedTo(long courier) {
+        CreatedOrderResult created = createAndPay();
+        makeReady(created.id());
+        assertEquals(1, orders.claimOrders(List.of(created.id()), IdConverter.toUuid(courier)));
+        return created;
+    }
+
+    @Test
+    void soporteLiberaElPedido_loDejaDisponibleYRegistraAlAgente() {
+        CreatedOrderResult created = assignedTo(9100L);
+        UUID courier = IdConverter.toUuid(9100L);
+        int historyRows = history.findByOrderId(created.id()).size();
+
+        var result = supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON);
+
+        assertFalse(result.alreadyReleased());
+        Order after = reload(created.id());
+        assertNull(after.getDeliveryId());
+        assertEquals(OrderStatus.LISTO_PARA_RETIRO, after.getStatus());
+        assertNotNull(after.getCourierDueAt(), "vuelve a esperar repartidor desde ahora");
+        assertTrue(orders.findAvailableForDelivery(after.getRestaurantId(), 50).stream()
+                .anyMatch(o -> o.getId().equals(created.id())));
+        List<DeliveryOperation> ops = deliveryOperations.findByOrderId(created.id());
+        assertEquals(1, ops.size());
+        DeliveryOperation op = ops.get(0);
+        assertEquals(DeliveryOperationState.SUCCEEDED, op.state());
+        assertEquals(Role.SOPORTE, op.actorRole());
+        assertEquals("agente@flashdrop.cl", op.actorEmail());
+        assertEquals("key-1", op.idempotencyKey());
+        assertEquals(0L, IdConverter.toLong(op.actorUserId()));
+        assertEquals(courier, op.previousDeliveryId());
+        verify(deliveryPort).releaseRoute(created.id(), courier);
+        // La liberacion no es un cambio de estado: no entra al historial de estados.
+        assertEquals(historyRows, history.findByOrderId(created.id()).size());
+    }
+
+    @Test
+    void repetirLaLlamadaDespuesDeLiberar_respondeSinVolverALiberar_conLaMismaOOtraClave() {
+        CreatedOrderResult created = assignedTo(9101L);
+        UUID courier = IdConverter.toUuid(9101L);
+        supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON);
+
+        assertTrue(supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON).alreadyReleased());
+        assertTrue(supportRelease.execute(created.id(), courier, AGENT, "key-2", REASON).alreadyReleased());
+
+        verify(deliveryPort, times(1)).releaseRoute(created.id(), courier);
+        assertEquals(1, deliveryOperations.findByOrderId(created.id()).size());
+    }
+
+    @Test
+    void siDeliveryNoResponde_quedaPendiente_yUnReintentoConOtraClaveLaRetoma() {
+        CreatedOrderResult created = assignedTo(9102L);
+        UUID courier = IdConverter.toUuid(9102L);
+        doThrow(new ExternalServiceException(HttpStatus.SERVICE_UNAVAILABLE, "Delivery no disponible"))
+                .when(deliveryPort).releaseRoute(created.id(), courier);
+
+        ExternalServiceException down = assertThrows(ExternalServiceException.class,
+                () -> supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, down.getStatus());
+        assertEquals(courier, reload(created.id()).getDeliveryId(), "sigue asignado hasta que delivery responda");
+        assertEquals(DeliveryOperationState.PENDING, deliveryOperations.findByOrderId(created.id()).get(0).state());
+
+        doNothing().when(deliveryPort).releaseRoute(created.id(), courier);
+        var retry = supportRelease.execute(created.id(), courier, AGENT, "key-2", REASON);
+
+        assertFalse(retry.alreadyReleased());
+        assertNull(reload(created.id()).getDeliveryId());
+        List<DeliveryOperation> ops = deliveryOperations.findByOrderId(created.id());
+        assertEquals(1, ops.size(), "retoma la operacion pendiente, no crea otra");
+        assertEquals(DeliveryOperationState.SUCCEEDED, ops.get(0).state());
+        assertEquals("key-1", ops.get(0).idempotencyKey());
+    }
+
+    @Test
+    void siLaLiberacionFallo_elReintentoConLaMismaClaveLaReabre_yConClaveNuevaCreaOtra() {
+        CreatedOrderResult created = assignedTo(9103L);
+        UUID courier = IdConverter.toUuid(9103L);
+        doThrow(new ExternalServiceException(HttpStatus.CONFLICT, "route conflict"))
+                .when(deliveryPort).releaseRoute(created.id(), courier);
+
+        assertThrows(SupportConflictException.class,
+                () -> supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON));
+        assertEquals(DeliveryOperationState.FAILED, deliveryOperations.findByOrderId(created.id()).get(0).state());
+        assertEquals(courier, reload(created.id()).getDeliveryId());
+
+        // Clave nueva: otra operacion; tambien falla.
+        assertThrows(SupportConflictException.class,
+                () -> supportRelease.execute(created.id(), courier, AGENT, "key-2", REASON));
+        assertEquals(2, deliveryOperations.findByOrderId(created.id()).size());
+
+        // Misma clave que la primera, con delivery ya sano: reabre esa fila en vez de chocar con el indice unico.
+        doNothing().when(deliveryPort).releaseRoute(created.id(), courier);
+        var retry = supportRelease.execute(created.id(), courier, AGENT, "key-1", REASON);
+
+        assertFalse(retry.alreadyReleased());
+        assertNull(reload(created.id()).getDeliveryId());
+        List<DeliveryOperation> ops = deliveryOperations.findByOrderId(created.id());
+        assertEquals(2, ops.size());
+        DeliveryOperation reopened = ops.stream().filter(o -> "key-1".equals(o.idempotencyKey())).findFirst().orElseThrow();
+        assertEquals(DeliveryOperationState.SUCCEEDED, reopened.state());
+        assertNull(reopened.failureCode());
+    }
+
+    @Test
+    void noLiberaUnPedidoRetirado_nuncaAsignado_oDeOtroRepartidor() {
+        CreatedOrderResult picked = assignedTo(9104L);
+        orders.updateStatus(picked.id(), OrderStatus.RETIRADO);
+        assertThrows(SupportConflictException.class, () -> supportRelease.execute(picked.id(),
+                IdConverter.toUuid(9104L), AGENT, "key-1", REASON));
+        assertEquals(IdConverter.toUuid(9104L), reload(picked.id()).getDeliveryId());
+
+        CreatedOrderResult other = assignedTo(9105L);
+        assertThrows(SupportConflictException.class, () -> supportRelease.execute(other.id(),
+                IdConverter.toUuid(9999L), AGENT, "key-1", REASON));
+
+        CreatedOrderResult unassigned = createAndPay();
+        assertThrows(SupportConflictException.class, () -> supportRelease.execute(unassigned.id(),
+                IdConverter.toUuid(9105L), AGENT, "key-1", REASON));
+        assertTrue(deliveryOperations.findByOrderId(picked.id()).isEmpty());
+        verify(deliveryPort, never()).releaseRoute(any(), any());
+    }
+
+    @Test
+    void liberaUnPedidoAunNoListoParaRetiro_porqueUnRepartidorPuedeTomarloAntes() {
+        CreatedOrderResult created = createAndPay();
+        assertEquals(1, orders.claimOrders(List.of(created.id()), IdConverter.toUuid(9106L)));
+        assertEquals(OrderStatus.NUEVO_PEDIDO, reload(created.id()).getStatus());
+
+        supportRelease.execute(created.id(), IdConverter.toUuid(9106L), AGENT, "key-1", REASON);
+
+        assertNull(reload(created.id()).getDeliveryId());
+        assertEquals(OrderStatus.NUEVO_PEDIDO, reload(created.id()).getStatus());
+    }
+
+    @Test
+    void dosLlamadasSimultaneas_dejanUnaSolaOperacion_ySinErrores() throws Exception {
+        CreatedOrderResult created = assignedTo(9107L);
+        UUID courier = IdConverter.toUuid(9107L);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> supportRelease.execute(created.id(), courier, AGENT, "key-a", REASON));
+            var second = pool.submit(() -> supportRelease.execute(created.id(), courier, AGENT, "key-b", REASON));
+            first.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            second.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertNull(reload(created.id()).getDeliveryId());
+        List<DeliveryOperation> ops = deliveryOperations.findByOrderId(created.id());
+        assertEquals(1, ops.size());
+        assertEquals(DeliveryOperationState.SUCCEEDED, ops.get(0).state());
     }
 
     // ------------------------------------------------------------------ administrador

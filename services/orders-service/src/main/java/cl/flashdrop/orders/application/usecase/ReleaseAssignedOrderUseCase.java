@@ -102,6 +102,16 @@ public class ReleaseAssignedOrderUseCase {
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new OrderDomainException("Pedido no encontrado"));
 
+        // El proceso de recuperacion y un reintento de soporte pueden llegar aqui a la vez: el segundo ya no tiene
+        // nada que cerrar, y no debe volver a soltar un pedido que otro repartidor pudo tomar entremedio.
+        DeliveryOperation current = deliveryOperationRepository.findByIdForUpdate(operationId)
+                .orElseThrow(() -> new IllegalStateException("Operacion no encontrada: " + operationId));
+        if (current.state() != DeliveryOperationState.PENDING) {
+            log.info("Liberacion {} del pedido {} ya estaba cerrada ({}); nada que hacer", operationId, orderId,
+                    current.state());
+            return;
+        }
+
         if (expectedDeliveryId.equals(order.getDeliveryId())) {
             order.setDeliveryId(null);
             orderRepository.save(order);
@@ -113,10 +123,7 @@ public class ReleaseAssignedOrderUseCase {
             }
         }
 
-        DeliveryOperation op = deliveryOperationRepository.findByIdForUpdate(operationId)
-                .orElseThrow(() -> new IllegalStateException("Operacion no encontrada: " + operationId));
-
-        DeliveryOperation succeeded = op.succeed(null, order.getStatus(), OffsetDateTime.now());
+        DeliveryOperation succeeded = current.succeed(null, order.getStatus(), OffsetDateTime.now());
         deliveryOperationRepository.save(succeeded);
         log.info("Liberacion completada para pedido {} y operacion {}", orderId, operationId);
     }
@@ -126,6 +133,10 @@ public class ReleaseAssignedOrderUseCase {
         DeliveryOperation op = deliveryOperationRepository.findByIdForUpdate(operationId)
                 .orElseThrow(() -> new IllegalStateException("Operacion no encontrada: " + operationId));
 
+        if (op.state() != DeliveryOperationState.PENDING) {
+            log.info("Liberacion {} ya estaba cerrada ({}); no se marca como fallida", operationId, op.state());
+            return;
+        }
         DeliveryOperation failed = op.fail(failureCode, OffsetDateTime.now());
         deliveryOperationRepository.save(failed);
         log.warn("Operacion de liberacion {} marcada como FAILED con codigo {}", operationId, failureCode);

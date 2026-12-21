@@ -240,4 +240,32 @@ class ReleaseAssignedOrderUseCaseTest {
                 .createdAt(NOW)
                 .build();
     }
+
+    private DeliveryOperation closedOperation(boolean succeeded) {
+        DeliveryOperation pending = DeliveryOperation.pending(ORDER_ID, DeliveryOperationType.RELEASE, USER_ID,
+                Role.REPARTIDOR, "Rueda pinchada", null, DELIVERY_ID, OrderStatus.LISTO_PARA_RETIRO, "corr", NOW).withId(77L);
+        return succeeded ? pending.succeed(null, OrderStatus.LISTO_PARA_RETIRO, NOW) : pending.fail("CONFLICT", NOW);
+    }
+
+    @Test
+    void finalizeSuccess_conLaOperacionYaCerrada_noVuelveASoltarElPedido() {
+        // Recuperacion y reintento de soporte pueden llegar a la vez: el segundo no debe tocar un pedido que otro tomo.
+        Order order = buildOrder(OrderStatus.LISTO_PARA_RETIRO, DELIVERY_ID);
+        when(orderRepository.findByIdForUpdate(ORDER_ID)).thenReturn(Optional.of(order));
+        when(deliveryOperationRepository.findByIdForUpdate(77L)).thenReturn(Optional.of(closedOperation(true)));
+
+        useCase.finalizeSuccess(ORDER_ID, DELIVERY_ID, 77L);
+
+        verify(orderRepository, never()).save(any());
+        verify(deliveryOperationRepository, never()).save(any());
+    }
+
+    @Test
+    void finalizeFailed_conLaOperacionYaCerrada_noLaPisa() {
+        when(deliveryOperationRepository.findByIdForUpdate(77L)).thenReturn(Optional.of(closedOperation(true)));
+
+        useCase.finalizeFailed(77L, "CONFLICT");
+
+        verify(deliveryOperationRepository, never()).save(any());
+    }
 }
