@@ -192,7 +192,7 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
         verify(deliveryPersonRepository).updateActive(1L, false);
         verify(userDirectoryPort).suspendUser(101L, "Incumplimiento grave", "soporte@flashdrop.cl");
         verify(internalOrdersClient).releaseSupportOrder(
-                9001L, "Incumplimiento grave", "soporte@flashdrop.cl", "idem-1");
+                9001L, 1L, "Incumplimiento grave", "soporte@flashdrop.cl", "idem-1");
     }
 
     @Test
@@ -244,7 +244,7 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
         verify(blockEventRepository, never()).save(any());
         verifyNoInteractions(userDirectoryPort);
         verify(internalOrdersClient).releaseSupportOrder(
-                9001L, "Reintento de liberacion", "soporte@flashdrop.cl", "idem-retry");
+                9001L, 1L, "Reintento de liberacion", "soporte@flashdrop.cl", "idem-retry");
     }
 
     @Test
