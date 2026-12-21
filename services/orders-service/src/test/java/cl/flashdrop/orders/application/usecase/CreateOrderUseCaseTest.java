@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.application.command.CreateOrderCommand;
 import cl.flashdrop.orders.application.dto.CreatedOrderResult;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
@@ -67,6 +69,8 @@ class CreateOrderUseCaseTest {
     private OrderPolicyResolver policyResolver;
     @Mock
     private PlatformTransactionManager transactionManager;
+    @Mock
+    private OrderStatusHistoryPort statusHistory;
 
     private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-11-19T12:00:00Z");
 
@@ -76,7 +80,7 @@ class CreateOrderUseCaseTest {
     void setUp() {
         createOrderUseCase = new CreateOrderUseCase(orderRepository, catalogPort, clientPort, deliveryCodePort,
                 deliveryFeeCalculator, paymentRepository, paymentGateway, policyResolver,
-                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC), transactionManager);
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC), transactionManager, statusHistory);
         lenient().when(transactionManager.getTransaction(any())).thenAnswer(i -> new SimpleTransactionStatus());
         ReflectionTestUtils.setField(createOrderUseCase, "defaultDistanceKm", BigDecimal.valueOf(3.2));
         ReflectionTestUtils.setField(createOrderUseCase, "defaultEstimatedMinutes", 20);
@@ -138,6 +142,9 @@ class CreateOrderUseCaseTest {
         assertEquals(0, BigDecimal.valueOf(4500).compareTo(result.total()));
 
         verify(orderRepository).save(any(Order.class));
+        // El pedido nace en Pendiente de pago, sin estado anterior, por el cliente.
+        verify(statusHistory).record(eq(orderId), org.mockito.ArgumentMatchers.isNull(),
+                eq(OrderStatus.PENDIENTE_PAGO), eq(StatusActor.CLIENTE), any());
     }
 
     @Test

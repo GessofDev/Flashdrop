@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.exception.StatusTransitionForbiddenException;
 import cl.flashdrop.orders.domain.model.Order;
@@ -31,6 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,6 +54,9 @@ class UpdateOrderStatusUseCaseTest {
 
     @Mock
     private EventPublisherPort eventPublisher;
+
+    @Mock
+    private OrderStatusHistoryPort statusHistory;
 
     @Mock
     private CatalogPort catalogPort;
@@ -77,7 +83,7 @@ class UpdateOrderStatusUseCaseTest {
     @BeforeEach
     void setUp() {
         useCase = new UpdateOrderStatusUseCase(orderRepository, deliveryPort, eventPublisher, catalogPort, clientPort,
-                policyResolver, java.time.Clock.fixed(NOW.toInstant(), java.time.ZoneOffset.UTC));
+                policyResolver, java.time.Clock.fixed(NOW.toInstant(), java.time.ZoneOffset.UTC), statusHistory);
         org.mockito.Mockito.lenient().when(orderRepository.updateStatusIfCurrent(any(), any(), any())).thenReturn(true);
         org.mockito.Mockito.lenient().when(orderRepository.acceptByStore(any(), any(), any(), any(), any())).thenReturn(true);
         org.mockito.Mockito.lenient().when(orderRepository.markReadyForPickup(any(), any(), any(), any())).thenReturn(true);
@@ -122,6 +128,7 @@ class UpdateOrderStatusUseCaseTest {
         useCase.execute(ORDER_ID, "Cancelado", Set.of(Role.CLIENTE), USER_ID);
         verify(orderRepository).updateStatusIfCurrent(ORDER_ID, OrderStatus.NUEVO_PEDIDO, OrderStatus.CANCELADO);
         verify(deliveryPort, never()).updateRouteStatusByOrder(any(), anyString());
+        verify(statusHistory).record(ORDER_ID, OrderStatus.NUEVO_PEDIDO, OrderStatus.CANCELADO, StatusActor.CLIENTE, NOW);
     }
 
     @Test
@@ -143,6 +150,21 @@ class UpdateOrderStatusUseCaseTest {
 
         verify(orderRepository).markReadyForPickup(ORDER_ID, OrderStatus.PREPARANDO, NOW, NOW.plusMinutes(20));
         verify(orderRepository, never()).updateStatusIfCurrent(any(), any(), any());
+        verify(statusHistory).record(ORDER_ID, OrderStatus.PREPARANDO, OrderStatus.LISTO_PARA_RETIRO,
+                StatusActor.RESTAURANTE, NOW);
+    }
+
+    /** Si otro proceso cambio el estado antes, el cambio no se aplica y tampoco queda en el historial. */
+    @Test
+    void siElCambioNoSeAplica_noQuedaRegistroEnElHistorial() {
+        givenOrder(OrderStatus.PREPARANDO, null);
+        givenUserOwnsRestaurant(RESTAURANT_ID);
+        when(orderRepository.markReadyForPickup(any(), any(), any(), any())).thenReturn(false);
+
+        assertThrows(OrderDomainException.class,
+                () -> useCase.execute(ORDER_ID, "Listo para retiro", RESTAURANTE, USER_ID));
+
+        verifyNoInteractions(statusHistory);
     }
 
     /** La tienda toma todo pedido pagado (queda en Preparando); si no puede prepararlo, lo rechaza desde ahi. */

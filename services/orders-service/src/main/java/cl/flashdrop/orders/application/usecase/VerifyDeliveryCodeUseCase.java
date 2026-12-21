@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.application.dto.DeliveryCodeVerification;
 import cl.flashdrop.orders.application.dto.DeliveryCodeVerification.Outcome;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
@@ -52,6 +54,7 @@ public class VerifyDeliveryCodeUseCase {
     private final DeliveryCodePort deliveryCodePort;
     private final EventPublisherPort eventPublisher;
     private final DeliveryOperationRepositoryPort deliveryOperationRepository;
+    private final OrderStatusHistoryPort statusHistory;
 
     @Autowired
     public VerifyDeliveryCodeUseCase(
@@ -60,13 +63,15 @@ public class VerifyDeliveryCodeUseCase {
             ClientPort clientPort,
             DeliveryCodePort deliveryCodePort,
             EventPublisherPort eventPublisher,
-            @Autowired(required = false) DeliveryOperationRepositoryPort deliveryOperationRepository) {
+            @Autowired(required = false) DeliveryOperationRepositoryPort deliveryOperationRepository,
+            OrderStatusHistoryPort statusHistory) {
         this.orderRepository = orderRepository;
         this.deliveryPort = deliveryPort;
         this.clientPort = clientPort;
         this.deliveryCodePort = deliveryCodePort;
         this.eventPublisher = eventPublisher;
         this.deliveryOperationRepository = deliveryOperationRepository;
+        this.statusHistory = statusHistory;
     }
 
     public VerifyDeliveryCodeUseCase(
@@ -74,8 +79,9 @@ public class VerifyDeliveryCodeUseCase {
             DeliveryPort deliveryPort,
             ClientPort clientPort,
             DeliveryCodePort deliveryCodePort,
-            EventPublisherPort eventPublisher) {
-        this(orderRepository, deliveryPort, clientPort, deliveryCodePort, eventPublisher, null);
+            EventPublisherPort eventPublisher,
+            OrderStatusHistoryPort statusHistory) {
+        this(orderRepository, deliveryPort, clientPort, deliveryCodePort, eventPublisher, null, statusHistory);
     }
 
     @Value("${orders.rabbitmq.routing-key.order-status-updated:order.status.updated}")
@@ -110,6 +116,8 @@ public class VerifyDeliveryCodeUseCase {
             orderRepository.updateDeliveryCodeState(order);
             orderRepository.recordDeliveryCodeAttempt(orderId, currentDeliveryId, order.getDeliveryCodeVersion(), true);
             orderRepository.updateStatus(orderId, OrderStatus.ENTREGADO);
+            statusHistory.record(orderId, order.getStatus(), OrderStatus.ENTREGADO, StatusActor.REPARTIDOR,
+                    OffsetDateTime.now());
             deliveryPort.updateRouteStatusByOrder(orderId, OrderStatus.ENTREGADO.getValue());
             eventPublisher.publish(statusUpdatedRoutingKey, OrderStatusUpdatedEvent.builder()
                     .orderId(orderId)
@@ -132,8 +140,11 @@ public class VerifyDeliveryCodeUseCase {
 
         if (order.isDeliveryCodeLocked()) {
             log.warn("Pedido {} BLOQUEADO para entrega: se agotaron los intentos de todos sus codigos. Cancelando automaticamente.", orderId);
+            OrderStatus statusBeforeCancel = order.getStatus();
             order.cancelDueToFailedDeliveryCode();
             orderRepository.updateStatus(orderId, OrderStatus.CANCELADO);
+            statusHistory.record(orderId, statusBeforeCancel, OrderStatus.CANCELADO, StatusActor.SISTEMA,
+                    OffsetDateTime.now());
             orderRepository.recordCancellationReason(orderId, CancellationReason.CODIGO_AGOTADO, null,
                     OffsetDateTime.now());
             deliveryPort.closeRoute(orderId, OrderStatus.CANCELADO.getValue());

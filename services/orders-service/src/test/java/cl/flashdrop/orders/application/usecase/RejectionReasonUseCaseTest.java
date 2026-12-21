@@ -1,5 +1,6 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.application.service.OrderPolicyResolver;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.CancellationReason;
@@ -44,6 +45,7 @@ class RejectionReasonUseCaseTest {
     @Mock private OrderRepositoryPort orderRepository;
     @Mock private DeliveryPort deliveryPort;
     @Mock private EventPublisherPort eventPublisher;
+    @Mock private OrderStatusHistoryPort statusHistory;
     @Mock private CatalogPort catalogPort;
     @Mock private ClientPort clientPort;
     @Mock private OrderPolicyResolver policyResolver;
@@ -59,7 +61,7 @@ class RejectionReasonUseCaseTest {
     @BeforeEach
     void setUp() {
         useCase = new UpdateOrderStatusUseCase(orderRepository, deliveryPort, eventPublisher, catalogPort, clientPort,
-                policyResolver, Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
+                policyResolver, Clock.fixed(NOW.toInstant(), ZoneOffset.UTC), statusHistory);
         ReflectionTestUtils.setField(useCase, "statusUpdatedRoutingKey", "order.status.updated");
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(Order.builder()
                 .id(ORDER_ID).clientId(UUID.randomUUID()).restaurantId(RESTAURANT_ID)

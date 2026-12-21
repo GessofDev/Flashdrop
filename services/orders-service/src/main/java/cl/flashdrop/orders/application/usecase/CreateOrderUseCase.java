@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.application.command.CreateOrderCommand;
 import cl.flashdrop.orders.application.dto.CreatedOrderResult;
 import cl.flashdrop.orders.application.service.DeliveryFeeCalculator;
@@ -55,6 +57,7 @@ public class CreateOrderUseCase {
     private final OrderPolicyResolver policyResolver;
     private final Clock clock;
     private final PlatformTransactionManager transactionManager;
+    private final OrderStatusHistoryPort statusHistory;
 
     @Value("${orders.default-distance-km:3.2}")
     private BigDecimal defaultDistanceKm;
@@ -223,6 +226,7 @@ public class CreateOrderUseCase {
                 .build();
 
         Order saved = orderRepository.save(order);
+        statusHistory.record(saved.getId(), null, OrderStatus.PENDIENTE_PAGO, StatusActor.CLIENTE, now);
 
         // El codigo se deriva del pedido ya persistido.
         String deliveryCode = saved.isSecureReception() ? deliveryCodePort.currentCodeFor(saved) : null;

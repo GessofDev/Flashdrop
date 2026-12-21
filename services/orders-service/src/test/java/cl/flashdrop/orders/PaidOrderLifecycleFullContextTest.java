@@ -1,5 +1,6 @@
 package cl.flashdrop.orders;
 
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.application.command.CreateOrderCommand;
 import cl.flashdrop.orders.application.dto.CreatedOrderResult;
 import cl.flashdrop.orders.application.service.UnattendedOrderTimeoutJobs;
@@ -99,6 +100,7 @@ class PaidOrderLifecycleFullContextTest {
     @Autowired private UpdateOrderStatusUseCase updateStatus;
     @Autowired private UnattendedOrderTimeoutJobs timeoutJobs;
     @Autowired private OrderRepositoryPort orders;
+    @Autowired private OrderStatusHistoryPort history;
     @Autowired private PaymentRepositoryPort payments;
     @Autowired private AdminDeliveryTariffController adminTariff;
     @Autowired private AdminOrderPolicyController adminPolicy;
@@ -362,6 +364,71 @@ class PaidOrderLifecycleFullContextTest {
         doNothing().when(deliveryPort).closeRoute(any(), anyString());
         timeoutJobs.cancelCourierWaitTimeouts();
         assertEquals(OrderStatus.CANCELADO, reload(created.id()).getStatus(), "el siguiente ciclo la completa");
+    }
+
+    // ------------------------------------------------------------------ historial de estados (portal de soporte)
+
+    private List<String> timeline(UUID orderId) {
+        return history.findByOrderId(orderId).stream()
+                .map(change -> (change.previousStatus() == null ? "-" : change.previousStatus().getValue())
+                        + " > " + change.status().getValue() + " [" + change.actor() + "]")
+                .toList();
+    }
+
+    @Test
+    void elHistorialRegistraCadaCambioDelCicloDeVidaConQuienLoHizo() {
+        CreatedOrderResult created = createAndPay();
+        makeReady(created.id());
+
+        assertEquals(List.of(
+                "- > Pendiente de pago [CLIENTE]",
+                "Pendiente de pago > Nuevo pedido [SISTEMA]",
+                "Nuevo pedido > Preparando [RESTAURANTE]",
+                "Preparando > Listo para retiro [RESTAURANTE]"), timeline(created.id()));
+        List<cl.flashdrop.orders.domain.model.StatusChange> changes = history.findByOrderId(created.id());
+        for (int i = 1; i < changes.size(); i++) {
+            assertFalse(changes.get(i).at().isBefore(changes.get(i - 1).at()), "del mas antiguo al mas nuevo");
+        }
+    }
+
+    @Test
+    void unCambioQueNoSeAplica_noDejaRegistro() {
+        CreatedOrderResult created = createAndPay();
+
+        assertThrows(Exception.class, () -> updateStatus.execute(
+                created.id(), "Preparando", Set.of(Role.CLIENTE), clientUser));
+
+        assertEquals(List.of(
+                "- > Pendiente de pago [CLIENTE]",
+                "Pendiente de pago > Nuevo pedido [SISTEMA]"), timeline(created.id()));
+    }
+
+    @Test
+    void laCancelacionAutomaticaQuedaComoSistema_yUnaCancelacionDeshechaNoDejaRegistro() {
+        CreatedOrderResult created = createAndPay();
+        makeReady(created.id());
+        orders.resetCourierDeadline(created.id(), OffsetDateTime.now().minusMinutes(1));
+        doThrow(new IllegalStateException("delivery caido")).when(deliveryPort).closeRoute(any(), anyString());
+
+        timeoutJobs.cancelCourierWaitTimeouts();
+        assertEquals("Preparando > Listo para retiro [RESTAURANTE]",
+                timeline(created.id()).get(timeline(created.id()).size() - 1), "la cancelacion se deshizo con su registro");
+
+        doNothing().when(deliveryPort).closeRoute(any(), anyString());
+        timeoutJobs.cancelCourierWaitTimeouts();
+        List<String> finalTimeline = timeline(created.id());
+        assertEquals("Listo para retiro > Cancelado [SISTEMA]", finalTimeline.get(finalTimeline.size() - 1));
+        assertEquals(5, finalTimeline.size());
+    }
+
+    @Test
+    void elRechazoDelRestauranteQuedaConSuRol() {
+        CreatedOrderResult created = createAndPay();
+        updateStatus.execute(created.id(), "Preparando", Set.of(Role.RESTAURANTE), RESTAURANT_OWNER);
+        updateStatus.execute(created.id(), "Rechazado", Set.of(Role.RESTAURANTE), RESTAURANT_OWNER);
+
+        List<String> events = timeline(created.id());
+        assertEquals("Preparando > Rechazado [RESTAURANTE]", events.get(events.size() - 1));
     }
 
     // ------------------------------------------------------------------ rechazo del restaurante

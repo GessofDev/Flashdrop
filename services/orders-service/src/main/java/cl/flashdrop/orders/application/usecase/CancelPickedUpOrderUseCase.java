@@ -1,5 +1,9 @@
 package cl.flashdrop.orders.application.usecase;
 
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.domain.exception.ForbiddenOperationException;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.CancellationReason;
@@ -30,6 +34,9 @@ public class CancelPickedUpOrderUseCase {
     private final OrderRepositoryPort orderRepository;
     private final DeliveryPort deliveryPort;
     private final DeliveryOperationRepositoryPort deliveryOperationRepository;
+    private final OrderStatusHistoryPort statusHistory;
+    /** Nulo en pruebas unitarias: sin el, el cierre corre sin transaccion propia (como antes). */
+    private final PlatformTransactionManager transactionManager;
 
     public void execute(UUID orderId, UUID userId, Role role, OrderStatus targetStatus, String reason, String correlationId) {
         if (targetStatus != OrderStatus.CANCELADO && targetStatus != OrderStatus.RECHAZADO) {
@@ -57,7 +64,14 @@ public class CancelPickedUpOrderUseCase {
             throw e;
         }
 
-        finalizeSuccess(orderId, targetStatus, operation.id());
+        // execute() se llama a si mismo: el @Transactional de finalizeSuccess no aplica. Se abre a mano para que el
+        // estado, la operacion y el historial se confirmen juntos.
+        if (transactionManager == null) {
+            finalizeSuccess(orderId, targetStatus, operation.id());
+        } else {
+            new TransactionTemplate(transactionManager).executeWithoutResult(
+                    tx -> finalizeSuccess(orderId, targetStatus, operation.id()));
+        }
     }
 
     @Transactional
@@ -127,6 +141,7 @@ public class CancelPickedUpOrderUseCase {
         DeliveryOperation op = deliveryOperationRepository.findByIdForUpdate(operationId)
                 .orElseThrow(() -> new IllegalStateException("Operacion no encontrada: " + operationId));
 
+        OrderStatus previousStatus = order.getStatus();
         order.setStatus(targetStatus);
         // El cliente ve por que se anulo: el motivo que escribio quien anulo y cuando.
         OffsetDateTime now = OffsetDateTime.now();
@@ -135,6 +150,7 @@ public class CancelPickedUpOrderUseCase {
         order.setCancelledAt(now);
         // Note: as defined in design, delivery_id is preserved for audit traceability
         orderRepository.save(order);
+        statusHistory.record(orderId, previousStatus, targetStatus, StatusActor.from(op.actorRole()), now);
 
         DeliveryOperation succeeded = op.succeed(order.getDeliveryId(), targetStatus, now);
         deliveryOperationRepository.save(succeeded);

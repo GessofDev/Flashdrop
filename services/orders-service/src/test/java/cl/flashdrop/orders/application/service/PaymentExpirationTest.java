@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.service;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.domain.model.CancellationReason;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderStatus;
@@ -41,6 +43,7 @@ class PaymentExpirationTest {
     @Mock private OrderRepositoryPort orderRepository;
     @Mock private PaymentRepositoryPort paymentRepository;
     @Mock private EventPublisherPort eventPublisher;
+    @Mock private OrderStatusHistoryPort statusHistory;
 
     private PaymentExpirationService service;
     private PaymentExpirationJob job;
@@ -48,7 +51,7 @@ class PaymentExpirationTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.toInstant(), ZoneOffset.UTC);
-        service = new PaymentExpirationService(orderRepository, paymentRepository, eventPublisher, clock);
+        service = new PaymentExpirationService(orderRepository, paymentRepository, eventPublisher, clock, statusHistory);
         ReflectionTestUtils.setField(service, "statusUpdatedRoutingKey", "order.status.updated");
         job = new PaymentExpirationJob(orderRepository, service, clock);
     }
@@ -70,6 +73,8 @@ class PaymentExpirationTest {
         assertEquals(PaymentStatus.EXPIRADO, open.getStatus());
         verify(paymentRepository).save(open);
         verify(eventPublisher).publish(eq("order.status.updated"), any());
+        verify(statusHistory).record(order.getId(), OrderStatus.PENDIENTE_PAGO, OrderStatus.CANCELADO,
+                StatusActor.SISTEMA, NOW);
     }
 
     @Test
@@ -79,7 +84,7 @@ class PaymentExpirationTest {
 
         assertFalse(service.expire(order));
 
-        verifyNoInteractions(paymentRepository, eventPublisher);
+        verifyNoInteractions(paymentRepository, eventPublisher, statusHistory);
     }
 
     @Test

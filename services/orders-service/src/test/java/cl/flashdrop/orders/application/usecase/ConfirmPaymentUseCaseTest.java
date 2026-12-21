@@ -1,5 +1,7 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.model.StatusActor;
+import cl.flashdrop.orders.domain.port.OrderStatusHistoryPort;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.DeliveryRoute;
 import cl.flashdrop.orders.domain.model.Order;
@@ -46,6 +48,7 @@ class ConfirmPaymentUseCaseTest {
     @Mock private ClientPort clientPort;
     @Mock private DeliveryPort deliveryPort;
     @Mock private EventPublisherPort eventPublisher;
+    @Mock private OrderStatusHistoryPort statusHistory;
     @Mock private cl.flashdrop.orders.application.service.OrderPolicyResolver policyResolver;
 
     private ConfirmPaymentUseCase useCase;
@@ -58,7 +61,7 @@ class ConfirmPaymentUseCaseTest {
     @BeforeEach
     void setUp() {
         useCase = new ConfirmPaymentUseCase(paymentRepository, orderRepository, catalogPort, clientPort,
-                deliveryPort, eventPublisher, Clock.fixed(NOW.toInstant(), ZoneOffset.UTC), policyResolver);
+                deliveryPort, eventPublisher, Clock.fixed(NOW.toInstant(), ZoneOffset.UTC), policyResolver, statusHistory);
         lenient().when(policyResolver.effectiveFor(any()))
                 .thenReturn(new cl.flashdrop.orders.domain.model.OrderPolicy.Effective(15, 10, 5, 20));
         ReflectionTestUtils.setField(useCase, "defaultDistanceKm", BigDecimal.valueOf(3.2));
@@ -112,6 +115,7 @@ class ConfirmPaymentUseCaseTest {
         verify(eventPublisher).publish(eq("order.created"), event.capture());
         assertEquals("Nuevo pedido", event.getValue().getStatus());
         verify(orderRepository, never()).acceptByStore(any(), any(), any(), any(), any());
+        verify(statusHistory).record(orderId, OrderStatus.PENDIENTE_PAGO, OrderStatus.NUEVO_PEDIDO, StatusActor.SISTEMA, NOW);
     }
 
     @Test
@@ -124,7 +128,7 @@ class ConfirmPaymentUseCaseTest {
         assertEquals(ConfirmPaymentUseCase.Outcome.PAYMENT_REJECTED, outcome);
         assertEquals(PaymentStatus.RECHAZADO, payment.getStatus());
         verify(orderRepository, never()).confirmPayment(any());
-        verifyNoInteractions(deliveryPort, eventPublisher);
+        verifyNoInteractions(deliveryPort, eventPublisher, statusHistory);
     }
 
     @Test
@@ -137,7 +141,7 @@ class ConfirmPaymentUseCaseTest {
 
         assertEquals(ConfirmPaymentUseCase.Outcome.ALREADY_CONFIRMED, outcome);
         verify(orderRepository, never()).confirmPayment(any());
-        verifyNoInteractions(deliveryPort, eventPublisher);
+        verifyNoInteractions(deliveryPort, eventPublisher, statusHistory);
     }
 
     @Test
@@ -157,7 +161,7 @@ class ConfirmPaymentUseCaseTest {
         when(orderRepository.confirmPayment(any())).thenReturn(false);
 
         assertEquals(ConfirmPaymentUseCase.Outcome.ORDER_NOT_PENDING, useCase.execute("FAKE", "tx-1", true, "APPROVED"));
-        verifyNoInteractions(deliveryPort, eventPublisher);
+        verifyNoInteractions(deliveryPort, eventPublisher, statusHistory);
     }
 
     @Test
