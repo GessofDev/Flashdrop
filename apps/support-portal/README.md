@@ -116,6 +116,7 @@ Configuración (en `.env`, nunca en el código):
 | Variable | Uso |
 | --- | --- |
 | `FLASHDROP_ORDERS_URL` | URL de orders-service visible desde el portal, por ejemplo `http://orders-service:8083`. |
+| `FLASHDROP_DELIVERY_URL` | URL de delivery-service, por ejemplo `http://delivery-service:8084`. Activa la sección **Repartidores**. |
 | `FLASHDROP_INTERNAL_API_KEY` | La misma `INTERNAL_API_KEY` del stack. Solo la usa el servidor del portal; el navegador nunca la recibe. |
 | `FLASHDROP_SYNC_MS` | Intervalo de sincronización (mínimo 5000). |
 | `FLASHDROP_TIMEOUT_MS` | Tiempo máximo por llamada a FlashDrop (8000 por defecto). |
@@ -140,3 +141,14 @@ Qué puede hacer el agente (perfiles Atención, Operaciones, Supervisión y Admi
 - **Cambiar prioridad**, **marcar como resuelto** (con resumen), **reabrir** o **cerrar** un resuelto.
 
 Cada cambio envía la versión que el agente vio; si otro agente lo modificó antes, FlashDrop responde 409, la copia local se actualiza y el agente vuelve a revisar. Cada respuesta y cambio queda en la auditoría del portal (`app_ticket_reply`, `app_ticket_update`).
+
+## Repartidores
+
+La sección **Repartidores** consulta a `delivery-service` (`/api/internal/support/delivery-persons`) siempre en vivo, sin copia local. Se busca por nombre (2 a 60 caracteres) o por id. La ficha muestra entregas de 30 días, cancelaciones de 7 días, pedido en curso, bloqueo vigente, los últimos pedidos que no se entregaron y lo que soporte hizo desde el portal.
+
+- **Ver** (Atención, Operaciones, Supervisión y Administración).
+- **Bloquear y desbloquear** (solo Supervisión y Administración; el servidor responde 403 al resto). Exige un motivo de 10 a 500 caracteres. Si tiene un pedido en curso, la vista explica qué pasa con ese pedido y pide confirmar.
+- Cada acción lleva un `Idempotency-Key` (UUID): reintentar la misma operación no la ejecuta ni la audita dos veces.
+- Auditoría: `repartidor_bloqueado` y `repartidor_desbloqueado`. Si FlashDrop no confirma el resultado queda `bloqueo_sin_confirmar` o `desbloqueo_sin_confirmar`, con el código de referencia.
+
+El código de referencia de cada solicitud viaja como `X-Request-Id` (orders) y `X-Trace-Id` (auth, catalog y delivery).

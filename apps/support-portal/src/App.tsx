@@ -17,7 +17,9 @@ import {
 } from "lucide-react";
 import { OrderTriageView } from "./components/OrderTriageView";
 import { AppTicketsView } from "./components/AppTicketsView";
+import { CouriersView } from "./components/CouriersView";
 import {
+  APP_DATA_ROLES,
   can,
   CLP,
   ROLE_LABELS,
@@ -417,6 +419,7 @@ type Tab =
   | "triage"
   | "incidentes"
   | "reportes_app"
+  | "repartidores"
   | "aprobaciones"
   | "finanzas"
   | "participantes"
@@ -430,7 +433,9 @@ export default function App() {
     [form, setForm] = useState<Form | null>(null),
     [orderId, setOrderId] = useState<string | null>(null),
     // Activación voluntaria del 2FA desde la barra superior.
-    [totpOpen, setTotpOpen] = useState(false);
+    [totpOpen, setTotpOpen] = useState(false),
+    // Repartidor a mostrar al llegar desde el pedido de un reporte.
+    [courierId, setCourierId] = useState<number | null>(null);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [query, setQuery] = useState("");
@@ -474,7 +479,7 @@ export default function App() {
     id: Tab;
     label: string;
     icon: React.ElementType;
-    roles: Role[];
+    roles: readonly Role[];
     /** Módulo que trabaja con datos locales de ejemplo: solo se muestra en modo demostración. */
     demo?: boolean;
   }[] = [
@@ -494,8 +499,9 @@ export default function App() {
       id: "reportes_app",
       label: "Reportes de la app",
       icon: Smartphone,
-      roles: ["atencion", "operaciones", "supervision", "admin"],
+      roles: APP_DATA_ROLES,
     },
+    { id: "repartidores", label: "Repartidores", icon: Bike, roles: APP_DATA_ROLES },
     {
       id: "aprobaciones", demo: true,
       label: "Aprobaciones",
@@ -983,7 +989,8 @@ export default function App() {
               </div>
             </>
           )}
-          {active === "reportes_app" && <AppTicketsView me={snapshot.user.email} />}
+          {active === "reportes_app" && <AppTicketsView me={snapshot.user.email} onOpenCourier={(id) => { setCourierId(id); setTab("repartidores"); }} />}
+          {active === "repartidores" && <CouriersView role={snapshot.user.role} initialId={courierId} />}
           {active === "aprobaciones" && (
             <>
               <div className="fd-section-head">

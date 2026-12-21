@@ -22,14 +22,16 @@ import {
   createFlashdropClient, createTicketCache, createTicketSync, flashdropConfigFromEnv,
   parseChange, parseTicketId, supportText, type FlashdropConfig,
 } from "./flashdrop.ts";
+import { CourierConflict, createCourierClient, parseCourierAction, parseCourierId, parseCourierSearch } from "./couriers.ts";
+import { serviceConfigFromEnv, type ServiceConfig } from "./upstream.ts";
 import {
-  PERMISSIONS, can,
+  PERMISSIONS, can, APP_DATA_ROLES, COURIER_ACTION_ROLES,
   type User,
   type Action,
 } from "../src/v1/model.ts";
 
 export function createApp(
-  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; allowedHosts?: string[]; secureCookie?: boolean; trustedProxies?: string[]; totpRoles?: string[]; devServer?: boolean } = {},
+  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; delivery?: ServiceConfig | null; allowedHosts?: string[]; secureCookie?: boolean; trustedProxies?: string[]; totpRoles?: string[]; devServer?: boolean } = {},
 ) {
   const now = options.now ?? Date.now;
   const setupToken = options.setupToken ?? randomBytes(32).toString("hex");
@@ -46,6 +48,9 @@ export function createApp(
   const ticketCache = createTicketCache(store.db);
   const flashdrop = flashdropConfig ? createFlashdropClient(flashdropConfig) : null;
   const ticketSync = flashdrop ? createTicketSync(flashdrop, ticketCache, now, flashdropConfig?.pageSize) : null;
+  // Repartidores (delivery-service): tiene su propia URL y se puede activar por separado.
+  const deliveryConfig = options.delivery === undefined ? serviceConfigFromEnv("FLASHDROP_DELIVERY_URL") : options.delivery;
+  const couriers = deliveryConfig ? createCourierClient(deliveryConfig) : null;
   const app = express();
   app.disable("x-powered-by");
   app.use(requestIdMiddleware);
@@ -399,10 +404,9 @@ export function createApp(
       next(error);
     }
   });
-  const TICKET_ROLES: User["role"][] = ["atencion", "operaciones", "supervision", "admin"];
   function ticketActor(res: express.Response) {
     const actor = res.locals.user as User;
-    requireThat(TICKET_ROLES.includes(actor.role), "Tu perfil no tiene permiso para esta acción.", 403);
+    requireThat(APP_DATA_ROLES.includes(actor.role), "Tu perfil no tiene permiso para esta acción.", 403);
     return actor;
   }
   function requireFlashdrop() {
@@ -506,6 +510,91 @@ export function createApp(
       next(error);
     }
   });
+  // Detalle de un pedido por id, por ejemplo desde la ficha de un repartidor. Siempre en vivo, sin copia local.
+  app.get("/api/app-orders/:id", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      const { client } = requireFlashdrop();
+      const id = Number(req.params.id);
+      requireThat(/^\d+$/.test(req.params.id) && Number.isSafeInteger(id) && id > 0, "Pedido inválido.", 404);
+      res.json(await client.order(id));
+    } catch (error) {
+      next(error);
+    }
+  });
+  const courierEntity = (id: number) => "Repartidor " + id;
+  function requireCouriers() {
+    requireThat(couriers, "La conexión con los repartidores no está configurada en este portal.", 503);
+    return couriers;
+  }
+  app.get("/api/couriers", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      if (!couriers) {
+        res.json({ enabled: false, items: [], page: 0, totalPages: 0, total: 0 });
+        return;
+      }
+      const { q, page } = parseCourierSearch(req.query);
+      res.json({ enabled: true, ...(await couriers.search(q, page)) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.get("/api/couriers/:id", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      const id = parseCourierId(req.params.id);
+      const courier = await requireCouriers().get(id);
+      res.json({ courier, history: store.auditFor(courierEntity(id)) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  const COURIER_ACTIONS = {
+    block: { done: "repartidor_bloqueado", unconfirmed: "bloqueo_sin_confirmar" },
+    unblock: { done: "repartidor_desbloqueado", unconfirmed: "desbloqueo_sin_confirmar" },
+  } as const;
+  for (const kind of ["block", "unblock"] as const) {
+    app.post("/api/couriers/:id/" + kind, async (req, res, next) => {
+      try {
+        const actor = res.locals.user as User;
+        requireThat(COURIER_ACTION_ROLES.includes(actor.role), "Tu perfil no tiene permiso para esta acción.", 403);
+        const client = requireCouriers();
+        const id = parseCourierId(req.params.id);
+        const { key, reason, force } = parseCourierAction(req.body, req.get("Idempotency-Key"));
+        const entity = courierEntity(id);
+        const hash = digest(JSON.stringify([kind, id, reason, force]));
+        /** true si esta misma operación ya quedó registrada: reintentar no debe duplicar la auditoría. */
+        const recorded = (state: string) => {
+          const row = store.db.prepare("SELECT digest FROM commands WHERE id=? AND user_id=?").get(key + state, actor.id) as { digest: string } | undefined;
+          requireThat(!row || row.digest === hash, "La clave ya corresponde a otra operación.", 409);
+          return Boolean(row);
+        };
+        const record = (state: string, action: string, detail: string) =>
+          store.transaction(() => {
+            if (recorded(state)) return;
+            store.db.prepare("INSERT INTO commands VALUES (?,?,?,?)").run(key + state, actor.id, hash, JSON.stringify({ ok: true, entity }));
+            store.audit(actor.name, action, entity, detail);
+          });
+        recorded("");
+        recorded(":sin-confirmar");
+        try {
+          const courier = kind === "block"
+            ? await client.block(id, actor.email, key, reason, force)
+            : await client.unblock(id, actor.email, key, reason);
+          record("", COURIER_ACTIONS[kind].done, reason + (force ? " (se bloqueó aunque tenía un pedido en curso)" : ""));
+          res.json({ courier, history: store.auditFor(entity) });
+        } catch (error) {
+          // Sin respuesta no se sabe si FlashDrop alcanzó a aplicarlo: queda en la auditoría con el código para revisarlo.
+          if (((error as { status?: number }).status ?? 500) >= 500)
+            record(":sin-confirmar", COURIER_ACTIONS[kind].unconfirmed, reason + " · FlashDrop no confirmó el resultado (código " + res.locals.requestId + ")");
+          throw error;
+        }
+      } catch (error) {
+        next(error);
+      }
+    });
+  }
   app.use("/api", (_req, res) =>
     res.status(404).json({ error: "Ruta no encontrada." }),
   );
@@ -533,6 +622,7 @@ export function createApp(
               ? "No se pudo completar la operación."
               : error.message,
           ...(reference ? { reference } : {}),
+          ...(error instanceof CourierConflict ? error.data : {}),
         });
     },
   );

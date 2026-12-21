@@ -1,8 +1,9 @@
 // Conector con los reportes que la app crea en orders-service (/api/internal/support).
 // La clave interna vive solo en este servidor: el navegador nunca la ve.
 import type { DatabaseSync } from "node:sqlite";
-import { ApiError, requireThat, text } from "./validation.ts";
-import { currentRequestId, logWithReference } from "./request-context.ts";
+import { requireThat, text } from "./validation.ts";
+import { logWithReference } from "./request-context.ts";
+import { createServiceCall, serviceConfigFromEnv, type ServiceConfig } from "./upstream.ts";
 
 export const TICKET_STATUSES = ["ABIERTO", "EN_ATENCION", "ESPERANDO_USUARIO", "RESUELTO", "CERRADO"] as const;
 export const TICKET_PRIORITIES = ["ALTA", "MEDIA", "BAJA"] as const;
@@ -60,10 +61,7 @@ interface SyncPage {
   nextSince: string | null;
   nextAfterId: number;
 }
-export interface FlashdropConfig {
-  baseUrl: string;
-  apiKey: string;
-  timeoutMs?: number;
+export interface FlashdropConfig extends ServiceConfig {
   pageSize?: number;
 }
 export interface TicketChange {
@@ -76,11 +74,7 @@ export interface TicketChange {
 
 /** Lee la configuración del entorno. Sin URL o sin clave, el portal funciona sin la app. */
 export function flashdropConfigFromEnv(env: NodeJS.ProcessEnv = process.env): FlashdropConfig | null {
-  const baseUrl = env.FLASHDROP_ORDERS_URL?.trim();
-  const apiKey = env.FLASHDROP_INTERNAL_API_KEY?.trim();
-  if (!baseUrl || !apiKey) return null;
-  requireThat(/^https?:\/\/[^\s]+$/.test(baseUrl), "FLASHDROP_ORDERS_URL debe ser una URL http(s).");
-  return { baseUrl: baseUrl.replace(/\/+$/, ""), apiKey, timeoutMs: Number(env.FLASHDROP_TIMEOUT_MS) || 8000 };
+  return serviceConfigFromEnv("FLASHDROP_ORDERS_URL", env);
 }
 
 function isTicket(value: unknown): value is AppTicket {
@@ -97,41 +91,7 @@ function isTicket(value: unknown): value is AppTicket {
 }
 
 export function createFlashdropClient(config: FlashdropConfig) {
-  async function call<T>(path: string, method = "GET", body?: unknown, actor?: string): Promise<T> {
-    let response: Response;
-    const requestId = currentRequestId();
-    const where = method + " " + path.split("?")[0];
-    try {
-      response = await fetch(config.baseUrl + path, {
-        method,
-        headers: {
-          Accept: "application/json",
-          "X-Internal-Api-Key": config.apiKey,
-          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-          ...(actor ? { "X-Support-Actor": actor } : {}),
-          ...(requestId ? { "X-Request-Id": requestId } : {}),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(config.timeoutMs ?? 8000),
-      });
-    } catch (cause) {
-      logWithReference("FlashDrop " + where + " sin respuesta: " + (cause as Error).message);
-      throw new ApiError(502, "FlashDrop no responde. Intenta de nuevo en unos segundos.");
-    }
-    const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-    if (!response.ok) {
-      // El detalle va solo al log del portal; al navegador le llega un mensaje genérico y el código de referencia.
-      if (response.status >= 500 || response.status === 401 || response.status === 403)
-        logWithReference("FlashDrop " + where + " respondió " + response.status + ": " + String(payload?.message ?? "sin detalle").slice(0, 300));
-      // 401/403: la clave interna no coincide; no se reenvía al agente como error suyo.
-      if (response.status === 401 || response.status === 403)
-        throw new ApiError(502, "El portal no está autorizado en FlashDrop. Revisa la clave interna.");
-      if ([400, 404, 409, 429].includes(response.status))
-        throw new ApiError(response.status, payload?.message || "FlashDrop rechazó la operación.");
-      throw new ApiError(502, "FlashDrop no pudo completar la operación.");
-    }
-    return payload as T;
-  }
+  const call = createServiceCall(config);
   const ticketPath = (id: number) => "/api/internal/support/tickets/" + encodeURIComponent(String(id));
   return {
     async sync(since: string | null, afterId: number, limit: number): Promise<SyncPage> {
@@ -147,12 +107,12 @@ export function createFlashdropClient(config: FlashdropConfig) {
       return ticket;
     },
     async reply(id: number, actor: string, body: string) {
-      const ticket = await call<AppTicket>(ticketPath(id) + "/messages", "POST", { body }, actor);
+      const ticket = await call<AppTicket>(ticketPath(id) + "/messages", { method: "POST", body: { body }, actor });
       requireThat(isTicket(ticket), "Respuesta de FlashDrop inválida.", 502);
       return ticket;
     },
     async update(id: number, actor: string, change: TicketChange) {
-      const ticket = await call<AppTicket>(ticketPath(id), "PATCH", change, actor);
+      const ticket = await call<AppTicket>(ticketPath(id), { method: "PATCH", body: change, actor });
       requireThat(isTicket(ticket), "Respuesta de FlashDrop inválida.", 502);
       return ticket;
     },
@@ -169,14 +129,14 @@ export type FlashdropClient = ReturnType<typeof createFlashdropClient>;
 
 // Detalle del pedido para el ticket (GET /api/internal/support/orders/{id} de orders-service).
 // Se copia solo lo que el portal muestra: si orders agrega campos, no pasan al navegador sin revisarlos.
-const str = (value: unknown) => (typeof value === "string" && value.length <= 2000 ? value : null);
-const int = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : null);
+export const str = (value: unknown) => (typeof value === "string" && value.length <= 2000 ? value : null);
+export const int = (value: unknown) => (typeof value === "number" && Number.isSafeInteger(value) ? value : null);
 /** Montos en CLP. Jackson puede serializar BigDecimal como número o como texto. */
 const money = (value: unknown) => {
   const parsed = typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value;
   return typeof parsed === "number" && Number.isFinite(parsed) ? Math.round(parsed) : null;
 };
-const list = (value: unknown, max = 200) => (Array.isArray(value) ? value.slice(0, max) : []);
+export const list = (value: unknown, max = 200) => (Array.isArray(value) ? value.slice(0, max) : []);
 
 export function toSupportOrder(value: unknown): SupportOrder | null {
   const raw = value as Record<string, unknown> | null;
@@ -288,8 +248,8 @@ export function createTicketSync(client: FlashdropClient, cache: TicketCache, no
 const NO_MARKUP = /[<>]/;
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 /** Mismas reglas que orders-service (SupportText), para avisar antes de llamar. */
-export function supportText(value: unknown, label: string, min: number) {
-  const clean = text(value, label, min, 1000);
+export function supportText(value: unknown, label: string, min: number, max = 1000) {
+  const clean = text(value, label, min, max);
   requireThat(!NO_MARKUP.test(clean) && !CONTROL.test(clean), label + " no puede llevar < > ni caracteres de control.");
   return clean;
 }

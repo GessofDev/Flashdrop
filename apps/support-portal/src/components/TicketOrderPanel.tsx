@@ -12,7 +12,7 @@ export type OrderState =
 const when = (value: string) => new Date(value).toLocaleString("es-CL", { timeZone: "America/Santiago" });
 
 /** Pedido del reporte: lo que el ejecutivo necesita para responder sin preguntarle a nadie. */
-export function TicketOrderPanel({ state, category, onRetry }: { state: OrderState; category: string; onRetry: () => void }) {
+export function TicketOrderPanel({ state, category, onRetry, onOpenCourier }: { state: OrderState; category?: string; onRetry: () => void; onOpenCourier?: (id: number) => void }) {
   if (state.status === "none") return null;
   if (state.status === "loading") return <div className="fd-meta">Cargando el pedido…</div>;
   if (state.status === "error")
@@ -36,7 +36,11 @@ export function TicketOrderPanel({ state, category, onRetry }: { state: OrderSta
             <dt>Comercio</dt>
             <dd>{order.restaurantName ?? "—"}{order.restaurantId ? " (id " + order.restaurantId + ")" : ""}</dd>
             <dt>Repartidor</dt>
-            <dd>{order.courierId ? "Id " + order.courierId : "Sin asignar"}</dd>
+            <dd>
+              {!order.courierId ? "Sin asignar" : onOpenCourier
+                ? <button type="button" className="fd-link" onClick={() => onOpenCourier(order.courierId!)}>Id {order.courierId} · ver ficha</button>
+                : "Id " + order.courierId}
+            </dd>
             <dt>Dirección</dt>
             <dd>{[order.address, order.commune].filter(Boolean).join(", ") || "—"}</dd>
             <dt>Recepción</dt>
