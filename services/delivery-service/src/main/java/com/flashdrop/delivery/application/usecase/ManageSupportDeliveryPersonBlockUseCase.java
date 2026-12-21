@@ -133,12 +133,15 @@ public class ManageSupportDeliveryPersonBlockUseCase {
                 return new BlockOutcome(!sameKey, null);
             }
 
-            Long activeOrderId = routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(id)).get(id);
-            Long releasableOrderId = findReleasableOrderId(activeOrderId);
+            if (sameKey) {
+                return new BlockOutcome(false, null);
+            }
 
+            Long activeOrderId = routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(id)).get(id);
             if (activeOrderId != null && !force) {
                 throw new DeliveryPersonActiveRouteConflictException(id, activeOrderId);
             }
+            Long releasableOrderId = force ? findReleasableOrderId(activeOrderId) : null;
 
             deliveryPersonRepository.updateActive(id, false);
             Instant now = clock.instant();

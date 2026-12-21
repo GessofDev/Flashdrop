@@ -248,6 +248,26 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
     }
 
     @Test
+    void block_whenSameIdempotencyKeyAfterUnblock_returnsCurrentWithoutReblocking() {
+        when(deliveryPersonRepository.findSupportByIdForUpdate(1L))
+                .thenReturn(Optional.of(new SupportDeliveryPersonView(1L, "101", true)));
+        when(blockEventRepository.findByDeliveryPersonIdAndActionAndIdempotencyKey(1L, BlockAction.BLOCK, "idem-1"))
+                .thenReturn(Optional.of(new DeliveryPersonBlockEventRecord(
+                        10L, 1L, BlockAction.BLOCK, "Incumplimiento grave", "soporte@flashdrop.cl", "idem-1", FIXED_NOW)));
+        SupportDeliveryPersonDetailResponse expected = new SupportDeliveryPersonDetailResponse(
+                1L, "101", "Ana P.", "ACTIVO", 5L, 0L, null, null, List.of());
+        when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(expected);
+
+        SupportDeliveryPersonDetailResponse result = useCase.block(
+                1L, "soporte@flashdrop.cl", "idem-1", "Incumplimiento grave", true);
+
+        assertThat(result).isEqualTo(expected);
+        verify(deliveryPersonRepository, never()).updateActive(any(), any(Boolean.class));
+        verify(blockEventRepository, never()).save(any());
+        verifyNoInteractions(userDirectoryPort, internalOrdersClient, routeRepository);
+    }
+
+    @Test
     void block_whenAuthUnavailable_propagatesExceptionForTransactionRollback() {
         when(deliveryPersonRepository.findSupportByIdForUpdate(1L))
                 .thenReturn(Optional.of(new SupportDeliveryPersonView(1L, "101", true)));
