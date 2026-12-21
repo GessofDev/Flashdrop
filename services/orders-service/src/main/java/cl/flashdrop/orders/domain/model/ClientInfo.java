@@ -20,8 +20,29 @@ public class ClientInfo {
 
     UUID clientId;
     String fullName;
+    String firstName;
+    String lastName;
     String email;
     String phone;
+
+    /**
+     * Nombre minimo para soporte (Ley 21.719): el nombre y la inicial del apellido, como "Ana P.". {@code null} si
+     * Auth no entrego ni nombre ni apellido (no se inventa uno).
+     */
+    public String supportName() {
+        boolean hasFirst = firstName != null && !firstName.isBlank();
+        boolean hasLast = lastName != null && !lastName.isBlank();
+        if (hasFirst && hasLast) {
+            return firstName.trim() + " " + Character.toUpperCase(lastName.trim().charAt(0)) + ".";
+        }
+        if (hasFirst) {
+            return firstName.trim();
+        }
+        if (hasLast) {
+            return Character.toUpperCase(lastName.trim().charAt(0)) + ".";
+        }
+        return null;
+    }
 
     /** Nombre descriptivo usado en las respuestas de la API. */
     public String fullName() {

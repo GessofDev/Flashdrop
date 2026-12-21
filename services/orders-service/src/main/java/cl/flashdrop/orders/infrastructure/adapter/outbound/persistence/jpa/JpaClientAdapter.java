@@ -86,6 +86,8 @@ public class JpaClientAdapter implements ClientPort {
         return Optional.of(ClientInfo.builder()
                 .clientId(clientId)
                 .fullName(user.map(UserInfo::getFullName).orElse("Cliente"))
+                .firstName(user.map(UserInfo::getFirstName).orElse(null))
+                .lastName(user.map(UserInfo::getLastName).orElse(null))
                 .email(user.map(UserInfo::getEmail).orElse(null))
                 .phone(user.map(UserInfo::getPhone).orElse(null))
                 .build());

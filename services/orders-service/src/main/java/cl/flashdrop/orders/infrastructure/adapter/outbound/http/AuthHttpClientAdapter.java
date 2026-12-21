@@ -48,6 +48,8 @@ public class AuthHttpClientAdapter implements UserPort {
             }
             return Optional.of(UserInfo.builder()
                     .fullName(buildFullName(dto.name(), dto.lastName()))
+                    .firstName(blankToNull(dto.name()))
+                    .lastName(blankToNull(dto.lastName()))
                     .email(dto.email())
                     .phone(dto.phone())
                     .build());
@@ -59,6 +61,10 @@ public class AuthHttpClientAdapter implements UserPort {
         } catch (ResourceAccessException e) {
             throw InternalHttpSupport.connectionFailure(SERVICE, e);
         }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     /**

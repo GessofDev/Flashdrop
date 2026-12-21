@@ -43,6 +43,8 @@ class AuthHttpClientAdapterTest {
 
         assertTrue(result.isPresent());
         assertEquals("Felipe Pousa", result.get().getFullName());
+        assertEquals("Felipe", result.get().getFirstName());
+        assertEquals("Pousa", result.get().getLastName());
         assertEquals("felipe@example.com", result.get().getEmail());
         assertEquals("+56911111111", result.get().getPhone());
     }
