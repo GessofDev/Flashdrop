@@ -27,10 +27,16 @@ public class SearchUsersService implements SearchUsersUseCase {
 
     @Override
     public List<InternalUserSummary> search(String query, String role, Integer limit) {
-        String text = query == null ? "" : query.trim().replaceAll("\\s+", " ");
-        if (text.length() < MIN_QUERY || text.length() > MAX_QUERY || CONTROL.matcher(text).find()) {
+        // Se valida lo recibido antes de normalizar: si no, un texto enorme de puros espacios
+        // o con saltos de línea pasaría por el reemplazo y quedaría como válido.
+        String raw = query == null ? "" : query.trim();
+        if (raw.length() < MIN_QUERY || raw.length() > MAX_QUERY) {
             throw new InvalidUserException("q debe tener entre " + MIN_QUERY + " y " + MAX_QUERY + " caracteres");
         }
+        if (CONTROL.matcher(raw).find()) {
+            throw new InvalidUserException("q no puede llevar caracteres de control");
+        }
+        String text = raw.replaceAll("\\s+", " ");
         int size = limit == null ? DEFAULT_LIMIT : limit;
         if (size < 1 || size > MAX_LIMIT) {
             throw new InvalidUserException("limit debe estar entre 1 y " + MAX_LIMIT);

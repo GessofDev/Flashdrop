@@ -75,7 +75,7 @@ public class AuthenticateUserService implements AuthenticateUserUseCase {
 
         // Suspendida por soporte: se avisa solo después de comprobar la contraseña, así el
         // mensaje no le revela a nadie sin la clave qué cuentas existen o están suspendidas.
-        if (credentials.isSuspended(found.get().userId())) {
+        if (found.get().suspended()) {
             rateLimiter.recordFailure(ipKey);
             rateLimiter.recordFailure(loginKey);
             audit.record(new AuditLogger.AuditEvent("LOGIN_SUSPENDED", login, "FAIL", command.clientIp()));

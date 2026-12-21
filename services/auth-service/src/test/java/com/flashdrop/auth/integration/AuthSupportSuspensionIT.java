@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -21,6 +22,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -64,7 +66,7 @@ class AuthSupportSuspensionIT {
     private final ObjectMapper json = new ObjectMapper();
 
     @Test
-    void suspenderCortaLoginRenovacionYValidacionYReactivarLosDevuelve() throws Exception {
+    void suspendAndReactivate_existingAccount_cutsAndRestoresAccess() throws Exception {
         long id = alta("suspendido@flashdrop.cl", "Pedro", "Suspendido");
         JsonNode sesion = login("suspendido@flashdrop.cl", PASS);
 
@@ -75,7 +77,8 @@ class AuthSupportSuspensionIT {
                         .content("{\"reason\":\"Tres entregas fallidas sin justificar\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.suspended").value(true))
-                .andExpect(jsonPath("$.actor").value(ACTOR));
+                .andExpect(jsonPath("$.actor").value(ACTOR))
+                .andExpect(jsonPath("$.suspendedAt").isNotEmpty());
 
         // Con la contraseña correcta se le dice que está suspendida; con la incorrecta, el error genérico de siempre.
         mvc.perform(post("/auth/login").contentType("application/json").content(loginBody("suspendido@flashdrop.cl", PASS)))
@@ -128,7 +131,7 @@ class AuthSupportSuspensionIT {
     }
 
     @Test
-    void cancelarUnaEliminacionNoReactivaAUnSuspendido() throws Exception {
+    void login_suspendedAccountAfterCancelledDeletion_staysSuspended() throws Exception {
         long id = alta("doble@flashdrop.cl", "Doble", "Estado");
         mvc.perform(post("/api/internal/support/users/" + id + "/suspend")
                         .header("X-Internal-Api-Key", INTERNAL_KEY)
@@ -147,7 +150,7 @@ class AuthSupportSuspensionIT {
     }
 
     @Test
-    void laBusquedaFiltraPorRolYTomaLosComodinesLiteral() throws Exception {
+    void search_roleAndWildcards_filtersByRoleAndMatchesLiterally() throws Exception {
         long repartidor = alta("rodrigo.reparto@flashdrop.cl", "Rodrigo", "Muñoz");
         alta("rodrigo.cliente@flashdrop.cl", "Rodrigo", "Cliente");
         alta("porciento@flashdrop.cl", "Cien%", "Real");
@@ -181,6 +184,31 @@ class AuthSupportSuspensionIT {
                         .header("X-Internal-Api-Key", INTERNAL_KEY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void suspend_accountWithoutCredentials_returnsNotFoundInsteadOfConflict() throws Exception {
+        long id = alta("sincredenciales@flashdrop.cl", "Sin", "Credenciales");
+        jdbc.update("delete from login where id_users = ?", id);
+
+        for (String accion : List.of("suspend", "reactivate")) {
+            mvc.perform(post("/api/internal/support/users/" + id + "/" + accion)
+                            .header("X-Internal-Api-Key", INTERNAL_KEY)
+                            .header("X-Support-Actor", ACTOR)
+                            .contentType("application/json")
+                            .content("{\"reason\":\"Cuenta eliminada en paralelo\"}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error").value("NOT_FOUND"));
+        }
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from account_suspension_events where user_id = ?", Integer.class, id));
+    }
+
+    @Test
+    void loginTable_incompleteSuspension_isRejectedByConstraint() throws Exception {
+        long id = alta("incompleta@flashdrop.cl", "Fila", "Incompleta");
+        assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update("update login set suspended_at = now() where id_users = ?", id));
     }
 
     private long alta(String email, String nombre, String apellido) throws Exception {

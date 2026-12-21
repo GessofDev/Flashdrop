@@ -25,7 +25,7 @@ class SearchUsersServiceTest {
     private final SearchUsersService service = new SearchUsersService(users, roles);
 
     @Test
-    void buscaPorNombreConElRolCanonicoYDevuelveSoloIdNombreYApellido() {
+    void search_nameAndRole_usesCanonicalRoleAndReturnsOnlyNames() {
         when(roles.findByName("repartidor")).thenReturn(Optional.of(new Role(3L, "Repartidor", "/delivery")));
         when(users.searchByName("pedro so", "Repartidor", 20))
                 .thenReturn(List.of(new UserRepository.NameMatch(8L, "Pedro", "Soto")));
@@ -36,7 +36,7 @@ class SearchUsersServiceTest {
     }
 
     @Test
-    void sinRolNoFiltraYRespetaElLimite() {
+    void search_blankRole_doesNotFilterAndKeepsLimit() {
         when(users.searchByName("ana", null, 50)).thenReturn(List.of());
         assertEquals(List.of(), service.search("ana", "  ", 50));
         verify(users).searchByName("ana", null, 50);
@@ -44,8 +44,9 @@ class SearchUsersServiceTest {
     }
 
     @Test
-    void validaElTextoElLimiteYElRol() {
-        for (String q : new String[] {null, "", " a ", "x".repeat(61), "pe\u0000dro"}) {
+    void search_invalidTextLimitOrRole_throwsWithoutQuerying() {
+        for (String q : new String[] {null, "", " a ", "x".repeat(61), "pe\u0000dro", "pedro\nsoto",
+                "pe" + " ".repeat(5000) + "dro"}) {
             assertThrows(InvalidUserException.class, () -> service.search(q, null, null), String.valueOf(q));
         }
         assertThrows(InvalidUserException.class, () -> service.search("pedro", null, 0));

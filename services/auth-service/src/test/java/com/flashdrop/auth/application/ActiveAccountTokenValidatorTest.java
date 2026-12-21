@@ -3,6 +3,7 @@ package com.flashdrop.auth.application;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -25,7 +26,7 @@ class ActiveAccountTokenValidatorTest {
     @Test
     void validate_activeAccount_returnsTheSameClaims() {
         when(delegate.validate("t")).thenReturn(claims);
-        when(credentials.isActive(7L)).thenReturn(true);
+        when(credentials.isUsable(7L)).thenReturn(true);
 
         assertSame(claims, validator.validate("t"));
     }
@@ -33,7 +34,7 @@ class ActiveAccountTokenValidatorTest {
     @Test
     void validate_disabledOrDeletedAccount_isRejectedEvenWithAValidSignature() {
         when(delegate.validate("t")).thenReturn(claims);
-        when(credentials.isActive(7L)).thenReturn(false);
+        when(credentials.isUsable(7L)).thenReturn(false);
 
         assertThrows(InvalidTokenException.class, () -> validator.validate("t"));
     }
@@ -46,13 +47,14 @@ class ActiveAccountTokenValidatorTest {
         org.mockito.Mockito.verifyNoInteractions(credentials);
     }
 
-    /** Suspendida por soporte: Orders deja de aceptar su token al instante, aunque la cuenta siga activa. */
     @Test
-    void validate_suspendedAccount_isRejectedEvenWithAValidSignature() {
+    void validate_unusableAccount_looksUpCredentialsOnlyOnce() {
         when(delegate.validate("t")).thenReturn(claims);
-        when(credentials.isActive(7L)).thenReturn(true);
-        when(credentials.isSuspended(7L)).thenReturn(true);
+        when(credentials.isUsable(7L)).thenReturn(false);
 
         assertThrows(InvalidTokenException.class, () -> validator.validate("t"));
+        // Orders llama a /auth/validate en cada request: una sola consulta a credenciales.
+        verify(credentials).isUsable(7L);
+        org.mockito.Mockito.verifyNoMoreInteractions(credentials);
     }
 }

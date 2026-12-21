@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class LikeEscapeTest {
 
     @Test
-    void escapaComodinesYLaBarraInvertida() {
+    void escapeLike_wildcardsAndBackslash_areEscaped() {
         assertEquals("100\\% real\\_ok\\\\x", JpaUserRepositoryAdapter.escapeLike("100% real_ok\\x"));
         assertEquals("josé pérez", JpaUserRepositoryAdapter.escapeLike("josé pérez"));
     }

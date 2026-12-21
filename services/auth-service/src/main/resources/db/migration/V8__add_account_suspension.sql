@@ -7,7 +7,12 @@
 alter table public.login
   add column suspended_at     timestamptz,
   add column suspended_reason text,
-  add column suspended_by     text;
+  add column suspended_by     text,
+  -- Las tres columnas van juntas: o todas con valor, o todas en null.
+  add constraint login_suspension_complete check (
+    (suspended_at is null) = (suspended_reason is null)
+    and (suspended_at is null) = (suspended_by is null)
+  );
 
 comment on column public.login.suspended_at is
   'Momento de la suspensión por soporte; null = no suspendida. Independiente de status (eliminación).';

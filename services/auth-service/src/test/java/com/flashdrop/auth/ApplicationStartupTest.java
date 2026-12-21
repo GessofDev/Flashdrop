@@ -172,7 +172,7 @@ class ApplicationStartupTest {
      *  sin token responde el controlador (401) y no el denyAll (403). */
     @Test
     void solicitarCambioDeEmailAtraviesaLaCadenaDeSeguridadConUnJwtReal() throws Exception {
-        when(credentials.isActive(1L)).thenReturn(true);
+        when(credentials.isUsable(1L)).thenReturn(true);
         String jwt = tokens.issue(new TokenClaims(1L, "cliente@demo.cl", List.of("Cliente")));
 
         mvc.perform(post("/auth/email/change-request").header("Authorization", "Bearer " + jwt)
@@ -203,7 +203,7 @@ class ApplicationStartupTest {
      */
     @Test
     void validateAceptaUnJwtRealYDevuelveSusClaims() throws Exception {
-        when(credentials.isActive(42L)).thenReturn(true);
+        when(credentials.isUsable(42L)).thenReturn(true);
         String jwt = tokens.issue(new TokenClaims(42L, "real@flashdrop.cl", List.of("Cliente")));
 
         mvc.perform(get("/auth/validate").header("Authorization", "Bearer " + jwt))
@@ -216,7 +216,7 @@ class ApplicationStartupTest {
     /** F5: una cuenta inhabilitada o eliminada no valida aunque el token tenga firma vigente. */
     @Test
     void validateRechazaElTokenDeUnaCuentaInhabilitada() throws Exception {
-        when(credentials.isActive(43L)).thenReturn(false);
+        when(credentials.isUsable(43L)).thenReturn(false);
         String jwt = tokens.issue(new TokenClaims(43L, "baja@flashdrop.cl", List.of("Cliente")));
 
         mvc.perform(get("/auth/validate").header("Authorization", "Bearer " + jwt))
@@ -255,7 +255,7 @@ class ApplicationStartupTest {
                 1L, new Email("cliente@demo.cl"), null, "Cliente", "Demo",
                 "+56911111111", null, List.of(), Instant.now())));
         when(users.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
-        when(credentials.isActive(1L)).thenReturn(true);
+        when(credentials.isUsable(1L)).thenReturn(true);
         String jwt = tokens.issue(new TokenClaims(1L, "cliente@demo.cl", List.of("Cliente")));
 
         mvc.perform(put("/auth/profile").header("Authorization", "Bearer " + jwt)
@@ -319,7 +319,7 @@ class ApplicationStartupTest {
         when(users.findById(1L)).thenReturn(Optional.of(new User(
                 1L, new Email("cliente@demo.cl"), null, "Cliente", "Demo",
                 "+56911111111", null, List.of(), Instant.now())));
-        when(credentials.isActive(1L)).thenReturn(true);
+        when(credentials.isUsable(1L)).thenReturn(true);
         String jwt = tokens.issue(new TokenClaims(1L, "cliente@demo.cl", List.of("Cliente")));
 
         java.awt.image.BufferedImage image =
@@ -341,7 +341,7 @@ class ApplicationStartupTest {
         when(users.findById(1L)).thenReturn(Optional.of(new User(
                 1L, new Email("cliente@demo.cl"), null, "Cliente", "Demo",
                 "+56911111111", null, List.of(), Instant.now())));
-        when(credentials.isActive(1L)).thenReturn(true);
+        when(credentials.isUsable(1L)).thenReturn(true);
         String jwt = tokens.issue(new TokenClaims(1L, "cliente@demo.cl", List.of("Cliente")));
 
         mvc.perform(get("/auth/profile/photo").header("Authorization", "Bearer " + jwt))

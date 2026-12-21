@@ -45,7 +45,7 @@ class InternalSupportUserControllerTest {
     }
 
     @Test
-    void suspenderPasaElMotivoYElActorYDevuelveElEstado() throws Exception {
+    void suspend_validRequest_passesReasonAndActorAndReturnsStatus() throws Exception {
         when(suspensions.suspend(eq(42L), eq(MOTIVO), eq("sup@gessof.cl"), any()))
                 .thenReturn(new SuspensionStatus(42L, true, Instant.parse("2026-12-18T15:00:00Z"), MOTIVO, "sup@gessof.cl"));
 
@@ -62,7 +62,7 @@ class InternalSupportUserControllerTest {
     }
 
     @Test
-    void sinLaClaveInternaNoSeSuspende() throws Exception {
+    void suspend_missingInternalKey_returnsForbidden() throws Exception {
         mvc.perform(post("/api/internal/support/users/42/suspend")
                         .contentType("application/json")
                         .content("{\"reason\":\"" + MOTIVO + "\"}"))
@@ -71,7 +71,7 @@ class InternalSupportUserControllerTest {
     }
 
     @Test
-    void losErroresVanEnElFormatoInterno() throws Exception {
+    void suspensionEndpoints_domainErrors_useInternalErrorFormat() throws Exception {
         when(suspensions.suspend(eq(42L), any(), any(), any())).thenThrow(AccountSuspensionConflictException.alreadySuspended());
         mvc.perform(post("/api/internal/support/users/42/suspend")
                         .header("X-Internal-Api-Key", API_KEY)
@@ -103,7 +103,7 @@ class InternalSupportUserControllerTest {
     }
 
     @Test
-    void laBusquedaDevuelveSoloIdNombreYApellido() throws Exception {
+    void search_validQuery_returnsOnlyIdNameAndLastName() throws Exception {
         when(search.search("pedro", "Repartidor", 10)).thenReturn(List.of(new InternalUserSummary(8L, "Pedro", "Soto")));
 
         mvc.perform(get("/api/internal/users/search").param("q", "pedro").param("role", "Repartidor").param("limit", "10")

@@ -17,14 +17,11 @@ public interface CredentialStore {
     /** Habilita o inhabilita el acceso de la cuenta (login.status). */
     void setActive(Long userId, boolean active);
 
-    /** false si la cuenta esta inhabilitada o ya no existe. */
-    boolean isActive(Long userId);
-
     /**
-     * true si soporte suspendió la cuenta. Es independiente de {@link #isActive}:
-     * status marca la eliminación de la cuenta; la suspensión va en columnas propias.
+     * true si la cuenta puede operar: existe, está activa (login.status) y soporte no la
+     * suspendió. Una sola consulta: /auth/validate la ejecuta en cada request de Orders.
      */
-    boolean isSuspended(Long userId);
+    boolean isUsable(Long userId);
 
     /** Suspensión vigente, o vacío si la cuenta no está suspendida o no existe. */
     Optional<AccountSuspension> findSuspension(Long userId);

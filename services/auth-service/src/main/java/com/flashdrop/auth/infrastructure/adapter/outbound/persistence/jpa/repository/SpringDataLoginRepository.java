@@ -16,7 +16,7 @@ public interface SpringDataLoginRepository extends JpaRepository<LoginEntity, Lo
 
     boolean existsByLogin(String login);
 
-    boolean existsByUserIdAndSuspendedAtIsNotNull(Long userId);
+    boolean existsByUserIdAndStatusAndSuspendedAtIsNull(Long userId, Integer status);
 
     /** Solo escribe si no estaba suspendida: dos suspensiones simultáneas no se pisan. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

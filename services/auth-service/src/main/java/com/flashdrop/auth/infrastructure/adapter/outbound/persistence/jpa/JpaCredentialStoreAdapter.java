@@ -61,14 +61,8 @@ public class JpaCredentialStoreAdapter implements CredentialStore {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean isActive(Long userId) {
-        return logins.findByUserId(userId).map(e -> Integer.valueOf(1).equals(e.getStatus())).orElse(false);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public boolean isSuspended(Long userId) {
-        return logins.existsByUserIdAndSuspendedAtIsNotNull(userId);
+    public boolean isUsable(Long userId) {
+        return logins.existsByUserIdAndStatusAndSuspendedAtIsNull(userId, 1);
     }
 
     @Override
@@ -110,6 +104,7 @@ public class JpaCredentialStoreAdapter implements CredentialStore {
     private Credentials toDomain(LoginEntity e) {
         return new Credentials(
                 e.getId(), e.getUserId(), e.getLogin(), e.getPassword(),
-                Integer.valueOf(1).equals(e.getStatus()) ? ACTIVO : "INACTIVE");
+                Integer.valueOf(1).equals(e.getStatus()) ? ACTIVO : "INACTIVE",
+                e.getSuspendedAt() != null);
     }
 }

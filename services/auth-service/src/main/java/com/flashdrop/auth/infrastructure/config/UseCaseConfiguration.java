@@ -120,11 +120,11 @@ public class UseCaseConfiguration {
     }
 
     @Bean
-    AccountSuspensionUseCase accountSuspensionUseCase(UserRepository users, CredentialStore credentials,
+    AccountSuspensionUseCase accountSuspensionUseCase(CredentialStore credentials,
                                                       AccountSuspensionLog suspensionLog,
                                                       RefreshTokenManager refreshTokens,
                                                       TransactionalRunner txRunner, AuditLogger audit) {
-        return new AccountSuspensionService(users, credentials, suspensionLog, refreshTokens, txRunner, audit,
+        return new AccountSuspensionService(credentials, suspensionLog, refreshTokens, txRunner, audit,
                 Clock.systemUTC());
     }
 

@@ -53,7 +53,7 @@ class ConfirmEmailChangeServiceTest {
     void setUp() {
         when(opaque.hash("raw-token")).thenReturn("hashed-token");
         when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(credentials.isActive(7L)).thenReturn(true);
+        when(credentials.isUsable(7L)).thenReturn(true);
     }
 
     private static EmailChangeToken boundToken(String targetEmail) {
@@ -148,9 +148,9 @@ class ConfirmEmailChangeServiceTest {
     }
 
     @Test
-    void confirmChange_inactiveAccount_cannotChangeEmail() {
+    void confirmChange_inactiveOrSuspendedAccount_cannotChangeEmail() {
         when(emailChangeTokens.consume("hashed-token", NOW)).thenReturn(Optional.of(boundToken("new@demo.cl")));
-        when(credentials.isActive(7L)).thenReturn(false);
+        when(credentials.isUsable(7L)).thenReturn(false);
 
         assertThrows(InvalidEmailChangeTokenException.class,
                 () -> service.confirmChange(new ConfirmEmailChangeCommand("raw-token", "new@demo.cl", "1.2.3.4")));

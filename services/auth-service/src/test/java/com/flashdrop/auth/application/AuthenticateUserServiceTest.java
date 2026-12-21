@@ -100,11 +100,10 @@ class AuthenticateUserServiceTest {
 
     /** Cuenta suspendida por soporte y contraseña correcta: se avisa que está suspendida, sin emitir tokens. */
     @Test
-    void cuentaSuspendidaConClaveCorrectaLanzaCuentaSuspendidaSinEmitirTokens() {
-        var creds = new Credentials(1L, 5L, "repartidor@x.cl", "hash", "ACTIVE");
+    void authenticate_suspendedAccountWithCorrectPassword_throwsAccountSuspendedWithoutTokens() {
+        var creds = new Credentials(1L, 5L, "repartidor@x.cl", "hash", "ACTIVE", true);
         when(credentials.findByLogin("repartidor@x.cl")).thenReturn(Optional.of(creds));
         when(hasher.matches("buena", "hash")).thenReturn(true);
-        when(credentials.isSuspended(5L)).thenReturn(true);
 
         AccountSuspendedException error = assertThrows(AccountSuspendedException.class,
                 () -> service.authenticate(new AuthenticateCommand("repartidor@x.cl", "buena", "1.2.3.4")));
@@ -117,14 +116,12 @@ class AuthenticateUserServiceTest {
 
     /** Con la clave incorrecta no se revela la suspensión: el mismo error genérico de siempre (S-07). */
     @Test
-    void cuentaSuspendidaConClaveIncorrectaNoRevelaLaSuspension() {
-        var creds = new Credentials(1L, 5L, "repartidor@x.cl", "hash", "ACTIVE");
+    void authenticate_suspendedAccountWithWrongPassword_throwsGenericInvalidCredentials() {
+        var creds = new Credentials(1L, 5L, "repartidor@x.cl", "hash", "ACTIVE", true);
         when(credentials.findByLogin("repartidor@x.cl")).thenReturn(Optional.of(creds));
         when(hasher.matches("mala", "hash")).thenReturn(false);
-        when(credentials.isSuspended(5L)).thenReturn(true);
 
         assertThrows(InvalidCredentialsException.class,
                 () -> service.authenticate(new AuthenticateCommand("repartidor@x.cl", "mala", "1.2.3.4")));
-        verify(credentials, never()).isSuspended(any());
     }
 }

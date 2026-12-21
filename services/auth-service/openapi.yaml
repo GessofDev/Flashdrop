@@ -1261,18 +1261,26 @@ components:
 
     ErrorResponse:
       type: object
+      description: >-
+        Error de los endpoints públicos (ApiError de shared-observability).
+        Los internos usan InternalErrorResponse.
+      required: [code, service, message]
       properties:
-        error:
+        code:
           type: string
-          description: Tipo de error
-          example: Bad Request
+          description: Código estable; es el campo que debe leer el cliente
+          example: ACCOUNT_SUSPENDED
+        service:
+          type: string
+          example: auth-service
+        traceId:
+          type: string
+          nullable: true
+          description: Identificador para buscar la solicitud en los logs
         message:
           type: string
-          description: Descripción del error
-          example: Email ya registrado
-        timestamp:
-          type: string
-          format: date-time
+          description: Descripción del error para mostrar
+          example: Tu cuenta está suspendida, contacta a soporte
 
   responses:
     InternalForbidden:

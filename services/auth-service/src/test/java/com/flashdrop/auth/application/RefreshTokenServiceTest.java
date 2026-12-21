@@ -70,7 +70,7 @@ class RefreshTokenServiceTest {
     void unRefreshTokenValidoProduceUnNuevoAccessJwt() {
         when(refreshTokens.rotate(REFRESH_CRUDO))
                 .thenReturn(new RefreshTokenManager.Rotation(ID_USUARIO, REFRESH_NUEVO));
-        when(credentials.isActive(ID_USUARIO)).thenReturn(true);
+        when(credentials.isUsable(ID_USUARIO)).thenReturn(true);
         when(users.findById(ID_USUARIO)).thenReturn(Optional.of(usuario()));
         when(tokens.issue(any(TokenClaims.class))).thenReturn(JWT_NUEVO);
         when(tokens.accessTtlSeconds()).thenReturn(TTL);
@@ -94,7 +94,7 @@ class RefreshTokenServiceTest {
     void elJwtSeEmiteConLosClaimsDelUsuarioDeLaRotacion() {
         when(refreshTokens.rotate(REFRESH_CRUDO))
                 .thenReturn(new RefreshTokenManager.Rotation(ID_USUARIO, REFRESH_NUEVO));
-        when(credentials.isActive(ID_USUARIO)).thenReturn(true);
+        when(credentials.isUsable(ID_USUARIO)).thenReturn(true);
         when(users.findById(ID_USUARIO)).thenReturn(Optional.of(usuario()));
         when(tokens.issue(any(TokenClaims.class))).thenReturn(JWT_NUEVO);
 
@@ -115,7 +115,7 @@ class RefreshTokenServiceTest {
     void siElUsuarioYaNoExisteNoSeEmiteNingunToken() {
         when(refreshTokens.rotate(REFRESH_CRUDO))
                 .thenReturn(new RefreshTokenManager.Rotation(ID_USUARIO, REFRESH_NUEVO));
-        when(credentials.isActive(ID_USUARIO)).thenReturn(true);
+        when(credentials.isUsable(ID_USUARIO)).thenReturn(true);
         when(users.findById(ID_USUARIO)).thenReturn(Optional.empty());
 
         assertThrows(InvalidTokenException.class,
@@ -139,12 +139,12 @@ class RefreshTokenServiceTest {
         verify(tokens, never()).issue(any());
     }
 
-    /** Si la cuenta esta inactiva, rechaza el refresh, revoca los tokens y no emite JWT. */
+    /** Si la cuenta esta inactiva o suspendida, rechaza el refresh, revoca los tokens y no emite JWT. */
     @Test
     void siLaCuentaEstaInactivaNoSeEmiteTokenYSeRevocaElRefresh() {
         when(refreshTokens.rotate(REFRESH_CRUDO))
                 .thenReturn(new RefreshTokenManager.Rotation(ID_USUARIO, REFRESH_NUEVO));
-        when(credentials.isActive(ID_USUARIO)).thenReturn(false);
+        when(credentials.isUsable(ID_USUARIO)).thenReturn(false);
 
         assertThrows(InvalidTokenException.class,
                 () -> service.refresh(new RefreshCommand(REFRESH_CRUDO)));
@@ -159,21 +159,6 @@ class RefreshTokenServiceTest {
         service.logout(REFRESH_CRUDO);
 
         verify(refreshTokens).revoke(REFRESH_CRUDO);
-        verify(tokens, never()).issue(any());
-    }
-
-    /** Cuenta activa pero suspendida por soporte: tampoco renueva y se revocan sus refresh tokens. */
-    @Test
-    void siLaCuentaEstaSuspendidaNoSeEmiteTokenYSeRevocaElRefresh() {
-        when(refreshTokens.rotate(REFRESH_CRUDO))
-                .thenReturn(new RefreshTokenManager.Rotation(ID_USUARIO, REFRESH_NUEVO));
-        when(credentials.isActive(ID_USUARIO)).thenReturn(true);
-        when(credentials.isSuspended(ID_USUARIO)).thenReturn(true);
-
-        assertThrows(InvalidTokenException.class,
-                () -> service.refresh(new RefreshCommand(REFRESH_CRUDO)));
-
-        verify(refreshTokens).revokeAllForUser(ID_USUARIO);
         verify(tokens, never()).issue(any());
     }
 }

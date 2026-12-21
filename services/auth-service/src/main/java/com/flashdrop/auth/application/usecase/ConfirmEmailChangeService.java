@@ -81,8 +81,9 @@ public class ConfirmEmailChangeService implements ConfirmEmailChangeUseCase {
                     throw new InvalidEmailChangeTokenException();
                 }
 
-                if (!credentials.isActive(userId)) {
-                    // An account pending deletion must not change its email.
+                if (!credentials.isUsable(userId)) {
+                    // An account pending deletion or suspended by support must not change
+                    // its email: a link requested earlier would free the old address.
                     throw new InvalidEmailChangeTokenException();
                 }
 
