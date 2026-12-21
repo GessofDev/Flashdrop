@@ -130,6 +130,9 @@ public class HttpUserDirectoryClientAdapter implements UserDirectoryPort {
                     .filter(u -> u.id() != null)
                     .map(u -> new InternalUserSummary(u.id(), u.name(), u.lastName()))
                     .toList();
+        } catch (HttpClientErrorException.BadRequest ex) {
+            log.warn("auth-service rejected courier search query '{}': {}", query, ex.getMessage());
+            throw new IllegalArgumentException("Invalid courier search query", ex);
         } catch (RestClientException ex) {
             log.error("auth-service failed searching couriers for query '{}': {}", query, ex.getMessage());
             throw new UserDirectoryUnavailableException(ex);
@@ -148,6 +151,9 @@ public class HttpUserDirectoryClientAdapter implements UserDirectoryPort {
                     .toBodilessEntity();
         } catch (HttpClientErrorException.Conflict ex) {
             log.info("auth-service user {} already suspended (409), treating as idempotent", userId);
+        } catch (HttpClientErrorException.BadRequest ex) {
+            log.warn("auth-service rejected suspend for user {}: {}", userId, ex.getMessage());
+            throw new IllegalArgumentException("Invalid suspend request for auth-service", ex);
         } catch (RestClientException ex) {
             log.error("auth-service failed suspending user {}: {}", userId, ex.getMessage());
             throw new UserDirectoryUnavailableException(ex);
@@ -166,6 +172,9 @@ public class HttpUserDirectoryClientAdapter implements UserDirectoryPort {
                     .toBodilessEntity();
         } catch (HttpClientErrorException.Conflict ex) {
             log.info("auth-service user {} already active (409), treating as idempotent", userId);
+        } catch (HttpClientErrorException.BadRequest ex) {
+            log.warn("auth-service rejected reactivate for user {}: {}", userId, ex.getMessage());
+            throw new IllegalArgumentException("Invalid reactivate request for auth-service", ex);
         } catch (RestClientException ex) {
             log.error("auth-service failed reactivating user {}: {}", userId, ex.getMessage());
             throw new UserDirectoryUnavailableException(ex);

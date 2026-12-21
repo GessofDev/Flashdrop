@@ -67,4 +67,6 @@ public interface RouteRepository {
             Instant since);
 
     Map<Long, Long> findActiveOrderIdsByDeliveryPersonIds(Collection<Long> deliveryPersonIds);
+
+    List<FailedDeliveryView> findRecentFailedDeliveries(Long deliveryPersonId, int limit);
 }

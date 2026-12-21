@@ -1,12 +1,14 @@
 package com.flashdrop.delivery.application.usecase;
 
 import com.flashdrop.delivery.application.dto.ActiveBlockInfo;
+import com.flashdrop.delivery.application.dto.FailedDeliveryInfo;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonDetailResponse;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonPageResponse;
 import com.flashdrop.delivery.application.port.outbound.BlockAction;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonBlockEventRecord;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonBlockEventRepository;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonRepository;
+import com.flashdrop.delivery.application.port.outbound.FailedDeliveryView;
 import com.flashdrop.delivery.application.port.outbound.InternalUserSummary;
 import com.flashdrop.delivery.application.port.outbound.PagedResult;
 import com.flashdrop.delivery.application.port.outbound.RouteRepository;
@@ -188,7 +190,17 @@ class GetSupportDeliveryPersonsUseCaseTest {
     }
 
     @Test
+    void list_whenTextQueryOutOfRange_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> useCase.list("a", 0, 20))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> useCase.list("a".repeat(61), 0, 20))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(userDirectoryPort, deliveryPersonRepository);
+    }
+
+    @Test
     void getById_whenFound_returnsDetailWithNullActiveBlock() {
+        Instant failedAt = Instant.parse("2026-04-13T18:15:00Z");
         when(deliveryPersonRepository.findSupportById(7L))
                 .thenReturn(Optional.of(new SupportDeliveryPersonView(7L, "707", true)));
         when(userDirectoryPort.findUsersByIds(List.of(707L)))
@@ -201,6 +213,8 @@ class GetSupportDeliveryPersonsUseCaseTest {
                 .thenReturn(Map.of(7L, 1L));
         when(routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(7L)))
                 .thenReturn(Map.of(7L, 888L));
+        when(routeRepository.findRecentFailedDeliveries(7L, 10))
+                .thenReturn(List.of(new FailedDeliveryView(401L, failedAt, "Cancelado")));
 
         SupportDeliveryPersonDetailResponse detail = useCase.getById(7L);
 
@@ -212,6 +226,8 @@ class GetSupportDeliveryPersonsUseCaseTest {
         assertThat(detail.cancelaciones7d()).isEqualTo(1L);
         assertThat(detail.orderId()).isEqualTo(888L);
         assertThat(detail.activeBlock()).isNull();
+        assertThat(detail.recentFailedDeliveries())
+                .containsExactly(new FailedDeliveryInfo(401L, failedAt, "Cancelado"));
     }
 
     @Test

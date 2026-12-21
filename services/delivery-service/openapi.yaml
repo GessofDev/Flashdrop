@@ -418,7 +418,8 @@ paths:
           required: false
           description: |
             Filtro opcional. Si es numerico filtra por id exacto;
-            si es texto busca repartidores por nombre en auth-service.
+            si es texto (2 a 60 caracteres) busca por nombre en
+            auth-service (maximo 50 coincidencias).
           schema:
             type: string
         - name: page
@@ -515,6 +516,10 @@ paths:
           description: |
             Conflicto de estado (ya bloqueado con otra Idempotency-Key) o ruta activa
             cuando force=false (incluye orderId).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportConflictError'
         '503':
           description: auth-service no disponible
 
@@ -561,6 +566,10 @@ paths:
           description: No existe ese repartidor
         '409':
           description: El repartidor ya esta activo (otra Idempotency-Key)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportConflictError'
         '503':
           description: auth-service no disponible
 
@@ -767,6 +776,41 @@ components:
           format: date-time
         actor:
           type: string
+    FailedDeliveryInfo:
+      type: object
+      properties:
+        orderId:
+          type: integer
+          format: int64
+        fecha:
+          type: string
+          format: date-time
+          nullable: true
+        motivo:
+          type: string
+          description: |
+            Estado terminal de la ruta (Cancelado o Rechazado);
+            el motivo detallado vive en orders-service.
+    SupportConflictError:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        message:
+          type: string
+        currentState:
+          allOf:
+            - $ref: '#/components/schemas/SupportDeliveryPersonDetail'
+          nullable: true
+        orderId:
+          type: integer
+          format: int64
+          nullable: true
     SupportDeliveryPersonDetail:
       type: object
       properties:
@@ -794,6 +838,13 @@ components:
           allOf:
             - $ref: '#/components/schemas/ActiveBlockInfo'
           nullable: true
+        recentFailedDeliveries:
+          type: array
+          description: |
+            Ultimas 10 rutas Cancelado/Rechazado del repartidor,
+            mas recientes primero.
+          items:
+            $ref: '#/components/schemas/FailedDeliveryInfo'
     SupportDeliveryPersonDetailEnvelope:
       type: object
       properties:

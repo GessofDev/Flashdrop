@@ -1,6 +1,7 @@
 package com.flashdrop.delivery.infrastructure.adapter.inbound.rest;
 
 import com.flashdrop.delivery.application.dto.ActiveBlockInfo;
+import com.flashdrop.delivery.application.dto.FailedDeliveryInfo;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonDetailResponse;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonItemResponse;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonPageResponse;
@@ -113,16 +114,20 @@ class InternalSupportDeliveryPersonsControllerTest {
 
     @Test
     void getById_whenFound_returns200() throws Exception {
+        Instant failedAt = Instant.parse("2026-04-13T18:15:00Z");
         when(getSupportDeliveryPersonsUseCase.getById(1L))
                 .thenReturn(new SupportDeliveryPersonDetailResponse(
-                        1L, "101", "Ana P.", "ACTIVO", 10L, 1L, null, null));
+                        1L, "101", "Ana P.", "ACTIVO", 10L, 1L, null, null,
+                        List.of(new FailedDeliveryInfo(401L, failedAt, "Cancelado"))));
 
         mockMvc.perform(get("/api/internal/support/delivery-persons/1")
                         .header(INTERNAL_KEY_HEADER, VALID_KEY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(1))
-                .andExpect(jsonPath("$.data.activeBlock").doesNotExist());
+                .andExpect(jsonPath("$.data.activeBlock").doesNotExist())
+                .andExpect(jsonPath("$.data.recentFailedDeliveries[0].orderId").value(401))
+                .andExpect(jsonPath("$.data.recentFailedDeliveries[0].motivo").value("Cancelado"));
     }
 
     @Test
@@ -140,7 +145,8 @@ class InternalSupportDeliveryPersonsControllerTest {
         Instant blockedAt = Instant.parse("2026-04-15T12:00:00Z");
         SupportDeliveryPersonDetailResponse detail = new SupportDeliveryPersonDetailResponse(
                 1L, "101", "Ana P.", "BLOQUEADO", 10L, 1L, null,
-                new ActiveBlockInfo("Incumplimiento reiterado", blockedAt, "soporte@flashdrop.cl"));
+                new ActiveBlockInfo("Incumplimiento reiterado", blockedAt, "soporte@flashdrop.cl"),
+                List.of());
         when(manageSupportDeliveryPersonBlockUseCase.block(
                 1L, "soporte@flashdrop.cl", "idem-1", "Incumplimiento reiterado", false))
                 .thenReturn(detail);
@@ -186,7 +192,8 @@ class InternalSupportDeliveryPersonsControllerTest {
     void block_whenAlreadyBlocked_returns409WithCurrentState() throws Exception {
         SupportDeliveryPersonDetailResponse current = new SupportDeliveryPersonDetailResponse(
                 1L, "101", "Ana P.", "BLOQUEADO", 10L, 1L, null,
-                new ActiveBlockInfo("Motivo previo", Instant.parse("2026-04-14T10:00:00Z"), "otro@flashdrop.cl"));
+                new ActiveBlockInfo("Motivo previo", Instant.parse("2026-04-14T10:00:00Z"), "otro@flashdrop.cl"),
+                List.of());
         when(manageSupportDeliveryPersonBlockUseCase.block(
                 1L, "soporte@flashdrop.cl", "idem-2", "Incumplimiento reiterado", false))
                 .thenThrow(new DeliveryPersonStateConflictException("Delivery person 1 is already blocked", current));
@@ -237,7 +244,7 @@ class InternalSupportDeliveryPersonsControllerTest {
     @Test
     void unblock_whenValid_returns200WithNullActiveBlock() throws Exception {
         SupportDeliveryPersonDetailResponse detail = new SupportDeliveryPersonDetailResponse(
-                1L, "101", "Ana P.", "ACTIVO", 10L, 1L, null, null);
+                1L, "101", "Ana P.", "ACTIVO", 10L, 1L, null, null, List.of());
         when(manageSupportDeliveryPersonBlockUseCase.unblock(
                 1L, "soporte@flashdrop.cl", "idem-5", "Apelacion revisada y aprobada"))
                 .thenReturn(detail);
@@ -257,7 +264,7 @@ class InternalSupportDeliveryPersonsControllerTest {
     @Test
     void unblock_whenAlreadyActive_returns409WithCurrentState() throws Exception {
         SupportDeliveryPersonDetailResponse current = new SupportDeliveryPersonDetailResponse(
-                1L, "101", "Ana P.", "ACTIVO", 10L, 1L, null, null);
+                1L, "101", "Ana P.", "ACTIVO", 10L, 1L, null, null, List.of());
         when(manageSupportDeliveryPersonBlockUseCase.unblock(
                 1L, "soporte@flashdrop.cl", "idem-6", "Apelacion revisada y aprobada"))
                 .thenThrow(new DeliveryPersonStateConflictException("Delivery person 1 is already active", current));

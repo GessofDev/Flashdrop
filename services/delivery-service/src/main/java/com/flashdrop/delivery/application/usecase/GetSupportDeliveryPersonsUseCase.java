@@ -1,6 +1,7 @@
 package com.flashdrop.delivery.application.usecase;
 
 import com.flashdrop.delivery.application.dto.ActiveBlockInfo;
+import com.flashdrop.delivery.application.dto.FailedDeliveryInfo;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonDetailResponse;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonItemResponse;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonPageResponse;
@@ -30,6 +31,9 @@ import java.util.regex.Pattern;
 public class GetSupportDeliveryPersonsUseCase {
 
     private static final int MAX_PAGE_SIZE = 50;
+    private static final int MIN_TEXT_QUERY_LENGTH = 2;
+    private static final int MAX_TEXT_QUERY_LENGTH = 60;
+    private static final int RECENT_FAILED_DELIVERIES_LIMIT = 10;
     private static final Pattern NUMERIC_QUERY = Pattern.compile("^\\d+$");
     private static final String STATUS_ACTIVE = "ACTIVO";
     private static final String STATUS_BLOCKED = "BLOQUEADO";
@@ -95,6 +99,12 @@ public class GetSupportDeliveryPersonsUseCase {
                         .map(event -> new ActiveBlockInfo(event.reason(), event.createdAt(), event.actor()))
                         .orElse(null);
 
+        List<FailedDeliveryInfo> recentFailedDeliveries = routeRepository
+                .findRecentFailedDeliveries(person.id(), RECENT_FAILED_DELIVERIES_LIMIT)
+                .stream()
+                .map(failed -> new FailedDeliveryInfo(failed.orderId(), failed.failedAt(), failed.reason()))
+                .toList();
+
         return new SupportDeliveryPersonDetailResponse(
                 item.id(),
                 item.userId(),
@@ -103,7 +113,8 @@ public class GetSupportDeliveryPersonsUseCase {
                 item.entregas30d(),
                 item.cancelaciones7d(),
                 item.orderId(),
-                activeBlock);
+                activeBlock,
+                recentFailedDeliveries);
     }
 
     private void validatePagination(int page, int size) {
@@ -121,6 +132,10 @@ public class GetSupportDeliveryPersonsUseCase {
         }
         String trimmed = q.trim();
         if (!NUMERIC_QUERY.matcher(trimmed).matches()) {
+            if (trimmed.length() < MIN_TEXT_QUERY_LENGTH || trimmed.length() > MAX_TEXT_QUERY_LENGTH) {
+                throw new IllegalArgumentException(
+                        "q must be between " + MIN_TEXT_QUERY_LENGTH + " and " + MAX_TEXT_QUERY_LENGTH + " characters");
+            }
             List<InternalUserSummary> matchedUsers = userDirectoryPort.searchCouriersByName(trimmed, MAX_PAGE_SIZE);
             if (matchedUsers.isEmpty()) {
                 return new PagedResult<>(List.of(), page, size, 0L, 0);

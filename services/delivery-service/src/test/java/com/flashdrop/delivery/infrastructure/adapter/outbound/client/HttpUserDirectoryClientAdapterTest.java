@@ -138,6 +138,15 @@ class HttpUserDirectoryClientAdapterTest {
     }
 
     @Test
+    void searchCouriersByName_whenAuthReturns400_throwsIllegalArgument() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/users/search?q=a&role=Repartidor&limit=50"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+        assertThatThrownBy(() -> adapter.searchCouriersByName("a", 50))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void searchCouriersByName_whenAuthFails_throwsUnavailable() {
         server.expect(requestTo("http://auth-service:8081/api/internal/users/search?q=ana&role=Repartidor&limit=50"))
                 .andRespond(withServerError());
@@ -171,6 +180,15 @@ class HttpUserDirectoryClientAdapterTest {
     }
 
     @Test
+    void suspendUser_whenAuthReturns400_throwsIllegalArgument() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/support/users/77/suspend"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+        assertThatThrownBy(() -> adapter.suspendUser(77L, "Fraude en entregas", "soporte@flashdrop.cl"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void suspendUser_whenAuthFails_throwsUnavailable() {
         server.expect(requestTo("http://auth-service:8081/api/internal/support/users/77/suspend"))
                 .andRespond(withServerError());
@@ -201,6 +219,15 @@ class HttpUserDirectoryClientAdapterTest {
         assertThatNoException().isThrownBy(() ->
                 adapter.reactivateUser(77L, "Apelacion aprobada", "soporte@flashdrop.cl"));
         server.verify();
+    }
+
+    @Test
+    void reactivateUser_whenAuthReturns400_throwsIllegalArgument() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/support/users/77/reactivate"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+        assertThatThrownBy(() -> adapter.reactivateUser(77L, "Apelacion aprobada", "soporte@flashdrop.cl"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
