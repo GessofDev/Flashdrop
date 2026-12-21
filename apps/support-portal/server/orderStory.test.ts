@@ -12,7 +12,7 @@ function order(overrides: Partial<SupportOrder> = {}): SupportOrder {
     restaurantId: 9, restaurantName: "Sushi Prueba", clientId: 7, clientName: "Cliente P.", courierId: 3,
     subtotal: 12000, deliveryFee: 2000, total: 14000,
     items: [{ name: "Roll", quantity: 2, unitPrice: 6000, lineTotal: 12000 }],
-    deliveryEvents: [], refunds: [], ...overrides,
+    deliveryEvents: [], refunds: [], paymentMethod: "Tarjeta", deliveredAt: null, statusHistory: [], ...overrides,
   };
 }
 
@@ -91,6 +91,40 @@ test("Listo para retiro sin repartidor lo dice en el diagnóstico", () => {
   assert.match(orderDiagnosis(order({ status: "Listo para retiro", courierId: null })).text, /Todavía no tiene repartidor asignado/);
 });
 
+test("Con historial de estados, la línea de tiempo usa cada cambio con quién lo hizo, sin repetir pasos", () => {
+  const delivered = order({
+    status: "Entregado", deliveredAt: "2026-12-11T15:40:00Z",
+    statusHistory: [
+      { previousStatus: null, status: "Nuevo pedido", at: "2026-12-11T15:00:00Z", actorRole: "CLIENTE" },
+      { previousStatus: "Nuevo pedido", status: "Preparando", at: "2026-12-11T15:02:00Z", actorRole: "RESTAURANTE" },
+      { previousStatus: "Preparando", status: "Listo para retiro", at: "2026-12-11T15:20:00Z", actorRole: "RESTAURANTE" },
+      { previousStatus: "Listo para retiro", status: "Entregado", at: "2026-12-11T15:40:00Z", actorRole: "REPARTIDOR" },
+    ],
+  });
+  const steps = orderTimeline(delivered);
+  assert.deepEqual(steps.map((step) => [step.title, step.detail]), [
+    ["Pedido creado", "En Sushi Prueba"],
+    ["El restaurante aceptó el pedido", "Hecho por: restaurante"],
+    ["Pasó a «listo para retiro»", "Hecho por: restaurante"],
+    ["Pedido entregado", "Hecho por: repartidor"],
+  ]);
+  const cancelled = orderTimeline(order({
+    status: "Cancelado", cancelledAt: "2026-12-11T15:10:00Z", cancelReason: "NO_COURIER",
+    statusHistory: [{ previousStatus: "Preparando", status: "Cancelado", at: "2026-12-11T15:10:00Z", actorRole: "SISTEMA" }],
+  }));
+  assert.deepEqual(cancelled.map((step) => step.title), ["Pedido creado", "Pedido cancelado"]);
+  assert.equal(cancelled[1].detail, "Motivo: no se encontró un repartidor a tiempo · Hecho por: sistema");
+  // En curso: el último cambio ya dice el estado, no se agrega «Estado actual».
+  const preparing = orderTimeline(order({ status: "Preparando", statusHistory: [{ previousStatus: "Nuevo pedido", status: "Preparando", at: "2026-12-11T15:02:00Z", actorRole: "RESTAURANTE" }] }));
+  assert.deepEqual(preparing.map((step) => step.title), ["Pedido creado", "El restaurante aceptó el pedido"]);
+});
+
+test("Pedido anterior al historial: entregado con su hora y sin pasos repetidos", () => {
+  const steps = orderTimeline(order({ status: "Entregado", deliveredAt: "2026-12-11T15:40:00Z" }));
+  assert.deepEqual(steps.map((step) => step.title), ["Pedido creado", "El restaurante aceptó el pedido", "Pedido entregado"]);
+  assert.deepEqual(orderTimeline(order({ status: "Entregado" })).map((step) => step.title).at(-1), "Estado actual: entregado");
+});
+
 test("El detalle de orders se copia solo con los campos conocidos y montos como enteros", () => {
   const parsed = toSupportOrder({
     ...order(), deliveryCode: "1234", clientPhone: "+56911111111", subtotal: "12000.00", total: 14000.4,
@@ -102,6 +136,14 @@ test("El detalle de orders se copia solo con los campos conocidos y montos como 
   assert.deepEqual(parsed.items, [{ name: "Roll", quantity: 2, unitPrice: 6000, lineTotal: 12000 }]);
   const json = JSON.stringify(parsed);
   assert.doesNotMatch(json, /deliveryCode|1234|clientPhone|secret/);
+  const withHistory = toSupportOrder({
+    ...order(), paymentMethod: "Tarjeta", deliveredAt: "2026-12-11T15:40:00Z", actorUserId: 99,
+    statusHistory: [{ previousStatus: null, status: "Nuevo pedido", at: "2026-12-11T15:00:00Z", actorRole: "CLIENTE", actorUserId: 99 }, { status: "Sin fecha" }, null],
+  });
+  assert.deepEqual([withHistory?.paymentMethod, withHistory?.deliveredAt, withHistory?.statusHistory], ["Tarjeta", "2026-12-11T15:40:00Z", [{ previousStatus: null, status: "Nuevo pedido", at: "2026-12-11T15:00:00Z", actorRole: "CLIENTE" }]]);
+  assert.doesNotMatch(JSON.stringify(withHistory), /actorUserId/);
+  const old = toSupportOrder({ id: 1, code: "FD-1", status: "Entregado", createdAt: "2026-12-11T15:00:00Z" });
+  assert.deepEqual([old?.paymentMethod, old?.deliveredAt, old?.statusHistory], [null, null, []]);
   assert.equal(toSupportOrder({ code: "FD-1" }), null);
   assert.equal(toSupportOrder(null), null);
   assert.equal(toSupportOrder([]), null);

@@ -55,6 +55,11 @@ export interface SupportOrder {
     previousStatus: string | null; resultingStatus: string | null; createdAt: string | null;
   }[];
   refunds: { type: string; amount: number | null; reason: string | null; status: string; createdAt: string | null }[];
+  /** Texto que entrega orders, por ejemplo «Tarjeta». */
+  paymentMethod: string | null;
+  deliveredAt: string | null;
+  /** Cada cambio de estado, del más antiguo al más nuevo. Llega vacío en los pedidos anteriores a este cambio. */
+  statusHistory: { previousStatus: string | null; status: string; at: string; actorRole: string | null }[];
 }
 interface SyncPage {
   tickets: AppTicket[];
@@ -162,6 +167,10 @@ export function toSupportOrder(value: unknown): SupportOrder | null {
       type: str(refund?.type) ?? "TOTAL", amount: money(refund?.amount), reason: str(refund?.reason),
       status: str(refund?.status) ?? "PENDIENTE", createdAt: str(refund?.createdAt),
     })),
+    paymentMethod: str(raw.paymentMethod), deliveredAt: str(raw.deliveredAt),
+    statusHistory: list(raw.statusHistory)
+      .map((change: Record<string, unknown>) => ({ previousStatus: str(change?.previousStatus), status: str(change?.status), at: str(change?.at), actorRole: str(change?.actorRole) }))
+      .filter((change): change is SupportOrder["statusHistory"][number] => Boolean(change.status && change.at)),
   };
 }
 

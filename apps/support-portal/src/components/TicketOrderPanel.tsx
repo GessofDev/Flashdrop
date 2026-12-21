@@ -48,6 +48,9 @@ export function TicketOrderPanel({ state, category, onRetry, onOpenCourier, onOp
             <dd>{[order.address, order.commune].filter(Boolean).join(", ") || "—"}</dd>
             <dt>Recepción</dt>
             <dd>{order.receptionMode === "SEGURO" ? "Con código de entrega" : order.receptionMode === "NORMAL" ? "Sin código de entrega" : "—"}</dd>
+            <dt>Pago</dt>
+            <dd>{order.paymentMethod ?? "—"}</dd>
+            {order.deliveredAt && <><dt>Entregado</dt><dd>{when(order.deliveredAt)}</dd></>}
           </dl>
           <table className="fd-order-items">
             <thead>

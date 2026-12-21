@@ -61,12 +61,34 @@ function actor(role: string | null) {
   return role ? ACTOR[role.toUpperCase()] ?? role.toLowerCase() : null;
 }
 
+/** Título de un cambio de estado del historial. */
+function statusStep(order: SupportOrder, change: SupportOrder["statusHistory"][number]): StoryStep {
+  const who = actor(change.actorRole);
+  const finalStep = change.status === "Cancelado" || change.status === "Rechazado";
+  const title =
+    change.status === "Entregado" ? "Pedido entregado"
+      : change.status === "Rechazado" ? "El restaurante rechazó el pedido"
+        : change.status === "Cancelado" ? "Pedido cancelado"
+          : change.status === "Preparando" && change.previousStatus === "Nuevo pedido" ? "El restaurante aceptó el pedido"
+            : "Pasó a «" + change.status.toLowerCase() + "»";
+  return {
+    at: change.at,
+    tone: change.status === "Entregado" ? "ok" : finalStep ? "bad" : "info",
+    title,
+    detail: [finalStep && cancelText(order) && "Motivo: " + cancelText(order), who && "Hecho por: " + who].filter(Boolean).join(" · ") || undefined,
+  };
+}
+
 /** Pasos ordenados por hora. Los que no traen hora (estado actual) van al final. */
 export function orderTimeline(order: SupportOrder): StoryStep[] {
   const steps: StoryStep[] = [
     { at: order.createdAt, tone: "info", title: "Pedido creado", detail: order.restaurantName ? "En " + order.restaurantName : undefined },
   ];
-  if (order.acceptedAt) steps.push({ at: order.acceptedAt, tone: "ok", title: "El restaurante aceptó el pedido" });
+  // Con historial, cada cambio de estado sale de ahí. Los pedidos anteriores se arman con las fechas sueltas.
+  const history = order.statusHistory.filter((change) => change.previousStatus !== null);
+  for (const change of history) steps.push(statusStep(order, change));
+  if (!history.length && order.acceptedAt) steps.push({ at: order.acceptedAt, tone: "ok", title: "El restaurante aceptó el pedido" });
+  if (!history.length && order.deliveredAt) steps.push({ at: order.deliveredAt, tone: "ok", title: "Pedido entregado" });
   for (const event of order.deliveryEvents) {
     const failed = event.state === "FAILED";
     const pending = event.state === "PENDING";
@@ -79,7 +101,7 @@ export function orderTimeline(order: SupportOrder): StoryStep[] {
       detail: [event.reason && "Motivo: " + event.reason, who && "Hecho por: " + who, change].filter(Boolean).join(" · ") || undefined,
     });
   }
-  if (order.cancelledAt) {
+  if (order.cancelledAt && !history.some((change) => change.status === order.status)) {
     const rejected = order.status === "Rechazado";
     steps.push({
       at: order.cancelledAt,
@@ -97,8 +119,11 @@ export function orderTimeline(order: SupportOrder): StoryStep[] {
     });
   }
   steps.sort((a, b) => (a.at && b.at ? Date.parse(a.at) - Date.parse(b.at) : a.at ? -1 : b.at ? 1 : 0));
-  if (order.status === "Entregado") steps.push({ at: null, tone: "ok", title: "Estado actual: entregado" });
-  else if (!order.cancelledAt) steps.push({ at: null, tone: "info", title: "Estado actual: " + order.status.toLowerCase() });
+  // El último cambio del historial ya dice el estado actual.
+  if (history.at(-1)?.status === order.status) return steps;
+  if (order.status === "Entregado") {
+    if (!order.deliveredAt) steps.push({ at: null, tone: "ok", title: "Estado actual: entregado" });
+  } else if (!order.cancelledAt) steps.push({ at: null, tone: "info", title: "Estado actual: " + order.status.toLowerCase() });
   return steps;
 }
 
