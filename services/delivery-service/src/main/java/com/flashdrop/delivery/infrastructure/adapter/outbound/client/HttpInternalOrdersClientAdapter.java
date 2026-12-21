@@ -92,8 +92,9 @@ public class HttpInternalOrdersClientAdapter implements InternalOrdersClientPort
     }
 
     @Override
-    public void releaseSupportOrder(Long orderId, String reason, String actor, String idempotencyKey) {
+    public void releaseSupportOrder(Long orderId, Long courierId, String reason, String actor, String idempotencyKey) {
         Map<String, Object> body = new LinkedHashMap<>();
+        body.put("courierId", courierId);
         body.put("reason", reason);
 
         try {

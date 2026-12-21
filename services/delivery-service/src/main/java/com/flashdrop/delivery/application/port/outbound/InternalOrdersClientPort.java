@@ -33,6 +33,6 @@ public interface InternalOrdersClientPort {
      * and delivery-service via {@code POST /api/internal/support/orders/{orderId}/release}.
      * Must be invoked outside any open lock on {@code delivery_routes}.
      */
-    void releaseSupportOrder(Long orderId, String reason, String actor, String idempotencyKey)
+    void releaseSupportOrder(Long orderId, Long courierId, String reason, String actor, String idempotencyKey)
             throws OrderReleaseFailedException;
 }

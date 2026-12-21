@@ -162,6 +162,7 @@ public class ManageSupportDeliveryPersonBlockUseCase {
         if (outcome != null && outcome.orderIdToRelease() != null) {
             internalOrdersClient.releaseSupportOrder(
                     outcome.orderIdToRelease(),
+                    id,
                     normalizedReason,
                     normalizedActor,
                     normalizedKey);
