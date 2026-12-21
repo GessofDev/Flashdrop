@@ -53,6 +53,13 @@ public class RestaurantEntity {
     @Column(name = "delivery_radius_km", precision = 4, scale = 2)
     private BigDecimal deliveryRadiusKm;
 
+    // Owner updates must never write back an old copy of a support pause.
+    @Column(name = "paused_until", insertable = false, updatable = false)
+    private LocalDateTime pausedUntil;
+
+    @Column(name = "pause_reason", insertable = false, updatable = false)
+    private String pauseReason;
+
     // EAGER porque toDomain corre fuera de la sesión; SUBSELECT evita una consulta
     // por local al listar el marketplace.
     @ElementCollection(fetch = FetchType.EAGER)
@@ -108,7 +115,7 @@ public class RestaurantEntity {
     public Restaurant toDomain() {
         return new Restaurant(id, null, merchantId, name, address, createdAt, acceptingOrders,
                 hours.stream().map(RestaurantHoursEmbeddable::toDomain).toList(),
-                latitude, longitude, deliveryRadiusKm);
+                latitude, longitude, deliveryRadiusKm, pausedUntil, pauseReason);
     }
 
     public void changeDeliveryRadius(BigDecimal deliveryRadiusKm) {

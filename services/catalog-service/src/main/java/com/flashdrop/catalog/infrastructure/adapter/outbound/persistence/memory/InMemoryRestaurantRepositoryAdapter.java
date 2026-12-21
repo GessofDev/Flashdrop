@@ -120,11 +120,22 @@ public class InMemoryRestaurantRepositoryAdapter implements RestaurantRepository
         for (int index = 0; index < restaurants.size(); index++) {
             Restaurant restaurant = restaurants.get(index);
             if (restaurant.getId().equals(restaurantId)) {
-                Restaurant updated = change.apply(restaurant);
+                Restaurant updated = change.apply(restaurant)
+                        .withPause(restaurant.getPausedUntil(), restaurant.getPauseReason());
                 restaurants.set(index, updated);
                 return Optional.of(updated);
             }
         }
         return Optional.empty();
+    }
+
+    public synchronized void setSupportPause(Long id, LocalDateTime until, String reason) {
+        for (int i = 0; i < restaurants.size(); i++) {
+            if (restaurants.get(i).getId().equals(id)) {
+                restaurants.set(i, restaurants.get(i).withPause(until, reason));
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Restaurant not found");
     }
 }

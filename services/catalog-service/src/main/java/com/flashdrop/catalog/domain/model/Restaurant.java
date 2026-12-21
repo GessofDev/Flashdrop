@@ -18,6 +18,8 @@ public class Restaurant {
     private List<OpeningHours> hours;
     private Coordinates coordinates;
     private BigDecimal deliveryRadiusKm;
+    private LocalDateTime pausedUntil;
+    private String pauseReason;
 
     public Restaurant(Long id, Long userId, String name, String address, LocalDateTime createdAt) {
         this(id, userId, name, address, createdAt, true, List.of(), null, null);
@@ -44,6 +46,14 @@ public class Restaurant {
     public Restaurant(Long id, Long userId, Long merchantId, String name, String address, LocalDateTime createdAt,
                       boolean acceptingOrders, List<OpeningHours> hours,
                       BigDecimal latitude, BigDecimal longitude, BigDecimal deliveryRadiusKm) {
+        this(id, userId, merchantId, name, address, createdAt, acceptingOrders, hours,
+                latitude, longitude, deliveryRadiusKm, null, null);
+    }
+
+    public Restaurant(Long id, Long userId, Long merchantId, String name, String address, LocalDateTime createdAt,
+                      boolean acceptingOrders, List<OpeningHours> hours,
+                      BigDecimal latitude, BigDecimal longitude, BigDecimal deliveryRadiusKm,
+                      LocalDateTime pausedUntil, String pauseReason) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("El nombre del restaurante es obligatorio");
         }
@@ -58,6 +68,8 @@ public class Restaurant {
         this.hours = List.copyOf(hours);
         this.coordinates = Coordinates.ofNullable(latitude, longitude);
         this.deliveryRadiusKm = deliveryRadiusKm;
+        this.pausedUntil = pausedUntil;
+        this.pauseReason = pauseReason;
     }
 
     /**
@@ -65,7 +77,7 @@ public class Restaurant {
      * interruptor; con horario, el local atiende solo dentro de sus tramos.
      */
     public boolean isOpenAt(LocalDateTime moment) {
-        if (!acceptingOrders) {
+        if (!acceptingOrders || isPausedAt(moment)) {
             return false;
         }
         return hours.isEmpty() || hours.stream().anyMatch(tramo -> tramo.covers(moment));
@@ -113,5 +125,18 @@ public class Restaurant {
 
     public BigDecimal getDeliveryRadiusKm() {
         return deliveryRadiusKm;
+    }
+
+    public boolean isPausedAt(LocalDateTime moment) {
+        return pauseReason != null && (pausedUntil == null || moment.isBefore(pausedUntil));
+    }
+
+    public LocalDateTime getPausedUntil() { return pausedUntil; }
+
+    public String getPauseReason() { return pauseReason; }
+
+    public Restaurant withPause(LocalDateTime until, String reason) {
+        return new Restaurant(id, userId, merchantId, name, address, createdAt, acceptingOrders,
+                hours, getLatitude(), getLongitude(), deliveryRadiusKm, until, reason);
     }
 }
