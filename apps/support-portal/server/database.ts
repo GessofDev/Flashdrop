@@ -147,13 +147,6 @@ export function openDatabase(path: string, now: () => number, demoMode = false) 
       record.previousHash,
     );
   }
-  function auditRows(): Audit[] {
-    return db
-      .prepare(
-        "SELECT id,at,actor,action,entity,reason,hash,previous_hash AS previousHash FROM audit ORDER BY seq DESC LIMIT 250",
-      )
-      .all() as unknown as Audit[];
-  }
   /** Historial de una ficha: lo que se hizo desde el portal sobre esa entidad, lo más reciente primero. */
   function auditFor(entity: string, limit = 50) {
     return db
@@ -171,6 +164,6 @@ export function openDatabase(path: string, now: () => number, demoMode = false) 
       throw error;
     }
   }
-  return { db, read, save, userRows, audit, auditRows, auditFor, transaction };
+  return { db, read, save, userRows, audit, auditFor, transaction };
 }
 export type Store = ReturnType<typeof openDatabase>;

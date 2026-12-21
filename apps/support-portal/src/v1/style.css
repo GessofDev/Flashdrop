@@ -948,3 +948,11 @@
 .fd-plain-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid #f1f4f8; }
 .fd-order-title { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 0; font-size: 13px; }
 .fd-card-actions + .fd-order-grid, .fd-spaced { margin-top: 14px; }
+
+/* Auditoría */
+.fd-audit-filters { display: grid; grid-template-columns: 1.6fr 1fr 1.2fr auto auto auto; gap: 10px; align-items: end; margin-bottom: 14px; }
+.fd-audit-filters .fd-field { margin-bottom: 0; min-width: 0; }
+.fd-audit-buttons { display: flex; gap: 8px; }
+a.fd-button { text-decoration: none; }
+@media (max-width: 1100px) { .fd-audit-filters { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .fd-audit-filters { grid-template-columns: 1fr; } }

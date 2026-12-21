@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Bike,
   ClipboardList,
-  Download,
   FileText,
   Landmark,
   LogOut,
@@ -17,10 +16,12 @@ import {
 } from "lucide-react";
 import { OrderTriageView } from "./components/OrderTriageView";
 import { AppTicketsView } from "./components/AppTicketsView";
+import { AuditView } from "./components/AuditView";
 import { CouriersView } from "./components/CouriersView";
 import { RestaurantsView } from "./components/RestaurantsView";
 import {
   APP_DATA_ROLES,
+  AUDIT_ROLES,
   can,
   CLP,
   ROLE_LABELS,
@@ -541,7 +542,7 @@ export default function App() {
       id: "auditoria",
       label: "Auditoría",
       icon: FileText,
-      roles: ["admin", "supervision"],
+      roles: AUDIT_ROLES,
     },
     {
       id: "metricas", demo: true,
@@ -598,35 +599,6 @@ export default function App() {
     } catch (error) {
       setError((error as Error).message);
     }
-  }
-  function exportAudit() {
-    if (!snapshot) return;
-    const escape = (value: unknown) => {
-      const raw = String(value ?? "");
-      const safe = /^[=+@\-\t\r]/.test(raw) ? "'" + raw : raw;
-      return '"' + safe.replaceAll('"', '""') + '"';
-    };
-    const rows = [
-      ["Fecha", "Actor", "Acción", "Entidad", "Motivo", "Hash"],
-      ...snapshot.audit.map((item) => [
-        date(item.at),
-        item.actor,
-        item.action,
-        item.entity,
-        item.reason,
-        item.hash,
-      ]),
-    ];
-    const blob = new Blob(
-      ["\uFEFF" + rows.map((row) => row.map(escape).join(";")).join("\r\n")],
-      { type: "text/csv;charset=utf-8" },
-    );
-    const url = URL.createObjectURL(blob),
-      link = document.createElement("a");
-    link.href = url;
-    link.download = "flashdrop-auditoria.csv";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   if (!auth)
     return (
@@ -1631,49 +1603,7 @@ export default function App() {
               </div>
             </>
           )}
-          {active === "auditoria" && (
-            <div className="fd-card">
-              <div className="fd-section-head">
-                <div>
-                  <h1>Historial de decisiones</h1>
-                  <p>Actor, motivo y referencia de integridad por operación.</p>
-                </div>
-                <button className="fd-button" onClick={exportAudit}>
-                  <Download size={16} />
-                  Exportar CSV
-                </button>
-              </div>
-              <div className="fd-table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Fecha</th>
-                      <th>Actor</th>
-                      <th>Acción / entidad</th>
-                      <th>Motivo</th>
-                      <th>Referencia</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {snapshot.audit.map((item) => (
-                      <tr key={item.id}>
-                        <td>{date(item.at)}</td>
-                        <td>{item.actor}</td>
-                        <td>
-                          {status(item.action)}
-                          <small>{item.entity}</small>
-                        </td>
-                        <td>{item.reason}</td>
-                        <td title={item.hash} className="fd-mono">
-                          {item.hash.slice(0, 16)}…
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+          {active === "auditoria" && <AuditView />}
           {active === "metricas" && (
             <div className="fd-card">
               <h1>Resumen de la operación</h1>

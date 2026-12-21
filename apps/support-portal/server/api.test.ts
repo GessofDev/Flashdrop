@@ -206,7 +206,7 @@ test("Sesiones, CSRF y permisos se verifican en el servidor", async (t) => {
   const analyst = await f.snapshot(f.users.analisis);
   assert.equal(analyst.orders.length, 0);
   assert.equal(analyst.users.length, 0);
-  assert.equal(analyst.audit.length, 0);
+  assert.equal("audit" in analyst, false);
   assert.ok(analyst.metrics.orders > 0);
   const csrf = await f.call(
     "/api/commands",

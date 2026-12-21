@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type express from "express";
 import { createApp } from "./index.ts";
+import { parseAuditFilter, searchAudit } from "./audit.ts";
 
 // Valores de prueba generados en cada corrida: no hay credenciales fijas en el repo.
 const password = "QA-" + randomUUID();
@@ -45,6 +46,6 @@ export async function portal(t: test.TestContext, options: { delivery?: string; 
     const login = await call("/api/login", undefined, "POST", { email: role + "@qa.test", password });
     return { cookie: login.cookie!, csrf: login.data.csrf };
   }
-  const audits = () => instance.store.auditRows().filter((item) => item.entity.startsWith("Repartidor ") || item.entity.startsWith("Restaurante "));
-  return { ...instance, call, admin, userWithRole, audits };
+  const audits = () => searchAudit(instance.store.db, parseAuditFilter({})).items.filter((item) => item.entity.startsWith("Repartidor ") || item.entity.startsWith("Restaurante "));
+  return { ...instance, base, call, admin, userWithRole, audits };
 }

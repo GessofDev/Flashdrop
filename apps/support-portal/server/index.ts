@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
+import { Readable } from "node:stream";
 import { installHttpSecurity, allowedHostsFromEnv, trustedProxiesFromEnv, consumeRate, ratePrincipal, matchesSecret, withScriptNonce } from "./security.ts";
 import { generateTotpSecret, totpRequiredFor, totpRolesFromEnv, totpUri, verifyTotp } from "./totp.ts";
 import { projectSnapshot } from "./projection.ts";
@@ -22,12 +23,13 @@ import {
   createFlashdropClient, createTicketCache, createTicketSync, flashdropConfigFromEnv,
   parseChange, parseTicketId, supportText, type FlashdropConfig,
 } from "./flashdrop.ts";
+import { auditCsv, parseAuditFilter, searchAudit } from "./audit.ts";
 import { createCourierClient, parseCourierSearch, parseForce } from "./couriers.ts";
 import { createRestaurantClient, parseDuration } from "./restaurants.ts";
 import { createAuditedRunner, parseEntityId, parseOperationKey, parseReason, parseSearch, SupportConflict } from "./support-actions.ts";
 import { serviceConfigFromEnv, type ServiceConfig } from "./upstream.ts";
 import {
-  PERMISSIONS, can, APP_DATA_ROLES, SUPPORT_ACTION_ROLES,
+  PERMISSIONS, can, APP_DATA_ROLES, AUDIT_ROLES, SUPPORT_ACTION_ROLES,
   type User,
   type Action,
 } from "../src/v1/model.ts";
@@ -317,6 +319,29 @@ export function createApp(
       const { data, revision } = store.read();
       const user = res.locals.user as User;
       res.json(projectSnapshot(store,data,revision,user,now(),demoMode));
+    } catch (error) {
+      next(error);
+    }
+  });
+  function auditReader(res: express.Response) {
+    requireThat(AUDIT_ROLES.includes((res.locals.user as User).role), "Tu perfil no tiene permiso para ver la auditoría.", 403);
+  }
+  app.get("/api/audit", (req, res, next) => {
+    try {
+      auditReader(res);
+      const page = req.query.page === undefined ? 0 : Number(req.query.page);
+      requireThat(Number.isInteger(page) && page >= 0 && page <= 1_000_000, "Página inválida.");
+      res.json(searchAudit(store.db, parseAuditFilter(req.query), page));
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.get("/api/audit/export", (req, res, next) => {
+    try {
+      auditReader(res);
+      const rows = auditCsv(store.db, parseAuditFilter(req.query));
+      res.set({ "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="flashdrop-auditoria.csv"', "Cache-Control": "no-store" });
+      Readable.from(rows).on("error", (error) => res.destroy(error)).pipe(res);
     } catch (error) {
       next(error);
     }

@@ -194,7 +194,7 @@ test("Responder y tomar un reporte usan el correo del agente y actualizan la cop
   assert.equal(cached.version, 2);
   assert.equal(cached.messages.length, 1);
 
-  const audit = (await p.call("/api/snapshot", "GET", undefined, p.admin)).data.audit.map((item: { action: string }) => item.action);
+  const audit = (await p.call("/api/audit", "GET", undefined, p.admin)).data.items.map((item: { action: string }) => item.action);
   assert.ok(audit.includes("app_ticket_reply") && audit.includes("app_ticket_update"));
 });
 

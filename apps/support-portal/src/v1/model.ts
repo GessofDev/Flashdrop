@@ -57,6 +57,8 @@ export const PERMISSIONS = {
   user_create: ["admin"],
   user_update: ["admin"],
 } as const;
+/** Quién ve la auditoría completa. */
+export const AUDIT_ROLES: readonly Role[] = ["admin", "supervision"];
 /** Quién consulta los datos de la app (reportes, pedidos, repartidores, restaurantes) y quién puede bloquear o pausar. El servidor también lo exige. */
 export const APP_DATA_ROLES: readonly Role[] = ["atencion", "operaciones", "supervision", "admin"];
 export const SUPPORT_ACTION_ROLES: readonly Role[] = ["supervision", "admin"];
@@ -203,12 +205,20 @@ export interface Data {
   adjustments: Adjustment[];
   settlements: Settlement[];
 }
+export interface AuditPage {
+  items: Audit[];
+  page: number;
+  total: number;
+  totalPages: number;
+  /** Valores para los filtros. */
+  actors: string[];
+  actions: string[];
+}
 export interface Snapshot extends Data {
   demoMode: boolean;
   revision: number;
   user: User;
   users: User[];
-  audit: Audit[];
   serverTime: number;
   metrics: {
     orders: number;

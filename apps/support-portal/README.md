@@ -160,4 +160,8 @@ La sección **Restaurantes** consulta a `catalog-service` (`/api/internal/suppor
 - **Hasta el cierre** necesita un horario con un cierre próximo; si no lo hay, se pide elegir otra duración.
 - Auditoría: `restaurante_pausado`, `restaurante_reanudado`, `pausa_sin_confirmar` y `reanudacion_sin_confirmar`.
 
+## Auditoría
+
+La sección **Auditoría** (Supervisión y Administración) muestra todos los registros, de 50 en 50, con filtros por entidad, persona, acción y fecha. Las fechas son días completos de Chile. **Exportar CSV** descarga todos los registros del filtro aplicado, no solo la página visible.
+
 El código de referencia de cada solicitud viaja como `X-Request-Id` (orders) y `X-Trace-Id` (auth, catalog y delivery).
