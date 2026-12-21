@@ -301,7 +301,7 @@ function CourierActionDialog({ kind, courier, onClose, onDone }: { kind: Kind; c
         <div className="fd-form-body">
           <p className="fd-notice">
             {release
-              ? "Se vuelve a pedir a FlashDrop que libere el pedido para que lo tome otro repartidor. " + nameOf(courier) + " sigue bloqueado. Si ya lo retiró, no se puede liberar."
+              ? "Se vuelve a pedir a FlashDrop que libere el pedido para que lo tome otro repartidor. La cuenta sigue bloqueada. Si ya lo retiró, no se puede liberar."
               : block
                 ? "Se suspende su cuenta: no podrá volver a iniciar sesión y queda fuera de la app en un máximo de 15 minutos."
                 : "Podrá volver a iniciar sesión y tomar pedidos."}
