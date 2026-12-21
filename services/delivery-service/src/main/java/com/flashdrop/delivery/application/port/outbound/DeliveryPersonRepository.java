@@ -2,6 +2,7 @@ package com.flashdrop.delivery.application.port.outbound;
 
 import com.flashdrop.delivery.domain.model.DeliveryPerson;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,5 +24,11 @@ public interface DeliveryPersonRepository {
 
     PagedResult<SupportDeliveryPersonView> findSupportPage(int page, int size);
 
+    PagedResult<SupportDeliveryPersonView> findSupportPageByUserIds(Collection<String> userIds, int page, int size);
+
     Optional<SupportDeliveryPersonView> findSupportById(Long id);
+
+    Optional<SupportDeliveryPersonView> findSupportByIdForUpdate(Long id);
+
+    void updateActive(Long id, boolean active);
 }

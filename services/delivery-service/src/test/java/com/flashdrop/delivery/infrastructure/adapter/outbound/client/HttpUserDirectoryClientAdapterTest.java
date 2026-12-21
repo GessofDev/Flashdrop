@@ -1,10 +1,13 @@
 package com.flashdrop.delivery.infrastructure.adapter.outbound.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -21,6 +24,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import com.flashdrop.delivery.application.port.outbound.InternalUserSummary;
 import com.flashdrop.delivery.application.port.outbound.UserNameSummary;
 import com.flashdrop.delivery.domain.exception.UserDirectoryUnavailableException;
 
@@ -107,6 +111,104 @@ class HttpUserDirectoryClientAdapterTest {
                 .andRespond(withServerError());
 
         assertThatThrownBy(() -> adapter.findUsersByIds(List.of(77L)))
+                .isInstanceOf(UserDirectoryUnavailableException.class);
+    }
+
+    @Test
+    void searchCouriersByName_returnsInternalUserSummariesWithoutPii() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/users/search?q=ana&role=Repartidor&limit=50"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("X-Internal-Api-Key", "test-internal-key"))
+                .andRespond(withSuccess("""
+                        [
+                          {"id":1,"name":"Ana","lastName":"Perez","email":"ana@example.com","phone":"+56911111111"}
+                        ]
+                        """, MediaType.APPLICATION_JSON));
+
+        List<InternalUserSummary> result = adapter.searchCouriersByName("ana", 50);
+
+        assertThat(result).containsExactly(new InternalUserSummary(1L, "Ana", "Perez"));
+        server.verify();
+    }
+
+    @Test
+    void searchCouriersByName_whenBlankQuery_doesNotCallAuthService() {
+        assertThat(adapter.searchCouriersByName("   ", 50)).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void searchCouriersByName_whenAuthFails_throwsUnavailable() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/users/search?q=ana&role=Repartidor&limit=50"))
+                .andRespond(withServerError());
+
+        assertThatThrownBy(() -> adapter.searchCouriersByName("ana", 50))
+                .isInstanceOf(UserDirectoryUnavailableException.class);
+    }
+
+    @Test
+    void suspendUser_sendsPostWithActorHeaderAndReason() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/support/users/77/suspend"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("X-Internal-Api-Key", "test-internal-key"))
+                .andExpect(header("X-Support-Actor", "soporte@flashdrop.cl"))
+                .andExpect(content().json("{\"reason\":\"Fraude en entregas\"}"))
+                .andRespond(withNoContent());
+
+        assertThatNoException().isThrownBy(() ->
+                adapter.suspendUser(77L, "Fraude en entregas", "soporte@flashdrop.cl"));
+        server.verify();
+    }
+
+    @Test
+    void suspendUser_whenAuthReturns409_treatsAsIdempotent() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/support/users/77/suspend"))
+                .andRespond(withStatus(HttpStatus.CONFLICT));
+
+        assertThatNoException().isThrownBy(() ->
+                adapter.suspendUser(77L, "Fraude en entregas", "soporte@flashdrop.cl"));
+        server.verify();
+    }
+
+    @Test
+    void suspendUser_whenAuthFails_throwsUnavailable() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/support/users/77/suspend"))
+                .andRespond(withServerError());
+
+        assertThatThrownBy(() -> adapter.suspendUser(77L, "Fraude en entregas", "soporte@flashdrop.cl"))
+                .isInstanceOf(UserDirectoryUnavailableException.class);
+    }
+
+    @Test
+    void reactivateUser_sendsPostWithActorHeaderAndReason() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/support/users/77/reactivate"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("X-Internal-Api-Key", "test-internal-key"))
+                .andExpect(header("X-Support-Actor", "soporte@flashdrop.cl"))
+                .andExpect(content().json("{\"reason\":\"Apelacion aprobada\"}"))
+                .andRespond(withNoContent());
+
+        assertThatNoException().isThrownBy(() ->
+                adapter.reactivateUser(77L, "Apelacion aprobada", "soporte@flashdrop.cl"));
+        server.verify();
+    }
+
+    @Test
+    void reactivateUser_whenAuthReturns409_treatsAsIdempotent() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/support/users/77/reactivate"))
+                .andRespond(withStatus(HttpStatus.CONFLICT));
+
+        assertThatNoException().isThrownBy(() ->
+                adapter.reactivateUser(77L, "Apelacion aprobada", "soporte@flashdrop.cl"));
+        server.verify();
+    }
+
+    @Test
+    void reactivateUser_whenAuthFails_throwsUnavailable() {
+        server.expect(requestTo("http://auth-service:8081/api/internal/support/users/77/reactivate"))
+                .andRespond(withServerError());
+
+        assertThatThrownBy(() -> adapter.reactivateUser(77L, "Apelacion aprobada", "soporte@flashdrop.cl"))
                 .isInstanceOf(UserDirectoryUnavailableException.class);
     }
 }

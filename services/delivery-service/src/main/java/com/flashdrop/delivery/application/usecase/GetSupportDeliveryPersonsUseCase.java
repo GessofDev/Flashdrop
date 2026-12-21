@@ -1,9 +1,13 @@
 package com.flashdrop.delivery.application.usecase;
 
+import com.flashdrop.delivery.application.dto.ActiveBlockInfo;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonDetailResponse;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonItemResponse;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonPageResponse;
+import com.flashdrop.delivery.application.port.outbound.BlockAction;
+import com.flashdrop.delivery.application.port.outbound.DeliveryPersonBlockEventRepository;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonRepository;
+import com.flashdrop.delivery.application.port.outbound.InternalUserSummary;
 import com.flashdrop.delivery.application.port.outbound.PagedResult;
 import com.flashdrop.delivery.application.port.outbound.RouteRepository;
 import com.flashdrop.delivery.application.port.outbound.SupportDeliveryPersonView;
@@ -32,6 +36,7 @@ public class GetSupportDeliveryPersonsUseCase {
 
     private final DeliveryPersonRepository deliveryPersonRepository;
     private final RouteRepository routeRepository;
+    private final DeliveryPersonBlockEventRepository blockEventRepository;
     private final UserDirectoryPort userDirectoryPort;
     private final Clock clock;
 
@@ -39,17 +44,20 @@ public class GetSupportDeliveryPersonsUseCase {
     public GetSupportDeliveryPersonsUseCase(
             DeliveryPersonRepository deliveryPersonRepository,
             RouteRepository routeRepository,
+            DeliveryPersonBlockEventRepository blockEventRepository,
             UserDirectoryPort userDirectoryPort) {
-        this(deliveryPersonRepository, routeRepository, userDirectoryPort, Clock.systemUTC());
+        this(deliveryPersonRepository, routeRepository, blockEventRepository, userDirectoryPort, Clock.systemUTC());
     }
 
     GetSupportDeliveryPersonsUseCase(
             DeliveryPersonRepository deliveryPersonRepository,
             RouteRepository routeRepository,
+            DeliveryPersonBlockEventRepository blockEventRepository,
             UserDirectoryPort userDirectoryPort,
             Clock clock) {
         this.deliveryPersonRepository = deliveryPersonRepository;
         this.routeRepository = routeRepository;
+        this.blockEventRepository = blockEventRepository;
         this.userDirectoryPort = userDirectoryPort;
         this.clock = clock;
     }
@@ -81,6 +89,12 @@ public class GetSupportDeliveryPersonsUseCase {
                 .orElseThrow(() -> new DeliveryPersonNotFoundException(id));
 
         SupportDeliveryPersonItemResponse item = enrichItems(List.of(person)).getFirst();
+        ActiveBlockInfo activeBlock = person.active()
+                ? null
+                : blockEventRepository.findLatestByDeliveryPersonIdAndAction(person.id(), BlockAction.BLOCK)
+                        .map(event -> new ActiveBlockInfo(event.reason(), event.createdAt(), event.actor()))
+                        .orElse(null);
+
         return new SupportDeliveryPersonDetailResponse(
                 item.id(),
                 item.userId(),
@@ -89,7 +103,7 @@ public class GetSupportDeliveryPersonsUseCase {
                 item.entregas30d(),
                 item.cancelaciones7d(),
                 item.orderId(),
-                null);
+                activeBlock);
     }
 
     private void validatePagination(int page, int size) {
@@ -107,7 +121,17 @@ public class GetSupportDeliveryPersonsUseCase {
         }
         String trimmed = q.trim();
         if (!NUMERIC_QUERY.matcher(trimmed).matches()) {
-            return new PagedResult<>(List.of(), page, size, 0L, 0);
+            List<InternalUserSummary> matchedUsers = userDirectoryPort.searchCouriersByName(trimmed, MAX_PAGE_SIZE);
+            if (matchedUsers.isEmpty()) {
+                return new PagedResult<>(List.of(), page, size, 0L, 0);
+            }
+            List<String> userIds = matchedUsers.stream()
+                    .map(InternalUserSummary::id)
+                    .filter(Objects::nonNull)
+                    .map(String::valueOf)
+                    .distinct()
+                    .toList();
+            return deliveryPersonRepository.findSupportPageByUserIds(userIds, page, size);
         }
         long id;
         try {

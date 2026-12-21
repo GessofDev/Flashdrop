@@ -1,8 +1,13 @@
 package com.flashdrop.delivery.application.usecase;
 
+import com.flashdrop.delivery.application.dto.ActiveBlockInfo;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonDetailResponse;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonPageResponse;
+import com.flashdrop.delivery.application.port.outbound.BlockAction;
+import com.flashdrop.delivery.application.port.outbound.DeliveryPersonBlockEventRecord;
+import com.flashdrop.delivery.application.port.outbound.DeliveryPersonBlockEventRepository;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonRepository;
+import com.flashdrop.delivery.application.port.outbound.InternalUserSummary;
 import com.flashdrop.delivery.application.port.outbound.PagedResult;
 import com.flashdrop.delivery.application.port.outbound.RouteRepository;
 import com.flashdrop.delivery.application.port.outbound.SupportDeliveryPersonView;
@@ -45,6 +50,9 @@ class GetSupportDeliveryPersonsUseCaseTest {
     private RouteRepository routeRepository;
 
     @Mock
+    private DeliveryPersonBlockEventRepository blockEventRepository;
+
+    @Mock
     private UserDirectoryPort userDirectoryPort;
 
     private GetSupportDeliveryPersonsUseCase useCase;
@@ -55,6 +63,7 @@ class GetSupportDeliveryPersonsUseCaseTest {
         useCase = new GetSupportDeliveryPersonsUseCase(
                 deliveryPersonRepository,
                 routeRepository,
+                blockEventRepository,
                 userDirectoryPort,
                 fixedClock);
     }
@@ -132,7 +141,9 @@ class GetSupportDeliveryPersonsUseCaseTest {
     }
 
     @Test
-    void list_whenQueryIsNonNumericText_returnsEmptyPageWithoutExternalCalls() {
+    void list_whenQueryIsNonNumericTextAndAuthReturnsEmpty_returnsEmptyPage() {
+        when(userDirectoryPort.searchCouriersByName("ana", 50)).thenReturn(List.of());
+
         SupportDeliveryPersonPageResponse response = useCase.list("ana", 0, 20);
 
         assertThat(response.items()).isEmpty();
@@ -140,7 +151,29 @@ class GetSupportDeliveryPersonsUseCaseTest {
         assertThat(response.totalPages()).isZero();
         assertThat(response.page()).isZero();
         assertThat(response.size()).isEqualTo(20);
-        verifyNoInteractions(deliveryPersonRepository, routeRepository, userDirectoryPort);
+        verifyNoInteractions(deliveryPersonRepository, routeRepository);
+    }
+
+    @Test
+    void list_whenQueryIsNonNumericTextAndAuthMatches_returnsMatchingDeliveryPersons() {
+        when(userDirectoryPort.searchCouriersByName("ana", 50))
+                .thenReturn(List.of(new InternalUserSummary(101L, "Ana", "Perez")));
+        when(deliveryPersonRepository.findSupportPageByUserIds(List.of("101"), 0, 20))
+                .thenReturn(new PagedResult<>(
+                        List.of(new SupportDeliveryPersonView(1L, "101", true)),
+                        0, 20, 1L, 1));
+        when(userDirectoryPort.findUsersByIds(List.of(101L)))
+                .thenReturn(Map.of(101L, new UserNameSummary(101L, "Ana", "Perez")));
+        when(routeRepository.countRoutesByDeliveryPersonIdsAndStatusSince(eq(List.of(1L)), any(), any()))
+                .thenReturn(Map.of());
+        when(routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(1L)))
+                .thenReturn(Map.of());
+
+        SupportDeliveryPersonPageResponse response = useCase.list("ana", 0, 20);
+
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.items().getFirst().id()).isEqualTo(1L);
+        assertThat(response.items().getFirst().nombre()).isEqualTo("Ana P.");
     }
 
     @Test
@@ -179,6 +212,37 @@ class GetSupportDeliveryPersonsUseCaseTest {
         assertThat(detail.cancelaciones7d()).isEqualTo(1L);
         assertThat(detail.orderId()).isEqualTo(888L);
         assertThat(detail.activeBlock()).isNull();
+    }
+
+    @Test
+    void getById_whenBlocked_populatesActiveBlockFromLatestBlockEvent() {
+        Instant blockedAt = Instant.parse("2026-04-14T09:30:00Z");
+        when(deliveryPersonRepository.findSupportById(8L))
+                .thenReturn(Optional.of(new SupportDeliveryPersonView(8L, "808", false)));
+        when(userDirectoryPort.findUsersByIds(List.of(808L)))
+                .thenReturn(Map.of(808L, new UserNameSummary(808L, "Lucia", "Gomez")));
+        when(routeRepository.countRoutesByDeliveryPersonIdsAndStatusSince(
+                eq(List.of(8L)), any(), any()))
+                .thenReturn(Map.of());
+        when(routeRepository.findActiveOrderIdsByDeliveryPersonIds(List.of(8L)))
+                .thenReturn(Map.of());
+        when(blockEventRepository.findLatestByDeliveryPersonIdAndAction(8L, BlockAction.BLOCK))
+                .thenReturn(Optional.of(new DeliveryPersonBlockEventRecord(
+                        10L,
+                        8L,
+                        BlockAction.BLOCK,
+                        "Conducta inapropiada reportada",
+                        "soporte@flashdrop.cl",
+                        "idem-1",
+                        blockedAt)));
+
+        SupportDeliveryPersonDetailResponse detail = useCase.getById(8L);
+
+        assertThat(detail.estado()).isEqualTo("BLOQUEADO");
+        assertThat(detail.activeBlock()).isEqualTo(new ActiveBlockInfo(
+                "Conducta inapropiada reportada",
+                blockedAt,
+                "soporte@flashdrop.cl"));
     }
 
     @Test
