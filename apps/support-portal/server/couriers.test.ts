@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import express from "express";
 import { API_KEY, listen, portal } from "./test-portal.ts";
 import { toCourier } from "./couriers.ts";
-import { courierActionLabel, failedLabel, orderRisk } from "../src/v1/courierStory.ts";
+import { courierActionLabel, failedLabel, orderRisk, pendingOrderWarning } from "../src/v1/courierStory.ts";
 
 const REASON = "Tres reclamos por pedidos no entregados";
 const BASE = "/api/internal/support/delivery-persons";
@@ -214,6 +214,9 @@ test("Un estado desconocido no se muestra como activo, y los textos explican el 
   assert.match(orderRisk(5, "En camino"), /trabado/);
   assert.match(orderRisk(5, "Listo para retiro"), /se libera/);
   assert.match(orderRisk(5, null), /no pudimos consultar/);
+  assert.match(pendingOrderWarning({ blocked: true, orderId: 5 }) ?? "", /FD-5 sigue asignado/);
+  assert.equal(pendingOrderWarning({ blocked: true, orderId: null }), null);
+  assert.equal(pendingOrderWarning({ blocked: false, orderId: 5 }), null);
   assert.match(failedLabel("Rechazado"), /restaurante/);
   assert.equal(failedLabel("Cancelado"), "Cancelado");
   assert.equal(courierActionLabel("repartidor_bloqueado").text, "Bloqueado");

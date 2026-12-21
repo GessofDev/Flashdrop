@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Bike, Search, X } from "lucide-react";
 import { request } from "../v1/api";
 import { SUPPORT_ACTION_ROLES, type Role } from "../v1/model";
-import { courierActionLabel, failedLabel, orderRisk } from "../v1/courierStory";
+import { courierActionLabel, failedLabel, orderRisk, pendingOrderWarning } from "../v1/courierStory";
 import type { Courier, CourierHistoryItem, CourierPage } from "../../server/couriers";
 import type { SupportOrder } from "../../server/flashdrop";
 import { ErrorNotice, toShownError, type ShownError } from "./ErrorNotice";
@@ -169,6 +169,12 @@ export function CouriersView({ role, initialId }: { role: Role; initialId: numbe
                   {courier.block
                     ? "Bloqueado" + (courier.block.at ? " el " + when(courier.block.at) : "") + (courier.block.actor ? " por " + courier.block.actor : "") + ": " + (courier.block.reason ?? "sin motivo registrado")
                     : "Bloqueado, sin registro del motivo."}
+                </div>
+              )}
+              {pendingOrderWarning(courier) && (
+                <div className="fd-error" role="alert">
+                  {pendingOrderWarning(courier)}{" "}
+                  <button type="button" className="fd-link" onClick={() => void openOrder(courier.orderId!)}>Ver pedido FD-{courier.orderId}</button>
                 </div>
               )}
               <dl className="fd-kv fd-kv-wide">

@@ -139,7 +139,7 @@ export function AppTicketsView({ me, onOpenCourier, onOpenRestaurant }: { me: st
           <h1>Reportes de la app</h1>
           <p>
             Problemas que reportan clientes, repartidores y restaurantes desde FlashDrop.
-            {listing.lastSyncAt ? " Última sincronización: " + when(listing.lastSyncAt) + "." : ""}
+            {listing.lastSyncAt ? " Última sincronización: " + when(listing.lastSyncAt) : ""}
           </p>
         </div>
         <button type="button" className="fd-button" disabled={busy} onClick={() => run(() => request("/api/app-tickets/sync", "POST", {}))}>

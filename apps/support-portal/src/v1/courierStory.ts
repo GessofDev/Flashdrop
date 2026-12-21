@@ -18,6 +18,12 @@ export function failedLabel(status: string | null) {
   return status ?? "Sin estado";
 }
 
+/** Bloqueado y con un pedido todavía asignado: alguien tiene que resolverlo. null si no hay nada pendiente. */
+export function pendingOrderWarning(courier: { blocked: boolean; orderId: number | null }) {
+  if (!courier.blocked || !courier.orderId) return null;
+  return "Está bloqueado, pero el pedido FD-" + courier.orderId + " sigue asignado a su nombre y no podrá entregarlo. Abre el pedido para ver su estado y resuélvelo.";
+}
+
 /** Qué pasa con el pedido en curso si se bloquea ahora. `status` es el de orders; null si no se pudo consultar. */
 export function orderRisk(orderId: number, status: string | null) {
   const order = "FD-" + orderId;
