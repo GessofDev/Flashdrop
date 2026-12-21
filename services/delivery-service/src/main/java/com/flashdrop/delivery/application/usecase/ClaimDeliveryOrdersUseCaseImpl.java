@@ -7,6 +7,7 @@ import com.flashdrop.delivery.application.port.outbound.DeliveryPersonRepository
 import com.flashdrop.delivery.application.port.outbound.InternalOrdersClientPort;
 import com.flashdrop.delivery.application.port.outbound.OrderServicePort;
 import com.flashdrop.delivery.application.port.outbound.RouteRepository;
+import com.flashdrop.delivery.domain.exception.CourierBlockedException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonNotFoundException;
 import com.flashdrop.delivery.domain.exception.OrderClaimFailedException;
 import com.flashdrop.delivery.domain.model.DeliveryPerson;
@@ -61,6 +62,10 @@ public class ClaimDeliveryOrdersUseCaseImpl implements ClaimDeliveryOrdersUseCas
         DeliveryPerson deliveryPerson = deliveryPersonRepository
                 .findByUserId(Long.toString(userId))
                 .orElseThrow(() -> new DeliveryPersonNotFoundException(userId));
+
+        if (Boolean.FALSE.equals(deliveryPerson.getActive())) {
+            throw new CourierBlockedException(deliveryPerson.getId());
+        }
 
         List<OrderServicePort.OrderInfo> orders = orderServicePort.getOrdersByIds(request.orderIds());
         validateOrders(orders, request.orderIds());

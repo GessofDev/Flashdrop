@@ -2,6 +2,7 @@ package com.flashdrop.delivery.infrastructure.adapter.outbound.client;
 
 import com.flashdrop.delivery.application.port.outbound.InternalOrdersClientPort;
 import com.flashdrop.delivery.domain.exception.OrderClaimFailedException;
+import com.flashdrop.delivery.domain.exception.OrderReleaseFailedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -84,6 +85,43 @@ public class HttpInternalOrdersClientAdapter implements InternalOrdersClientPort
             log.error("orders-service /api/internal/orders/claim unreachable (userId={}, orderIds={}): {}",
                     userId, orderIds, ex.getMessage());
             throw new OrderClaimFailedException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "orders-service is unreachable: " + ex.getMessage(),
+                    ex);
+        }
+    }
+
+    @Override
+    public void releaseSupportOrder(Long orderId, String reason, String actor, String idempotencyKey) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("reason", reason);
+
+        try {
+            restClient.post()
+                    .uri("/api/internal/support/orders/{orderId}/release", orderId)
+                    .header("X-Support-Actor", actor)
+                    .header("Idempotency-Key", idempotencyKey)
+                    .body(body)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException ex) {
+            log.error("orders-service /api/internal/support/orders/{}/release returned {}: {}",
+                    orderId, ex.getStatusCode(), ex.getResponseBodyAsString());
+            throw new OrderReleaseFailedException(
+                    HttpStatus.valueOf(ex.getStatusCode().value()),
+                    extractMessage(ex),
+                    ex);
+        } catch (HttpServerErrorException ex) {
+            log.error("orders-service /api/internal/support/orders/{}/release returned {}: {}",
+                    orderId, ex.getStatusCode(), ex.getResponseBodyAsString());
+            throw new OrderReleaseFailedException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "orders-service is degraded: " + extractMessage(ex),
+                    ex);
+        } catch (ResourceAccessException ex) {
+            log.error("orders-service /api/internal/support/orders/{}/release unreachable: {}",
+                    orderId, ex.getMessage());
+            throw new OrderReleaseFailedException(
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "orders-service is unreachable: " + ex.getMessage(),
                     ex);
