@@ -26,6 +26,7 @@ import com.flashdrop.catalog.domain.model.RatingSummary;
 import com.flashdrop.catalog.domain.model.Restaurant;
 import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.OpeningHoursDto;
 import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.RestaurantResponse;
+import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.OwnerRestaurantResponse;
 import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.UpdateStoreHoursRequest;
 import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.UpdateStoreLocationRequest;
 import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.UpdateStoreDeliveryRadiusRequest;
@@ -68,7 +69,7 @@ public class MyStoreRestaurantController {
     }
 
     @GetMapping
-    public RestaurantResponse get(
+    public OwnerRestaurantResponse get(
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = StoreContextResolver.STORE_HEADER, required = false) String restaurantHeader
     ) {
@@ -76,7 +77,7 @@ public class MyStoreRestaurantController {
     }
 
     @PutMapping("/open-status")
-    public RestaurantResponse updateOpenStatus(
+    public OwnerRestaurantResponse updateOpenStatus(
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = StoreContextResolver.STORE_HEADER, required = false) String storeHeader,
             @Valid @RequestBody UpdateStoreOpenStatusRequest request
@@ -86,7 +87,7 @@ public class MyStoreRestaurantController {
     }
 
     @PutMapping("/hours")
-    public RestaurantResponse updateHours(
+    public OwnerRestaurantResponse updateHours(
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = StoreContextResolver.STORE_HEADER, required = false) String storeHeader,
             @Valid @RequestBody UpdateStoreHoursRequest request
@@ -99,7 +100,7 @@ public class MyStoreRestaurantController {
     }
 
     @PutMapping("/location")
-    public RestaurantResponse updateLocation(
+    public OwnerRestaurantResponse updateLocation(
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = StoreContextResolver.STORE_HEADER, required = false) String storeHeader,
             @Valid @RequestBody UpdateStoreLocationRequest request
@@ -113,7 +114,7 @@ public class MyStoreRestaurantController {
     }
 
     @PutMapping("/delivery-radius")
-    public RestaurantResponse updateDeliveryRadius(
+    public OwnerRestaurantResponse updateDeliveryRadius(
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = StoreContextResolver.STORE_HEADER, required = false) String storeHeader,
             @Valid @RequestBody UpdateStoreDeliveryRadiusRequest request
@@ -122,7 +123,7 @@ public class MyStoreRestaurantController {
         return toResponse(setStoreDeliveryRadiusUseCase.execute(store.getId(), request.deliveryRadiusKm()));
     }
 
-    private RestaurantResponse toResponse(Restaurant restaurant) {
+    private OwnerRestaurantResponse toResponse(Restaurant restaurant) {
         // El promedio sale de la cache local (pull a reviews-service), no de
         // una llamada en linea: el local abre igual si reviews-service caе.
         RatingSummary rating = getRestaurantRatingStatsUseCase
@@ -133,7 +134,10 @@ public class MyStoreRestaurantController {
                 : merchantRepositoryPort.findById(restaurant.getMerchantId())
                         .map(Merchant::getName)
                         .orElse(null);
-        return RestaurantResponse.fromDomain(restaurant, LocalDateTime.now(clock), rating, merchantName);
+        LocalDateTime now = LocalDateTime.now(clock);
+        boolean paused = restaurant.isPausedAt(now);
+        return new OwnerRestaurantResponse(RestaurantResponse.fromDomain(restaurant, now, rating, merchantName),
+                paused ? restaurant.getPausedUntil() : null, paused ? restaurant.getPauseReason() : null);
     }
 
     private Long userId(Jwt jwt) {

@@ -18,11 +18,21 @@ import com.flashdrop.catalog.domain.exception.ImageStorageException;
 import com.flashdrop.catalog.domain.exception.OwnerAlreadyAssignedException;
 import com.flashdrop.catalog.domain.exception.OwnershipAccessDeniedException;
 import com.flashdrop.catalog.domain.exception.PayloadTooLargeException;
+import com.flashdrop.catalog.domain.exception.RestaurantPauseConflictException;
+import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.RestaurantPauseConflictResponse;
+import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.SupportRestaurantSummary;
 import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.ErrorResponse;
 import com.flashdrop.catalog.infrastructure.adapter.inbound.rest.dto.LocalContextRequiredResponse;
 
 @RestControllerAdvice
 public class RestExceptionHandler {
+
+    @ExceptionHandler(RestaurantPauseConflictException.class)
+    public ResponseEntity<RestaurantPauseConflictResponse> handlePauseConflict(RestaurantPauseConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new RestaurantPauseConflictResponse(
+                409, "RESTAURANT_PAUSE_CONFLICT", exception.getMessage(),
+                SupportRestaurantSummary.fromDomain(exception.getRestaurant(), exception.getMoment())));
+    }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {

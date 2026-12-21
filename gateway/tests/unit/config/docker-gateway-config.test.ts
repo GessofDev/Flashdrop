@@ -97,6 +97,20 @@ describe('Gateway config desplegado (docker/gateway.yaml)', () => {
     expect(registry.match('/api/delivery/admin/persons')?.route.prefix).toBe('/api/delivery');
   });
 
+  it('no publica ninguna ruta interna de soporte', () => {
+    const registry = new RouteRegistry(config);
+    for (const resource of [
+      '/api/internal/support/restaurants',
+      '/api/internal/support/restaurants/1',
+      '/api/internal/support/restaurants/1/pause',
+      '/api/internal/support/restaurants/1/resume',
+      '/api/internal/support/tickets',
+      '/api/internal/support/users/1/suspend',
+    ]) {
+      expect(registry.match(resource)).toBeNull();
+    }
+  });
+
   it('deja publico POST /auth/email/confirm para el enlace del correo', () => {
     const override = (config.jwtOverrides ?? []).find(
       (o) => o.path === '/auth/email/confirm',
