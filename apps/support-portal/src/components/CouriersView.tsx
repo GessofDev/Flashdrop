@@ -12,7 +12,7 @@ import { TicketOrderPanel, type OrderState } from "./TicketOrderPanel";
 
 type Listing = CourierPage & { enabled: boolean };
 interface Detail { courier: Courier; history: CourierHistoryItem[] }
-type Kind = "block" | "unblock";
+type Kind = "block" | "unblock" | "release";
 
 const when = (value: string | number) => new Date(value).toLocaleString("es-CL", { timeZone: "America/Santiago" });
 const nameOf = (courier: { id: number; name: string | null }) => courier.name ?? "Repartidor " + courier.id;
@@ -176,6 +176,11 @@ export function CouriersView({ role, initialId, onOpenOrders }: { role: Role; in
                 <div className="fd-error" role="alert">
                   {pendingOrderWarning(courier)}{" "}
                   <button type="button" className="fd-link" onClick={() => void openOrder(courier.orderId!)}>Ver pedido FD-{courier.orderId}</button>
+                  {SUPPORT_ACTION_ROLES.includes(role) && (
+                    <div className="fd-card-actions">
+                      <button type="button" className="fd-button" onClick={() => setDialog("release")}>Reintentar liberar el pedido</button>
+                    </div>
+                  )}
                 </div>
               )}
               <dl className="fd-kv fd-kv-wide">
@@ -285,19 +290,21 @@ function CourierActionDialog({ kind, courier, onClose, onDone }: { kind: Kind; c
     event.preventDefault();
     void send({ reason: reason.trim(), ...(kind === "block" ? { force: Boolean(activeOrder) && accepted } : {}) });
   }
-  const block = kind === "block";
+  const block = kind === "block", release = kind === "release";
   return (
     <div className="fd-overlay" role="dialog" aria-modal="true" aria-labelledby="courier-action-title">
       <form className="fd-dialog" onSubmit={submit}>
         <div className="fd-dialog-head">
-          <h2 id="courier-action-title">{block ? "Bloquear a " : "Desbloquear a "}{nameOf(courier)}</h2>
+          <h2 id="courier-action-title">{release ? "Liberar el pedido FD-" + courier.orderId : (block ? "Bloquear a " : "Desbloquear a ") + nameOf(courier)}</h2>
           <button type="button" className="fd-icon" aria-label="Cerrar" disabled={busy} onClick={() => onClose(uncertain || error !== null)}><X size={20} /></button>
         </div>
         <div className="fd-form-body">
           <p className="fd-notice">
-            {block
-              ? "Se suspende su cuenta: no podrá volver a iniciar sesión y queda fuera de la app en un máximo de 15 minutos."
-              : "Podrá volver a iniciar sesión y tomar pedidos."}
+            {release
+              ? "Se vuelve a pedir a FlashDrop que libere el pedido para que lo tome otro repartidor. " + nameOf(courier) + " sigue bloqueado. Si ya lo retiró, no se puede liberar."
+              : block
+                ? "Se suspende su cuenta: no podrá volver a iniciar sesión y queda fuera de la app en un máximo de 15 minutos."
+                : "Podrá volver a iniciar sesión y tomar pedidos."}
           </p>
           {activeOrder && (
             <>
@@ -320,7 +327,7 @@ function CourierActionDialog({ kind, courier, onClose, onDone }: { kind: Kind; c
         <div className="fd-dialog-foot">
           <button type="button" className="fd-button" disabled={busy} onClick={() => onClose(uncertain || error !== null)}>Cancelar</button>
           <button type="submit" className={"fd-button " + (block ? "danger" : "primary")} disabled={busy || reason.trim().length < 10 || (Boolean(activeOrder) && !accepted)}>
-            {busy ? "Guardando…" : uncertain ? "Reintentar" : block ? "Bloquear" : "Desbloquear"}
+            {busy ? "Guardando…" : uncertain ? "Reintentar" : release ? "Liberar pedido" : block ? "Bloquear" : "Desbloquear"}
           </button>
         </div>
       </form>

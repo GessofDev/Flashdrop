@@ -113,8 +113,20 @@ export function createCourierClient(config: ServiceConfig) {
     async get(id: number) {
       return read(await call<unknown>(PATH + "/" + id).catch(explain));
     },
-    async block(id: number, actor: string, key: string, reason: string, force: boolean) {
-      return read(await call<unknown>(PATH + "/" + id + "/block", { method: "POST", body: { reason, force }, actor, idempotencyKey: key }).catch(explain));
+    /**
+     * Con `force`, delivery bloquea primero y después pide a orders liberar el pedido. Si esa segunda parte falla,
+     * el error no dice que el bloqueo sí quedó: se vuelve a leer la ficha para no informar algo falso.
+     */
+    async block(id: number, actor: string, key: string, reason: string, force: boolean): Promise<{ courier: Courier; releaseFailed: boolean }> {
+      try {
+        return { courier: read(await call<unknown>(PATH + "/" + id + "/block", { method: "POST", body: { reason, force }, actor, idempotencyKey: key }).catch(explain)), releaseFailed: false };
+      } catch (error) {
+        if (!force || (error instanceof SupportConflict && error.data.conflict === "state")) throw error;
+        const current = await this.get(id).catch(() => null);
+        if (!current?.blocked || current.orderId === null) throw error;
+        logWithReference("delivery bloqueó al repartidor " + id + " pero no pudo liberar el pedido " + current.orderId + ": " + (error as Error).message.slice(0, 200));
+        return { courier: current, releaseFailed: true };
+      }
     },
     async unblock(id: number, actor: string, key: string, reason: string) {
       return read(await call<unknown>(PATH + "/" + id + "/unblock", { method: "POST", body: { reason }, actor, idempotencyKey: key }).catch(explain));

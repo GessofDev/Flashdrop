@@ -4,6 +4,8 @@ import type { Tone } from "./orderStory.ts";
 const ACTIONS: Record<string, { text: string; tone: Tone }> = {
   repartidor_bloqueado: { text: "Bloqueado", tone: "bad" },
   repartidor_desbloqueado: { text: "Desbloqueado", tone: "ok" },
+  liberacion_reintentada: { text: "Pedido liberado al reintentar", tone: "ok" },
+  liberacion_sin_confirmar: { text: "Intento de liberar el pedido sin confirmar", tone: "warn" },
   bloqueo_sin_confirmar: { text: "Intento de bloqueo sin confirmar", tone: "warn" },
   desbloqueo_sin_confirmar: { text: "Intento de desbloqueo sin confirmar", tone: "warn" },
 };

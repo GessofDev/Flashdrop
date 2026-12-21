@@ -21,6 +21,8 @@ async function fakeDelivery(t: test.TestContext) {
   const events = new Set<string>();
   let failAfterApplying = false;
   let failWith: number | null = null;
+  // Como orders hoy: la liberación que pide delivery al bloquear con force falla con este status.
+  let releaseFails: number | null = null;
   const app = express();
   app.use(express.json());
   app.use((req, res, next) => {
@@ -44,12 +46,22 @@ async function fakeDelivery(t: test.TestContext) {
     const item = people.get(Number(req.params.id));
     if (!item) return void res.status(404).json({ status: 404, message: "Delivery person not found" });
     const event = kind + req.params.id + req.get("Idempotency-Key"), target = kind === "block" ? "BLOQUEADO" : "ACTIVO";
+    // Ya bloqueado, con force y un pedido sin retirar: delivery solo reintenta la liberación.
+    if (kind === "block" && item.estado === "BLOQUEADO" && req.body.force && item.orderId && item.orderId !== 78) {
+      if (releaseFails) return void res.status(releaseFails).json({ status: releaseFails, message: "orders release failed" });
+      item.orderId = null;
+      return void ok(res, item);
+    }
     if (!events.has(event)) {
       if (item.estado === target) return void res.status(409).json({ status: 409, message: "Delivery person is already blocked", currentState: item });
       if (kind === "block" && item.orderId && !req.body.force) return void res.status(409).json({ status: 409, message: "Active route", orderId: item.orderId });
       events.add(event);
       item.estado = target;
       item.activeBlock = kind === "block" ? { reason: req.body.reason, blockedAt: "2026-12-21T15:00:00Z", actor: req.get("X-Support-Actor") } : null;
+      if (kind === "block" && req.body.force && item.orderId) {
+        if (releaseFails) return void res.status(releaseFails).json({ status: releaseFails, message: "orders release failed" });
+        if (item.orderId !== 78) item.orderId = null;
+      }
     }
     if (failAfterApplying) {
       failAfterApplying = false;
@@ -57,7 +69,7 @@ async function fakeDelivery(t: test.TestContext) {
     }
     ok(res, item);
   });
-  return { url: await listen(t, app), people, calls, events, fail(status: number | null) { failWith = status; }, loseNextAnswer() { failAfterApplying = true; } };
+  return { url: await listen(t, app), people, calls, events, fail(status: number | null) { failWith = status; }, failRelease(status: number | null) { releaseFails = status; }, loseNextAnswer() { failAfterApplying = true; } };
 }
 
 test("Sin la URL de delivery la sección queda desactivada y el portal sigue funcionando", async (t) => {
@@ -174,6 +186,44 @@ test("Con un pedido en curso se pide confirmar y solo entonces se bloquea", asyn
   assert.equal(p.audits()[0].reason, REASON + " (se bloqueó aunque tenía un pedido en curso)");
   const again = await p.call("/api/couriers/4/block", p.admin, "POST", { reason: REASON }, randomUUID());
   assert.deepEqual([again.status, again.data], [409, { error: "El repartidor ya estaba bloqueado.", conflict: "state" }]);
+});
+
+test("Si orders no libera el pedido, el bloqueo igual se informa y se audita, y se puede reintentar la liberación", async (t) => {
+  for (const status of [404, 409, 503]) {
+    const delivery = await fakeDelivery(t);
+    const p = await portal(t, { delivery: delivery.url });
+    delivery.failRelease(status);
+    const blocked = await p.call("/api/couriers/4/block", p.admin, "POST", { reason: REASON, force: true }, randomUUID());
+    assert.equal(blocked.status, 200, status + " " + JSON.stringify(blocked.data));
+    assert.deepEqual([blocked.data.courier.blocked, blocked.data.courier.orderId], [true, 77]);
+    assert.deepEqual(p.audits().map((item) => [item.action, item.reason]), [["repartidor_bloqueado", REASON + " (quedó bloqueado, pero FlashDrop no pudo liberar el pedido en curso)"]]);
+
+    const stillFailing = await p.call("/api/couriers/4/release", p.admin, "POST", { reason: "Reintento de liberar el pedido" }, randomUUID());
+    assert.equal(stillFailing.status, 502);
+    assert.match(stillFailing.data.error, /todavía no pudo liberar el pedido FD-77/);
+    assert.equal(p.audits()[0].action, "liberacion_sin_confirmar");
+
+    delivery.failRelease(null);
+    const released = await p.call("/api/couriers/4/release", p.admin, "POST", { reason: "Reintento de liberar el pedido" }, randomUUID());
+    assert.deepEqual([released.status, released.data.courier.orderId, released.data.history[0].action], [200, null, "liberacion_reintentada"]);
+    const nothingLeft = await p.call("/api/couriers/4/release", p.admin, "POST", { reason: "Reintento de liberar el pedido" }, randomUUID());
+    assert.deepEqual([nothingLeft.status, nothingLeft.data.error], [409, "El repartidor ya no tiene un pedido pendiente de liberar."]);
+  }
+});
+
+test("Reintentar liberar: solo Supervisión y Administración, y explica cuando el pedido ya fue retirado", async (t) => {
+  const delivery = await fakeDelivery(t);
+  const p = await portal(t, { delivery: delivery.url });
+  delivery.people.get(4)!.orderId = 78;
+  await p.call("/api/couriers/4/block", p.admin, "POST", { reason: REASON, force: true }, randomUUID());
+  const atencion = await p.userWithRole("atencion");
+  assert.equal((await p.call("/api/couriers/4/release", atencion, "POST", { reason: "Reintento de liberar el pedido" }, randomUUID())).status, 403);
+  const pickedUp = await p.call("/api/couriers/4/release", p.admin, "POST", { reason: "Reintento de liberar el pedido" }, randomUUID());
+  assert.equal(pickedUp.status, 409);
+  assert.match(pickedUp.data.error, /FD-78 ya no se puede liberar/);
+  // Sin force y sin pedido, un error de delivery no se confunde con un bloqueo parcial.
+  delivery.fail(503);
+  assert.equal((await p.call("/api/couriers/3/block", p.admin, "POST", { reason: REASON }, randomUUID())).status, 502);
 });
 
 test("Si se pierde la respuesta queda auditado sin confirmar, y reintentar lo confirma sin repetirlo", async (t) => {

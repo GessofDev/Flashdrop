@@ -154,6 +154,7 @@ La sección **Repartidores** consulta a `delivery-service` (`/api/internal/suppo
 - **Ver** (Atención, Operaciones, Supervisión y Administración).
 - **Bloquear y desbloquear** (solo Supervisión y Administración; el servidor responde 403 al resto). Exige un motivo de 10 a 500 caracteres. Si tiene un pedido en curso, la vista explica qué pasa con ese pedido y pide confirmar.
 - Cada acción lleva un `Idempotency-Key` (UUID): reintentar la misma operación no la ejecuta ni la audita dos veces.
+- Si delivery bloquea pero orders no logra liberar el pedido, el portal vuelve a leer la ficha: el bloqueo queda en la auditoría con esa nota, la ficha avisa que el pedido sigue asignado y **Reintentar liberar el pedido** repite el bloqueo con `force=true`, que en delivery solo reintenta la liberación (`liberacion_reintentada` o `liberacion_sin_confirmar`).
 - Auditoría: `repartidor_bloqueado` y `repartidor_desbloqueado`. Si FlashDrop no confirma el resultado queda `bloqueo_sin_confirmar` o `desbloqueo_sin_confirmar`, con el código de referencia.
 
 ## Restaurantes

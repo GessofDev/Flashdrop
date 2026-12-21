@@ -45,8 +45,8 @@ export interface AuditedAction<T> {
   done: string;
   unconfirmed: string;
   reason: string;
-  /** Lo que se guarda en la auditoría si sale bien; por defecto, el motivo. */
-  detail?: string;
+  /** Lo que se guarda en la auditoría si sale bien; por defecto, el motivo. Puede depender del resultado. */
+  detail?: string | (() => string);
   run: () => Promise<T>;
 }
 
@@ -70,7 +70,7 @@ export function createAuditedRunner(store: Store) {
     recorded(UNCONFIRMED);
     try {
       const result = await action.run();
-      record("", action.done, action.detail ?? action.reason);
+      record("", action.done, (typeof action.detail === "function" ? action.detail() : action.detail) ?? action.reason);
       return result;
     } catch (error) {
       // Sin respuesta no se sabe si FlashDrop alcanzó a aplicarlo: queda en la auditoría con el código para revisarlo.

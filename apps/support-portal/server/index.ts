@@ -606,10 +606,39 @@ export function createApp(
       const actor = supportActor(res), client = requireCouriers();
       const id = parseEntityId(req.params.id, "Repartidor"), entity = courierEntity(id);
       const key = parseOperationKey(req.get("Idempotency-Key")), reason = parseReason(req.body.reason), force = parseForce(req.body.force);
+      let released = true;
       const courier = await runAudited({
         actor, key, entity, reason, content: [reason, force], done: "repartidor_bloqueado", unconfirmed: "bloqueo_sin_confirmar",
-        detail: reason + (force ? " (se bloqueó aunque tenía un pedido en curso)" : ""),
-        run: () => client.block(id, actor.email, key, reason, force),
+        detail: () => reason + (released ? (force ? " (se bloqueó aunque tenía un pedido en curso)" : "") : " (quedó bloqueado, pero FlashDrop no pudo liberar el pedido en curso)"),
+        run: async () => {
+          const result = await client.block(id, actor.email, key, reason, force);
+          released = !result.releaseFailed;
+          return result.courier;
+        },
+      });
+      res.json({ courier, history: store.auditFor(entity) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  // Repartidor ya bloqueado que sigue con un pedido sin retirar: se vuelve a pedir que lo liberen.
+  app.post("/api/couriers/:id/release", async (req, res, next) => {
+    try {
+      const actor = supportActor(res), client = requireCouriers();
+      const id = parseEntityId(req.params.id, "Repartidor"), entity = courierEntity(id);
+      const key = parseOperationKey(req.get("Idempotency-Key")), reason = parseReason(req.body.reason);
+      const courier = await runAudited({
+        actor, key, entity, reason, content: [reason], done: "liberacion_reintentada", unconfirmed: "liberacion_sin_confirmar",
+        run: async () => {
+          const before = await client.get(id);
+          requireThat(before.blocked && before.orderId !== null, "El repartidor ya no tiene un pedido pendiente de liberar.", 409);
+          const result = await client.block(id, actor.email, key, reason, true).catch((error) => {
+            if (error instanceof SupportConflict) throw new SupportConflict("El pedido FD-" + before.orderId + " ya no se puede liberar: el repartidor lo retiró o cambió de estado. Revísalo en Pedidos.", { conflict: "state" });
+            throw error;
+          });
+          if (result.releaseFailed) throw new ApiError(502, "FlashDrop todavía no pudo liberar el pedido FD-" + before.orderId + ". Intenta de nuevo en unos minutos.");
+          return result.courier;
+        },
       });
       res.json({ courier, history: store.auditFor(entity) });
     } catch (error) {

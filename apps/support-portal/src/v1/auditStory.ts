@@ -10,6 +10,8 @@ const ACTIONS: Record<string, string> = {
   repartidor_desbloqueado: "Repartidor desbloqueado",
   bloqueo_sin_confirmar: "Bloqueo sin confirmar",
   desbloqueo_sin_confirmar: "Desbloqueo sin confirmar",
+  liberacion_reintentada: "Pedido de un repartidor bloqueado liberado",
+  liberacion_sin_confirmar: "Liberación de pedido sin confirmar",
   restaurante_pausado: "Restaurante pausado",
   restaurante_reanudado: "Restaurante reanudado",
   pausa_sin_confirmar: "Pausa sin confirmar",
