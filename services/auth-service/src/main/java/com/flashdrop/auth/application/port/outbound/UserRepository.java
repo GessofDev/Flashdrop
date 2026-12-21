@@ -39,4 +39,17 @@ public interface UserRepository {
 
     /** Elimina al usuario; la base borra en cascada login, roles y tokens. Idempotente. */
     void deleteById(Long userId);
+
+    /**
+     * Busca por nombre y apellido sin distinguir mayúsculas, opcionalmente solo
+     * entre quienes tienen un rol. Devuelve solo id, nombre y apellido.
+     *
+     * @param text     texto a buscar dentro de "nombre apellido" (sin comodines)
+     * @param roleName nombre canónico del rol, o null para no filtrar
+     */
+    List<NameMatch> searchByName(String text, String roleName, int limit);
+
+    /** Resultado de la búsqueda por nombre: sin correo, teléfono ni RUT. */
+    record NameMatch(Long id, String name, String lastName) {
+    }
 }

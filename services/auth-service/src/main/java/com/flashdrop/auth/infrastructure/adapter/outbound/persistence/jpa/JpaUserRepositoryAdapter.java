@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -137,6 +138,21 @@ public class JpaUserRepositoryAdapter implements UserRepository {
         for (Role rol : roles) {
             userRoles.save(new UserHasRoleEntity(userId, rol.id()));
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<NameMatch> searchByName(String text, String roleName, int limit) {
+        String pattern = "%" + escapeLike(text.toLowerCase(Locale.ROOT)) + "%";
+        List<SpringDataUserRepository.NameRow> rows = roleName == null
+                ? users.searchByName(pattern, limit)
+                : users.searchByNameAndRole(pattern, roleName, limit);
+        return rows.stream().map(r -> new NameMatch(r.getId(), r.getName(), r.getLastName())).toList();
+    }
+
+    /** El texto se busca literal: % y _ escritos por el usuario no actúan como comodines. */
+    static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private List<Role> rolesDe(Long userId) {

@@ -118,6 +118,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: >-
+            Cuenta suspendida por soporte (code ACCOUNT_SUSPENDED). Solo se
+            responde cuando la contraseña es correcta; con una clave incorrecta
+            sigue el 401 genérico, para no revelar qué cuentas existen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /auth/refresh:
     post:
@@ -795,6 +804,170 @@ paths:
               schema:
                 $ref: '#/components/schemas/InternalErrorResponse'
 
+  /api/internal/users/search:
+    get:
+      tags: [Internal]
+      summary: Buscar usuarios por nombre
+      description: >-
+        Busca el texto dentro de "nombre apellido" sin distinguir mayúsculas
+        (los comodines % y _ se toman literales). Con role filtra a quienes
+        tienen ese rol. Devuelve solo id, nombre y apellido: sin correo,
+        teléfono ni RUT. La usan delivery-service (role=Repartidor) y
+        orders-service (role=Cliente) para el portal de soporte.
+      operationId: searchInternalUsers
+      security:
+        - internalApiKey: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 60 }
+        - name: role
+          in: query
+          required: false
+          schema: { type: string }
+          example: Repartidor
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Coincidencias ordenadas por nombre; puede venir vacía
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InternalUserSummary'
+        '400':
+          description: q fuera de largo, limit fuera de rango o rol desconocido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorResponse'
+        '403':
+          $ref: '#/components/responses/InternalForbidden'
+
+  /api/internal/support/users/{userId}/suspend:
+    post:
+      tags: [Internal]
+      summary: Suspender una cuenta (portal de soporte)
+      description: >-
+        Marca la cuenta como suspendida, revoca sus refresh tokens y deja
+        constancia en la bitácora. Desde ese momento el login responde 403
+        ACCOUNT_SUSPENDED (solo con la contraseña correcta), /auth/refresh
+        y /auth/validate la rechazan. Es independiente de la eliminación de
+        cuenta (login.status).
+      operationId: suspendAccount
+      security:
+        - internalApiKey: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/SupportActor'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuspensionRequest'
+      responses:
+        '200':
+          description: Cuenta suspendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuspensionStatus'
+        '400':
+          description: Motivo fuera de largo o con caracteres no permitidos, o X-Support-Actor ausente o inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorResponse'
+        '403':
+          $ref: '#/components/responses/InternalForbidden'
+        '404':
+          description: Usuario no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorResponse'
+        '409':
+          description: La cuenta ya estaba suspendida (error ACCOUNT_ALREADY_SUSPENDED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorResponse'
+
+  /api/internal/support/users/{userId}/reactivate:
+    post:
+      tags: [Internal]
+      summary: Reactivar una cuenta suspendida (portal de soporte)
+      operationId: reactivateAccount
+      security:
+        - internalApiKey: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/SupportActor'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuspensionRequest'
+      responses:
+        '200':
+          description: Cuenta reactivada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuspensionStatus'
+        '400':
+          description: Motivo o X-Support-Actor inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorResponse'
+        '403':
+          $ref: '#/components/responses/InternalForbidden'
+        '404':
+          description: Usuario no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorResponse'
+        '409':
+          description: La cuenta no estaba suspendida (error ACCOUNT_NOT_SUSPENDED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorResponse'
+
+  /api/internal/support/users/{userId}/suspension:
+    get:
+      tags: [Internal]
+      summary: Estado de suspensión de una cuenta
+      operationId: getAccountSuspension
+      security:
+        - internalApiKey: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Estado actual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuspensionStatus'
+        '403':
+          $ref: '#/components/responses/InternalForbidden'
+        '404':
+          description: Usuario no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorResponse'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -809,7 +982,50 @@ components:
       description: >-
         Clave compartida entre microservicios configurada con INTERNAL_API_KEY
 
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    SupportActor:
+      name: X-Support-Actor
+      in: header
+      required: true
+      description: Correo del ejecutivo de soporte que hace la acción; queda en la bitácora
+      schema:
+        type: string
+        format: email
+        maxLength: 254
+
   schemas:
+    InternalUserSummary:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string, nullable: true }
+        lastName: { type: string, nullable: true }
+    SuspensionRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500
+          description: Motivo de la acción, sin < > ni caracteres de control
+    SuspensionStatus:
+      type: object
+      required: [userId, suspended]
+      properties:
+        userId: { type: integer, format: int64 }
+        suspended: { type: boolean }
+        suspendedAt: { type: string, format: date-time, nullable: true }
+        reason: { type: string, nullable: true }
+        actor: { type: string, nullable: true }
     InternalUserResponse:
       type: object
       additionalProperties: false
@@ -1045,18 +1261,26 @@ components:
 
     ErrorResponse:
       type: object
+      description: >-
+        Error de los endpoints públicos (ApiError de shared-observability).
+        Los internos usan InternalErrorResponse.
+      required: [code, service, message]
       properties:
-        error:
+        code:
           type: string
-          description: Tipo de error
-          example: Bad Request
+          description: Código estable; es el campo que debe leer el cliente
+          example: ACCOUNT_SUSPENDED
+        service:
+          type: string
+          example: auth-service
+        traceId:
+          type: string
+          nullable: true
+          description: Identificador para buscar la solicitud en los logs
         message:
           type: string
-          description: Descripción del error
-          example: Email ya registrado
-        timestamp:
-          type: string
-          format: date-time
+          description: Descripción del error para mostrar
+          example: Tu cuenta está suspendida, contacta a soporte
 
   responses:
     InternalForbidden:

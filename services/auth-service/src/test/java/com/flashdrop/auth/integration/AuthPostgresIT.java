@@ -89,7 +89,7 @@ class AuthPostgresIT {
                         + "where table_schema = 'public' and table_name <> 'flyway_schema_history' "
                         + "order by table_name", String.class);
 
-        assertEquals(List.of("account_deletions", "email_change_tokens", "login", "password_reset_tokens", "refresh_tokens", "roles",
+        assertEquals(List.of("account_deletions", "account_suspension_events", "email_change_tokens", "login", "password_reset_tokens", "refresh_tokens", "roles",
                 "user_has_roles", "users"), tablas);
     }
 

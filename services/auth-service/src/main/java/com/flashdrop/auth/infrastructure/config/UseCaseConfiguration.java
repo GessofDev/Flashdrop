@@ -118,4 +118,18 @@ public class UseCaseConfiguration {
         return new ConfirmEmailChangeService(emailChangeTokens, opaque, users, credentials, refreshTokens,
                 mailer, rateLimiter, audit, txRunner, Clock.systemUTC());
     }
+
+    @Bean
+    AccountSuspensionUseCase accountSuspensionUseCase(CredentialStore credentials,
+                                                      AccountSuspensionLog suspensionLog,
+                                                      RefreshTokenManager refreshTokens,
+                                                      TransactionalRunner txRunner, AuditLogger audit) {
+        return new AccountSuspensionService(credentials, suspensionLog, refreshTokens, txRunner, audit,
+                Clock.systemUTC());
+    }
+
+    @Bean
+    SearchUsersUseCase searchUsersUseCase(UserRepository users, RoleRepository roles) {
+        return new SearchUsersService(users, roles);
+    }
 }

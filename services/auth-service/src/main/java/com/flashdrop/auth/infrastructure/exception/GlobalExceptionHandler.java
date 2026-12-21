@@ -123,6 +123,22 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.SERVICE_UNAVAILABLE, ex.code(), "El almacenamiento de fotos no está disponible");
     }
 
+    /** Login de una cuenta suspendida por soporte (solo con la contraseña correcta). La app lee el código. */
+    @ExceptionHandler(AccountSuspendedException.class)
+    public ResponseEntity<ApiError> handleAccountSuspended(AccountSuspendedException ex) {
+        return build(HttpStatus.FORBIDDEN, ex.code(), ex.getMessage());
+    }
+
+    /** Suspender una cuenta ya suspendida o reactivar una que no lo está: solo ocurre en la superficie interna. */
+    @ExceptionHandler(AccountSuspensionConflictException.class)
+    public ResponseEntity<?> handleSuspensionConflict(AccountSuspensionConflictException ex, HttpServletRequest req) {
+        if (isInternal(req)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new ErrorResponse(409, ex.code(), ex.getMessage()));
+        }
+        return build(HttpStatus.CONFLICT, ex.code(), ex.getMessage());
+    }
+
     @ExceptionHandler(AccessForbiddenException.class)
     public ResponseEntity<ApiError> handleForbidden(AccessForbiddenException ex) {
         return build(HttpStatus.FORBIDDEN, ex.code(), ex.getMessage());

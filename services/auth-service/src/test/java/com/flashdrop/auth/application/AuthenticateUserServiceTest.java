@@ -1,5 +1,6 @@
 package com.flashdrop.auth.application;
 
+import com.flashdrop.auth.domain.exception.AccountSuspendedException;
 import com.flashdrop.auth.application.dto.AuthResult;
 import com.flashdrop.auth.application.dto.AuthenticateCommand;
 import com.flashdrop.auth.application.port.outbound.*;
@@ -95,5 +96,32 @@ class AuthenticateUserServiceTest {
                 new AuthenticateCommand("inactivo@flashdrop.cl", "loquesea123", "127.0.0.1")));
 
         verify(hasher).matches(eq("loquesea123"), any());
+    }
+
+    /** Cuenta suspendida por soporte y contraseña correcta: se avisa que está suspendida, sin emitir tokens. */
+    @Test
+    void authenticate_suspendedAccountWithCorrectPassword_throwsAccountSuspendedWithoutTokens() {
+        var creds = new Credentials(1L, 5L, "repartidor@x.cl", "hash", "ACTIVE", true);
+        when(credentials.findByLogin("repartidor@x.cl")).thenReturn(Optional.of(creds));
+        when(hasher.matches("buena", "hash")).thenReturn(true);
+
+        AccountSuspendedException error = assertThrows(AccountSuspendedException.class,
+                () -> service.authenticate(new AuthenticateCommand("repartidor@x.cl", "buena", "1.2.3.4")));
+
+        assertEquals("ACCOUNT_SUSPENDED", error.code());
+        verifyNoInteractions(tokens, refreshTokens);
+        verify(rateLimiter).recordFailure("login:repartidor@x.cl");
+        verify(rateLimiter, never()).reset(anyString());
+    }
+
+    /** Con la clave incorrecta no se revela la suspensión: el mismo error genérico de siempre (S-07). */
+    @Test
+    void authenticate_suspendedAccountWithWrongPassword_throwsGenericInvalidCredentials() {
+        var creds = new Credentials(1L, 5L, "repartidor@x.cl", "hash", "ACTIVE", true);
+        when(credentials.findByLogin("repartidor@x.cl")).thenReturn(Optional.of(creds));
+        when(hasher.matches("mala", "hash")).thenReturn(false);
+
+        assertThrows(InvalidCredentialsException.class,
+                () -> service.authenticate(new AuthenticateCommand("repartidor@x.cl", "mala", "1.2.3.4")));
     }
 }
