@@ -1,5 +1,6 @@
 package com.flashdrop.delivery.infrastructure.adapter.outbound.persistence.jpa;
 
+import com.flashdrop.delivery.application.port.outbound.FailedDeliveryView;
 import com.flashdrop.delivery.application.port.outbound.RouteRepository;
 import com.flashdrop.delivery.domain.exception.RouteAlreadyAssignedException;
 import com.flashdrop.delivery.domain.exception.RouteNotPrecreatedException;
@@ -13,6 +14,7 @@ import com.flashdrop.delivery.infrastructure.adapter.outbound.persistence.jpa.en
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,10 @@ public class JpaRouteRepositoryAdapter implements RouteRepository {
             RouteStatus.ASSIGNED.getDbValue(),
             RouteStatus.RETIRAR_PEDIDO.getDbValue(),
             RouteStatus.EN_CAMINO.getDbValue()
+    );
+    private static final List<String> FAILED_SUPPORT_ROUTE_STATUSES = List.of(
+            RouteStatus.CANCELADO.getDbValue(),
+            RouteStatus.RECHAZADO.getDbValue()
     );
 
     private final JpaDeliveryRouteRepository jpaRepository;
@@ -88,6 +94,23 @@ public class JpaRouteRepositoryAdapter implements RouteRepository {
             activeOrders.putIfAbsent(deliveryPersonId, orderId);
         }
         return activeOrders;
+    }
+
+    @Override
+    public List<FailedDeliveryView> findRecentFailedDeliveries(Long deliveryPersonId, int limit) {
+        if (deliveryPersonId == null || limit < 1) {
+            return List.of();
+        }
+        List<DeliveryRouteJpaEntity> rows = jpaRepository.findRecentByDeliveryPersonIdAndStatuses(
+                deliveryPersonId,
+                FAILED_SUPPORT_ROUTE_STATUSES,
+                PageRequest.of(0, limit));
+        return rows.stream()
+                .map(entity -> new FailedDeliveryView(
+                        entity.getOrderId(),
+                        entity.getUpdatedAt() != null ? entity.getUpdatedAt() : entity.getCreatedAt(),
+                        entity.getStatus()))
+                .toList();
     }
 
     @Override

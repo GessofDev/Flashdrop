@@ -1,5 +1,7 @@
 package com.flashdrop.delivery.application.dto;
 
+import java.util.List;
+
 public record SupportDeliveryPersonDetailResponse(
         Long id,
         String userId,
@@ -8,6 +10,7 @@ public record SupportDeliveryPersonDetailResponse(
         long entregas30d,
         long cancelaciones7d,
         Long orderId,
-        ActiveBlockInfo activeBlock
+        ActiveBlockInfo activeBlock,
+        List<FailedDeliveryInfo> recentFailedDeliveries
 ) {
 }

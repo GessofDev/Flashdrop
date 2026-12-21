@@ -79,7 +79,8 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
                 .thenReturn(Map.of());
         SupportDeliveryPersonDetailResponse expected = new SupportDeliveryPersonDetailResponse(
                 1L, "101", "Ana P.", "BLOQUEADO", 5L, 0L, null,
-                new ActiveBlockInfo("Incumplimiento grave", FIXED_NOW, "soporte@flashdrop.cl"));
+                new ActiveBlockInfo("Incumplimiento grave", FIXED_NOW, "soporte@flashdrop.cl"),
+                List.of());
         when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(expected);
 
         SupportDeliveryPersonDetailResponse result = useCase.block(
@@ -101,7 +102,8 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
                         10L, 1L, BlockAction.BLOCK, "Incumplimiento grave", "soporte@flashdrop.cl", "idem-1", FIXED_NOW)));
         SupportDeliveryPersonDetailResponse expected = new SupportDeliveryPersonDetailResponse(
                 1L, "101", "Ana P.", "BLOQUEADO", 5L, 0L, null,
-                new ActiveBlockInfo("Incumplimiento grave", FIXED_NOW, "soporte@flashdrop.cl"));
+                new ActiveBlockInfo("Incumplimiento grave", FIXED_NOW, "soporte@flashdrop.cl"),
+                List.of());
         when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(expected);
 
         SupportDeliveryPersonDetailResponse result = useCase.block(
@@ -121,7 +123,8 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
                 .thenReturn(Optional.empty());
         SupportDeliveryPersonDetailResponse current = new SupportDeliveryPersonDetailResponse(
                 1L, "101", "Ana P.", "BLOQUEADO", 5L, 0L, null,
-                new ActiveBlockInfo("Previo", FIXED_NOW, "soporte@flashdrop.cl"));
+                new ActiveBlockInfo("Previo", FIXED_NOW, "soporte@flashdrop.cl"),
+                List.of());
         when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(current);
 
         assertThatThrownBy(() -> useCase.block(1L, "soporte@flashdrop.cl", "idem-2", "Otro motivo valido", false))
@@ -160,7 +163,8 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
                 .thenReturn(Map.of(1L, 9001L));
         SupportDeliveryPersonDetailResponse expected = new SupportDeliveryPersonDetailResponse(
                 1L, "101", "Ana P.", "BLOQUEADO", 5L, 0L, null,
-                new ActiveBlockInfo("Incumplimiento grave", FIXED_NOW, "soporte@flashdrop.cl"));
+                new ActiveBlockInfo("Incumplimiento grave", FIXED_NOW, "soporte@flashdrop.cl"),
+                List.of());
         when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(expected);
 
         SupportDeliveryPersonDetailResponse result = useCase.block(
@@ -188,6 +192,15 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
     }
 
     @Test
+    void block_whenActorNotEmailOrReasonHasForbiddenChars_throwsIllegalArgument() {
+        assertThatThrownBy(() -> useCase.block(1L, "admin-local", "idem-1", "Incumplimiento grave", false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> useCase.block(1L, "soporte@flashdrop.cl", "idem-1", "Motivo con <script>", false))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(deliveryPersonRepository, blockEventRepository, routeRepository, userDirectoryPort);
+    }
+
+    @Test
     void block_whenDeliveryPersonNotFound_throwsNotFound() {
         when(deliveryPersonRepository.findSupportByIdForUpdate(999L)).thenReturn(Optional.empty());
 
@@ -202,7 +215,7 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
         when(blockEventRepository.findByDeliveryPersonIdAndActionAndIdempotencyKey(1L, BlockAction.UNBLOCK, "idem-u1"))
                 .thenReturn(Optional.empty());
         SupportDeliveryPersonDetailResponse expected = new SupportDeliveryPersonDetailResponse(
-                1L, "101", "Ana P.", "ACTIVO", 5L, 0L, null, null);
+                1L, "101", "Ana P.", "ACTIVO", 5L, 0L, null, null, List.of());
         when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(expected);
 
         SupportDeliveryPersonDetailResponse result = useCase.unblock(
@@ -223,7 +236,7 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
                 .thenReturn(Optional.of(new DeliveryPersonBlockEventRecord(
                         11L, 1L, BlockAction.UNBLOCK, "Apelacion revisada", "soporte@flashdrop.cl", "idem-u1", FIXED_NOW)));
         SupportDeliveryPersonDetailResponse expected = new SupportDeliveryPersonDetailResponse(
-                1L, "101", "Ana P.", "ACTIVO", 5L, 0L, null, null);
+                1L, "101", "Ana P.", "ACTIVO", 5L, 0L, null, null, List.of());
         when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(expected);
 
         SupportDeliveryPersonDetailResponse result = useCase.unblock(
@@ -242,7 +255,7 @@ class ManageSupportDeliveryPersonBlockUseCaseTest {
         when(blockEventRepository.findByDeliveryPersonIdAndActionAndIdempotencyKey(1L, BlockAction.UNBLOCK, "idem-u2"))
                 .thenReturn(Optional.empty());
         SupportDeliveryPersonDetailResponse current = new SupportDeliveryPersonDetailResponse(
-                1L, "101", "Ana P.", "ACTIVO", 5L, 0L, null, null);
+                1L, "101", "Ana P.", "ACTIVO", 5L, 0L, null, null, List.of());
         when(getSupportDeliveryPersonsUseCase.getById(1L)).thenReturn(current);
 
         assertThatThrownBy(() -> useCase.unblock(1L, "soporte@flashdrop.cl", "idem-u2", "Apelacion revisada y aprobada"))

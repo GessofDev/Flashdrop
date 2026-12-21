@@ -2,6 +2,7 @@ package com.flashdrop.delivery.infrastructure.adapter.outbound.persistence.jpa;
 
 import com.flashdrop.delivery.infrastructure.adapter.outbound.persistence.jpa.entity.DeliveryRouteJpaEntity;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -72,4 +73,13 @@ public interface JpaDeliveryRouteRepository extends JpaRepository<DeliveryRouteJ
     List<Object[]> findOrderIdsByDeliveryPersonIdsAndStatuses(
             @Param("deliveryPersonIds") Collection<Long> deliveryPersonIds,
             @Param("statuses") Collection<String> statuses);
+
+    @Query("SELECT r FROM DeliveryRouteJpaEntity r "
+            + "WHERE r.deliveryPersonId = :deliveryPersonId "
+            + "AND r.status IN :statuses "
+            + "ORDER BY COALESCE(r.updatedAt, r.createdAt) DESC, r.id DESC")
+    List<DeliveryRouteJpaEntity> findRecentByDeliveryPersonIdAndStatuses(
+            @Param("deliveryPersonId") Long deliveryPersonId,
+            @Param("statuses") Collection<String> statuses,
+            Pageable pageable);
 }
