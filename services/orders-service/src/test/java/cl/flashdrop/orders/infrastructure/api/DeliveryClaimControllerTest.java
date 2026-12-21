@@ -1,6 +1,7 @@
 package cl.flashdrop.orders.infrastructure.api;
 
 import cl.flashdrop.orders.application.usecase.ClaimDeliveryOrdersUseCase;
+import cl.flashdrop.orders.domain.exception.CourierBlockedException;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderStatus;
@@ -149,6 +150,19 @@ class DeliveryClaimControllerTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.error").value("BAD_REQUEST"))
                 .andExpect(jsonPath("$.message").value("Debes seleccionar entre 1 y 3 pedidos para tomar la ruta"));
+    }
+
+    @Test
+    void repartidorBloqueado_seTraduceA403ConElCodigoCourierBlockedEnError() throws Exception {
+        doThrow(new CourierBlockedException()).when(claimDeliveryOrdersUseCase).execute(any(), anyList());
+
+        mockMvc.perform(post("/api/internal/orders/claim")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\": 42, \"orderIds\": [501]}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("COURIER_BLOCKED"))
+                .andExpect(jsonPath("$.message").value("Tu cuenta de repartidor está bloqueada, contacta a soporte"));
     }
 
     @Test

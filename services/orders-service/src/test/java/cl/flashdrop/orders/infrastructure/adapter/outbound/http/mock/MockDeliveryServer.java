@@ -37,6 +37,20 @@ public final class MockDeliveryServer {
                                 deliveryId, userId, vehicle))));
     }
 
+    /** Igual que {@link #stubGetDeliveryByUserIdOk} pero con el campo {@code active} (false = bloqueado por soporte). */
+    public static void stubGetDeliveryByUserIdWithActive(WireMockExtension wm, long userId, long deliveryId,
+                                                         boolean active) {
+        wm.stubFor(get(urlPathEqualTo("/api/internal/delivery-persons"))
+                .withQueryParam("userId", equalTo(String.valueOf(userId)))
+                .withHeader("X-Internal-Api-Key", equalTo(API_KEY))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody(String.format(
+                                "{\"success\":true,\"message\":null,\"data\":{\"id\":%d,\"userId\":\"%d\",\"vehicle\":\"MOTO\",\"active\":%b}}",
+                                deliveryId, userId, active))));
+    }
+
     public static void stubGetDeliveryByUserIdNotFound(WireMockExtension wm, long userId) {
         wm.stubFor(get(urlPathEqualTo("/api/internal/delivery-persons"))
                 .withQueryParam("userId", equalTo(String.valueOf(userId)))

@@ -1,6 +1,8 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.exception.CourierBlockedException;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
+import cl.flashdrop.orders.domain.model.CourierProfile;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderStatus;
 import cl.flashdrop.orders.domain.port.DeliveryPort;
@@ -23,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -34,7 +37,7 @@ import static org.mockito.Mockito.when;
  * <p>{@link ClaimDeliveryOrdersUseCase#execute} es el único flujo, compartido por el
  * endpoint público legacy ({@code POST /api/delivery/claim}) y el interno delegado por
  * Delivery ({@code POST /api/internal/orders/claim}): ambos entregan un {@code userId}
- * que debe resolverse vía {@link DeliveryPort#findDeliveryIdByUserId} antes de tocar
+ * que debe resolverse vía {@link DeliveryPort#findCourierByUserId} antes de tocar
  * {@code orderRepository}. El claim en sí SIEMPRE usa el {@code delivery.id} resuelto,
  * nunca el {@code userId} de entrada.</p>
  */
@@ -69,7 +72,7 @@ class ClaimDeliveryOrdersUseCaseTest {
 
     /** Todos los tests que llegan a resolver el repartidor necesitan este stub. */
     private void resolveDeliveryFor(UUID userId) {
-        when(deliveryPort.findDeliveryIdByUserId(userId)).thenReturn(Optional.of(DELIVERY_ID));
+        when(deliveryPort.findCourierByUserId(userId)).thenReturn(Optional.of(new CourierProfile(DELIVERY_ID, true)));
     }
 
     // ---------------------------------------------------------------
@@ -153,7 +156,7 @@ class ClaimDeliveryOrdersUseCaseTest {
         useCase.execute(USER_ID, orderIds);
 
         // Contrato real Delivery → Orders: el userId SIEMPRE se resuelve primero...
-        verify(deliveryPort, times(1)).findDeliveryIdByUserId(USER_ID);
+        verify(deliveryPort, times(1)).findCourierByUserId(USER_ID);
         // ...y el claim usa el delivery.id resuelto (DELIVERY_ID) — nunca el userId de
         // entrada. DELIVERY_ID y USER_ID son UUIDs distintos generados por separado, así
         // que verificar el argumento exacto de estas dos llamadas basta para probarlo.
@@ -163,7 +166,7 @@ class ClaimDeliveryOrdersUseCaseTest {
 
     @Test
     void usuarioSinPerfilDeRepartidor_lanzaExcepcionYNoLlegaAOrderRepository() {
-        when(deliveryPort.findDeliveryIdByUserId(USER_ID)).thenReturn(Optional.empty());
+        when(deliveryPort.findCourierByUserId(USER_ID)).thenReturn(Optional.empty());
 
         OrderDomainException ex = assertThrows(OrderDomainException.class,
                 () -> useCase.execute(USER_ID, List.of(UUID.randomUUID())));
@@ -312,5 +315,41 @@ class ClaimDeliveryOrdersUseCaseTest {
 
         assertThrows(OrderDomainException.class, () -> useCase.execute(USER_ID, List.of(id)));
         verify(orderRepository, never()).claimOrders(anyList(), any());
+    }
+
+    @Test
+    void repartidorBloqueado_recibeCourierBlocked_yNoSeTocaNingunPedido() {
+        when(deliveryPort.findCourierByUserId(USER_ID)).thenReturn(Optional.of(new CourierProfile(DELIVERY_ID, false)));
+
+        CourierBlockedException ex = assertThrows(CourierBlockedException.class,
+                () -> useCase.execute(USER_ID, List.of(UUID.randomUUID())));
+
+        assertEquals("Tu cuenta de repartidor está bloqueada, contacta a soporte", ex.getMessage());
+        verifyNoInteractions(orderRepository);
+    }
+
+    @Test
+    void repartidorActivo_tomaElPedido() {
+        UUID orderId = UUID.randomUUID();
+        when(deliveryPort.findCourierByUserId(USER_ID)).thenReturn(Optional.of(new CourierProfile(DELIVERY_ID, true)));
+        when(orderRepository.countActiveOrdersByDelivery(DELIVERY_ID)).thenReturn(0);
+        when(orderRepository.findByIdsForClaim(List.of(orderId))).thenReturn(List.of(claimableOrder(orderId)));
+        when(orderRepository.claimOrders(List.of(orderId), DELIVERY_ID)).thenReturn(1);
+
+        useCase.execute(USER_ID, List.of(orderId));
+
+        verify(orderRepository).claimOrders(List.of(orderId), DELIVERY_ID);
+    }
+
+    @Test
+    void executeForDelivery_noConsultaADelivery_porqueDeliveryYaRevisoElEstado() {
+        UUID orderId = UUID.randomUUID();
+        when(orderRepository.countActiveOrdersByDelivery(DELIVERY_ID)).thenReturn(0);
+        when(orderRepository.findByIdsForClaim(List.of(orderId))).thenReturn(List.of(claimableOrder(orderId)));
+        when(orderRepository.claimOrders(List.of(orderId), DELIVERY_ID)).thenReturn(1);
+
+        useCase.executeForDelivery(DELIVERY_ID, List.of(orderId));
+
+        verifyNoInteractions(deliveryPort);
     }
 }

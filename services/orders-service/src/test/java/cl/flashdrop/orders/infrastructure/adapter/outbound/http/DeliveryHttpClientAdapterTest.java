@@ -56,6 +56,42 @@ class DeliveryHttpClientAdapterTest {
     }
 
     @Test
+    void findCourierByUserId_leeActive_bloqueadoYActivo() {
+        MockDeliveryServer.stubGetDeliveryByUserIdWithActive(wireMock, 42L, 9L, false);
+        MockDeliveryServer.stubGetDeliveryByUserIdWithActive(wireMock, 43L, 10L, true);
+
+        var blocked = adapter.findCourierByUserId(toUuid(42L)).orElseThrow();
+        var active = adapter.findCourierByUserId(toUuid(43L)).orElseThrow();
+
+        assertEquals(toUuid(9L), blocked.id());
+        assertFalse(blocked.active());
+        assertTrue(active.active());
+    }
+
+    @Test
+    void findCourierByUserId_sinElCampoActive_seTrataComoActivo() {
+        MockDeliveryServer.stubGetDeliveryByUserIdOk(wireMock, 42L, 9L, "MOTO");
+
+        assertTrue(adapter.findCourierByUserId(toUuid(42L)).orElseThrow().active());
+    }
+
+    @Test
+    void findCourierByUserId_noEncontradoOSinUsuario_esVacio() {
+        MockDeliveryServer.stubGetDeliveryByUserIdNotFound(wireMock, 999L);
+
+        assertTrue(adapter.findCourierByUserId(toUuid(999L)).isEmpty());
+        assertTrue(adapter.findCourierByUserId(null).isEmpty());
+    }
+
+    @Test
+    void findDeliveryIdByUserId_devuelveElIdAunqueElRepartidorEsteBloqueado() {
+        // Otros flujos (liberar, cancelar tras el retiro) necesitan el id de un repartidor bloqueado.
+        MockDeliveryServer.stubGetDeliveryByUserIdWithActive(wireMock, 42L, 9L, false);
+
+        assertEquals(toUuid(9L), adapter.findDeliveryIdByUserId(toUuid(42L)).orElseThrow());
+    }
+
+    @Test
     void shouldReturnEmptyWhenDeliveryNotFound() {
         MockDeliveryServer.stubGetDeliveryByUserIdNotFound(wireMock, 999L);
 

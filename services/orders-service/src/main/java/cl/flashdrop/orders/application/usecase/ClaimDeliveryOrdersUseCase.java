@@ -1,6 +1,8 @@
 package cl.flashdrop.orders.application.usecase;
 
+import cl.flashdrop.orders.domain.exception.CourierBlockedException;
 import cl.flashdrop.orders.domain.exception.OrderDomainException;
+import cl.flashdrop.orders.domain.model.CourierProfile;
 import cl.flashdrop.orders.domain.model.Order;
 import cl.flashdrop.orders.domain.model.OrderStatus;
 import cl.flashdrop.orders.domain.port.DeliveryPort;
@@ -52,13 +54,20 @@ public class ClaimDeliveryOrdersUseCase {
      */
     @Transactional
     public void execute(UUID userId, List<UUID> orderIds) {
-        UUID deliveryId = deliveryPort.findDeliveryIdByUserId(userId)
+        CourierProfile courier = deliveryPort.findCourierByUserId(userId)
                 .orElseThrow(() -> new OrderDomainException("El usuario no tiene perfil de repartidor"));
+        if (!courier.active()) {
+            log.warn("Repartidor {} bloqueado intento tomar pedidos", courier.id());
+            throw new CourierBlockedException();
+        }
 
-        claimForDelivery(deliveryId, orderIds);
+        claimForDelivery(courier.id(), orderIds);
     }
 
-    /** Internal caller has already resolved the courier; do not call Delivery under its route locks. */
+    /**
+     * Internal caller has already resolved the courier; do not call Delivery under its route locks. Delivery ya
+     * revisa {@code active} al inicio de su {@code /claim}, asi que aqui no se vuelve a consultar.
+     */
     @Transactional
     public void executeForDelivery(UUID deliveryId, List<UUID> orderIds) {
         claimForDelivery(deliveryId, orderIds);

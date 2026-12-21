@@ -1,5 +1,6 @@
 package cl.flashdrop.orders.infrastructure.adapter.outbound.http;
 
+import cl.flashdrop.orders.domain.model.CourierProfile;
 import cl.flashdrop.orders.domain.model.DeliveryRoute;
 import cl.flashdrop.orders.domain.port.DeliveryPort;
 import cl.flashdrop.orders.infrastructure.adapter.outbound.IdConverter;
@@ -59,6 +60,11 @@ public class DeliveryHttpClientAdapter implements DeliveryPort {
 
     @Override
     public Optional<UUID> findDeliveryIdByUserId(UUID userId) {
+        return findCourierByUserId(userId).map(CourierProfile::id);
+    }
+
+    @Override
+    public Optional<CourierProfile> findCourierByUserId(UUID userId) {
         if (userId == null) {
             return Optional.empty();
         }
@@ -76,7 +82,9 @@ public class DeliveryHttpClientAdapter implements DeliveryPort {
             if (envelope == null || envelope.data() == null || envelope.data().id() == null) {
                 return Optional.empty();
             }
-            return Optional.of(IdConverter.toUuid(envelope.data().id()));
+            // Sin el campo (delivery anterior al bloqueo) se trata como activo.
+            boolean active = envelope.data().active() == null || envelope.data().active();
+            return Optional.of(new CourierProfile(IdConverter.toUuid(envelope.data().id()), active));
         } catch (HttpStatusCodeException e) {
             if (e.getStatusCode() == HttpStatus.NOT_FOUND) {
                 return Optional.empty();
@@ -298,7 +306,7 @@ public class DeliveryHttpClientAdapter implements DeliveryPort {
     private record DeliveryPersonEnvelope(boolean success, String message, DeliveryPersonData data) {
     }
 
-    private record DeliveryPersonData(Long id, String userId, String vehicle) {
+    private record DeliveryPersonData(Long id, String userId, String vehicle, Boolean active) {
     }
 
     private record RouteEnvelope(boolean success, String message, RouteData data) {
