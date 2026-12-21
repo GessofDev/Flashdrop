@@ -58,6 +58,7 @@ public class CreateDeliveryPersonUseCaseImpl implements CreateDeliveryPersonUseC
                 person.getVehicle() != null ? person.getVehicle().name() : null,
                 person.getCreatedAt(),
                 rating.average(),
-                rating.count());
+                rating.count(),
+                person.getActive());
     }
 }

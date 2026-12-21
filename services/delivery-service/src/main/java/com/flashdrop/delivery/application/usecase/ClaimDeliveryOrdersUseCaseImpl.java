@@ -120,7 +120,8 @@ public class ClaimDeliveryOrdersUseCaseImpl implements ClaimDeliveryOrdersUseCas
                 deliveryPerson.getVehicle() != null ? deliveryPerson.getVehicle().name() : null,
                 deliveryPerson.getCreatedAt(),
                 rating.average(),
-                rating.count()
+                rating.count(),
+                deliveryPerson.getActive()
         );
     }
 }

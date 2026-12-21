@@ -3,6 +3,7 @@ package com.flashdrop.delivery.infrastructure.adapter.outbound.persistence.jpa;
 import com.flashdrop.delivery.application.port.outbound.DeliveryPersonRepository;
 import com.flashdrop.delivery.application.port.outbound.PagedResult;
 import com.flashdrop.delivery.application.port.outbound.SupportDeliveryPersonView;
+import com.flashdrop.delivery.domain.exception.DeliveryPersonNotFoundException;
 import com.flashdrop.delivery.domain.model.DeliveryPerson;
 import com.flashdrop.delivery.domain.valueobjects.VehicleType;
 import com.flashdrop.delivery.infrastructure.adapter.outbound.persistence.jpa.entity.DeliveryPersonJpaEntity;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -79,8 +81,43 @@ public class JpaDeliveryPersonRepositoryAdapter implements DeliveryPersonReposit
     }
 
     @Override
+    public PagedResult<SupportDeliveryPersonView> findSupportPageByUserIds(
+            Collection<String> userIds,
+            int page,
+            int size) {
+        if (userIds == null || userIds.isEmpty()) {
+            return new PagedResult<>(List.of(), page, size, 0L, 0);
+        }
+        Page<DeliveryPersonJpaEntity> result = jpaRepository.findByUserIdIn(
+                userIds,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id")));
+        List<SupportDeliveryPersonView> items = result.getContent().stream()
+                .map(this::toSupportView)
+                .toList();
+        return new PagedResult<>(
+                items,
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages());
+    }
+
+    @Override
     public Optional<SupportDeliveryPersonView> findSupportById(Long id) {
         return jpaRepository.findById(id).map(this::toSupportView);
+    }
+
+    @Override
+    public Optional<SupportDeliveryPersonView> findSupportByIdForUpdate(Long id) {
+        return jpaRepository.findByIdForUpdate(id).map(this::toSupportView);
+    }
+
+    @Override
+    public void updateActive(Long id, boolean active) {
+        DeliveryPersonJpaEntity entity = jpaRepository.findById(id)
+                .orElseThrow(() -> new DeliveryPersonNotFoundException(id));
+        entity.setActive(active);
+        jpaRepository.save(entity);
     }
 
     private SupportDeliveryPersonView toSupportView(DeliveryPersonJpaEntity entity) {
@@ -95,7 +132,8 @@ public class JpaDeliveryPersonRepositoryAdapter implements DeliveryPersonReposit
                 entity.getId(),
                 entity.getUserId(),
                 null,
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getActive()
         );
     }
 
@@ -103,7 +141,7 @@ public class JpaDeliveryPersonRepositoryAdapter implements DeliveryPersonReposit
         return new DeliveryPersonJpaEntity(
                 person.getId(),
                 person.getUserId(),
-                true,
+                person.getActive() != null ? person.getActive() : true,
                 person.getCreatedAt() != null ? person.getCreatedAt() : Instant.now()
         );
     }

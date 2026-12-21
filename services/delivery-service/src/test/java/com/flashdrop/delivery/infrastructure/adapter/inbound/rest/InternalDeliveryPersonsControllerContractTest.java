@@ -80,6 +80,7 @@ class InternalDeliveryPersonsControllerContractTest {
                 .andExpect(jsonPath("$.data").exists())
                 .andExpect(jsonPath("$.data.userId").value("U1"))
                 .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.active").value(true))
                 .andExpect(jsonPath("$.error").doesNotExist());
     }
 

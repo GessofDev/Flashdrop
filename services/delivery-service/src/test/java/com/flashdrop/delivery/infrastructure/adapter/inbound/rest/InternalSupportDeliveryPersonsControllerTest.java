@@ -1,10 +1,15 @@
 package com.flashdrop.delivery.infrastructure.adapter.inbound.rest;
 
+import com.flashdrop.delivery.application.dto.ActiveBlockInfo;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonDetailResponse;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonItemResponse;
 import com.flashdrop.delivery.application.dto.SupportDeliveryPersonPageResponse;
 import com.flashdrop.delivery.application.usecase.GetSupportDeliveryPersonsUseCase;
+import com.flashdrop.delivery.application.usecase.ManageSupportDeliveryPersonBlockUseCase;
+import com.flashdrop.delivery.domain.exception.DeliveryPersonActiveRouteConflictException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonNotFoundException;
+import com.flashdrop.delivery.domain.exception.DeliveryPersonStateConflictException;
+import com.flashdrop.delivery.domain.exception.UserDirectoryUnavailableException;
 import com.flashdrop.delivery.infrastructure.security.JwksKeyProvider;
 import com.flashdrop.observability.config.ObservabilityAutoConfiguration;
 import org.junit.jupiter.api.Test;
@@ -16,10 +21,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
 import java.util.List;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -39,6 +46,9 @@ class InternalSupportDeliveryPersonsControllerTest {
 
     @MockBean
     private GetSupportDeliveryPersonsUseCase getSupportDeliveryPersonsUseCase;
+
+    @MockBean
+    private ManageSupportDeliveryPersonBlockUseCase manageSupportDeliveryPersonBlockUseCase;
 
     @MockBean
     private JwksKeyProvider jwksKeyProvider;
@@ -123,5 +133,143 @@ class InternalSupportDeliveryPersonsControllerTest {
         mockMvc.perform(get("/api/internal/support/delivery-persons/999")
                         .header(INTERNAL_KEY_HEADER, VALID_KEY))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void block_whenValid_returns200WithActiveBlock() throws Exception {
+        Instant blockedAt = Instant.parse("2026-04-15T12:00:00Z");
+        SupportDeliveryPersonDetailResponse detail = new SupportDeliveryPersonDetailResponse(
+                1L, "101", "Ana P.", "BLOQUEADO", 10L, 1L, null,
+                new ActiveBlockInfo("Incumplimiento reiterado", blockedAt, "soporte@flashdrop.cl"));
+        when(manageSupportDeliveryPersonBlockUseCase.block(
+                1L, "soporte@flashdrop.cl", "idem-1", "Incumplimiento reiterado", false))
+                .thenReturn(detail);
+
+        mockMvc.perform(post("/api/internal/support/delivery-persons/1/block")
+                        .header(INTERNAL_KEY_HEADER, VALID_KEY)
+                        .header("X-Support-Actor", "soporte@flashdrop.cl")
+                        .header("Idempotency-Key", "idem-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Incumplimiento reiterado\",\"force\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.estado").value("BLOQUEADO"))
+                .andExpect(jsonPath("$.data.activeBlock.reason").value("Incumplimiento reiterado"))
+                .andExpect(jsonPath("$.data.activeBlock.actor").value("soporte@flashdrop.cl"));
+    }
+
+    @Test
+    void block_whenReasonTooShort_returns400() throws Exception {
+        mockMvc.perform(post("/api/internal/support/delivery-persons/1/block")
+                        .header(INTERNAL_KEY_HEADER, VALID_KEY)
+                        .header("X-Support-Actor", "soporte@flashdrop.cl")
+                        .header("Idempotency-Key", "idem-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"corto\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void block_whenMissingHeaders_returns400() throws Exception {
+        when(manageSupportDeliveryPersonBlockUseCase.block(
+                1L, null, null, "Incumplimiento reiterado", false))
+                .thenThrow(new IllegalArgumentException("X-Support-Actor header is required"));
+
+        mockMvc.perform(post("/api/internal/support/delivery-persons/1/block")
+                        .header(INTERNAL_KEY_HEADER, VALID_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Incumplimiento reiterado\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void block_whenAlreadyBlocked_returns409WithCurrentState() throws Exception {
+        SupportDeliveryPersonDetailResponse current = new SupportDeliveryPersonDetailResponse(
+                1L, "101", "Ana P.", "BLOQUEADO", 10L, 1L, null,
+                new ActiveBlockInfo("Motivo previo", Instant.parse("2026-04-14T10:00:00Z"), "otro@flashdrop.cl"));
+        when(manageSupportDeliveryPersonBlockUseCase.block(
+                1L, "soporte@flashdrop.cl", "idem-2", "Incumplimiento reiterado", false))
+                .thenThrow(new DeliveryPersonStateConflictException("Delivery person 1 is already blocked", current));
+
+        mockMvc.perform(post("/api/internal/support/delivery-persons/1/block")
+                        .header(INTERNAL_KEY_HEADER, VALID_KEY)
+                        .header("X-Support-Actor", "soporte@flashdrop.cl")
+                        .header("Idempotency-Key", "idem-2")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Incumplimiento reiterado\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.currentState.estado").value("BLOQUEADO"));
+    }
+
+    @Test
+    void block_whenActiveRouteWithoutForce_returns409WithOrderId() throws Exception {
+        when(manageSupportDeliveryPersonBlockUseCase.block(
+                1L, "soporte@flashdrop.cl", "idem-3", "Incumplimiento reiterado", false))
+                .thenThrow(new DeliveryPersonActiveRouteConflictException(1L, 9001L));
+
+        mockMvc.perform(post("/api/internal/support/delivery-persons/1/block")
+                        .header(INTERNAL_KEY_HEADER, VALID_KEY)
+                        .header("X-Support-Actor", "soporte@flashdrop.cl")
+                        .header("Idempotency-Key", "idem-3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Incumplimiento reiterado\",\"force\":false}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.orderId").value(9001));
+    }
+
+    @Test
+    void block_whenAuthUnavailable_returns503() throws Exception {
+        when(manageSupportDeliveryPersonBlockUseCase.block(
+                1L, "soporte@flashdrop.cl", "idem-4", "Incumplimiento reiterado", false))
+                .thenThrow(new UserDirectoryUnavailableException(new RuntimeException("timeout")));
+
+        mockMvc.perform(post("/api/internal/support/delivery-persons/1/block")
+                        .header(INTERNAL_KEY_HEADER, VALID_KEY)
+                        .header("X-Support-Actor", "soporte@flashdrop.cl")
+                        .header("Idempotency-Key", "idem-4")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Incumplimiento reiterado\"}"))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void unblock_whenValid_returns200WithNullActiveBlock() throws Exception {
+        SupportDeliveryPersonDetailResponse detail = new SupportDeliveryPersonDetailResponse(
+                1L, "101", "Ana P.", "ACTIVO", 10L, 1L, null, null);
+        when(manageSupportDeliveryPersonBlockUseCase.unblock(
+                1L, "soporte@flashdrop.cl", "idem-5", "Apelacion revisada y aprobada"))
+                .thenReturn(detail);
+
+        mockMvc.perform(post("/api/internal/support/delivery-persons/1/unblock")
+                        .header(INTERNAL_KEY_HEADER, VALID_KEY)
+                        .header("X-Support-Actor", "soporte@flashdrop.cl")
+                        .header("Idempotency-Key", "idem-5")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Apelacion revisada y aprobada\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.estado").value("ACTIVO"))
+                .andExpect(jsonPath("$.data.activeBlock").doesNotExist());
+    }
+
+    @Test
+    void unblock_whenAlreadyActive_returns409WithCurrentState() throws Exception {
+        SupportDeliveryPersonDetailResponse current = new SupportDeliveryPersonDetailResponse(
+                1L, "101", "Ana P.", "ACTIVO", 10L, 1L, null, null);
+        when(manageSupportDeliveryPersonBlockUseCase.unblock(
+                1L, "soporte@flashdrop.cl", "idem-6", "Apelacion revisada y aprobada"))
+                .thenThrow(new DeliveryPersonStateConflictException("Delivery person 1 is already active", current));
+
+        mockMvc.perform(post("/api/internal/support/delivery-persons/1/unblock")
+                        .header(INTERNAL_KEY_HEADER, VALID_KEY)
+                        .header("X-Support-Actor", "soporte@flashdrop.cl")
+                        .header("Idempotency-Key", "idem-6")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Apelacion revisada y aprobada\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.currentState.estado").value("ACTIVO"));
     }
 }

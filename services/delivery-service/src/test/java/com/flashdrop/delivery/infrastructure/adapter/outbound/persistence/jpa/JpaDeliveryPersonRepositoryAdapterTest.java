@@ -61,6 +61,7 @@ class JpaDeliveryPersonRepositoryAdapterTest {
             assertThat(result.get().getId()).isEqualTo(1L);
             assertThat(result.get().getUserId()).isEqualTo("U1");
             assertThat(result.get().getVehicle()).isNull();
+            assertThat(result.get().getActive()).isTrue();
             assertThat(result.get().getCreatedAt()).isEqualTo(Instant.parse("2024-07-29T10:00:00Z"));
         }
 
@@ -178,6 +179,44 @@ class JpaDeliveryPersonRepositoryAdapterTest {
             Optional<SupportDeliveryPersonView> result = adapter.findSupportById(2L);
 
             assertThat(result).contains(new SupportDeliveryPersonView(2L, "20", false));
+        }
+
+        @Test
+        @DisplayName("findSupportPageByUserIds returns empty when userIds is empty without querying JPA")
+        void findSupportPageByUserIds_whenEmpty_returnsEmptyPage() {
+            JpaDeliveryPersonRepositoryAdapter adapter = new JpaDeliveryPersonRepositoryAdapter(jpaRepository);
+            PagedResult<SupportDeliveryPersonView> page = adapter.findSupportPageByUserIds(List.of(), 0, 20);
+
+            assertThat(page.items()).isEmpty();
+            assertThat(page.totalElements()).isZero();
+            verify(jpaRepository, never()).findByUserIdIn(any(), any());
+        }
+
+        @Test
+        @DisplayName("findSupportPageByUserIds delegates to JPA and maps views")
+        void findSupportPageByUserIds_mapsViews() {
+            DeliveryPersonJpaEntity entity = new DeliveryPersonJpaEntity(3L, "30", true, Instant.now());
+            when(jpaRepository.findByUserIdIn(eq(List.of("30")), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(entity), PageRequest.of(0, 20), 1L));
+
+            JpaDeliveryPersonRepositoryAdapter adapter = new JpaDeliveryPersonRepositoryAdapter(jpaRepository);
+            PagedResult<SupportDeliveryPersonView> page = adapter.findSupportPageByUserIds(List.of("30"), 0, 20);
+
+            assertThat(page.items()).containsExactly(new SupportDeliveryPersonView(3L, "30", true));
+            assertThat(page.totalElements()).isEqualTo(1L);
+        }
+
+        @Test
+        @DisplayName("updateActive sets active flag and saves entity")
+        void updateActive_updatesAndSaves() {
+            DeliveryPersonJpaEntity entity = new DeliveryPersonJpaEntity(4L, "40", true, Instant.now());
+            when(jpaRepository.findById(4L)).thenReturn(Optional.of(entity));
+
+            JpaDeliveryPersonRepositoryAdapter adapter = new JpaDeliveryPersonRepositoryAdapter(jpaRepository);
+            adapter.updateActive(4L, false);
+
+            assertThat(entity.getActive()).isFalse();
+            verify(jpaRepository).save(entity);
         }
     }
 }

@@ -69,7 +69,7 @@ class InternalDeliveryPersonsControllerTest {
     }
 
     private DeliveryPersonResponse makePersonResponse(Long id, String userId) {
-        return new DeliveryPersonResponse(id, userId, "MOTO", Instant.parse("2024-01-01T10:00:00Z"), null, 0L);
+        return new DeliveryPersonResponse(id, userId, "MOTO", Instant.parse("2024-01-01T10:00:00Z"), null, 0L, true);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -130,7 +130,8 @@ class InternalDeliveryPersonsControllerTest {
                             .contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.success").value(true))
-                    .andExpect(jsonPath("$.data.userId").value("U1"));
+                    .andExpect(jsonPath("$.data.userId").value("U1"))
+                    .andExpect(jsonPath("$.data.active").value(true));
         }
 
         @Test

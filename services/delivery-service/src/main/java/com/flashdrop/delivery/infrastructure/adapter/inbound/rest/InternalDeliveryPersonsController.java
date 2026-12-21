@@ -66,7 +66,8 @@ public class InternalDeliveryPersonsController {
                 person.getVehicle() != null ? person.getVehicle().name() : null,
                 person.getCreatedAt(),
                 rating.average(),
-                rating.count()
+                rating.count(),
+                person.getActive()
         );
     }
 }

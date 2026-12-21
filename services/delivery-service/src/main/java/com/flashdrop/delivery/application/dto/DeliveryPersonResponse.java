@@ -15,6 +15,7 @@ public record DeliveryPersonResponse(
         String vehicle,
         Instant createdAt,
         Double ratingAverage,
-        long ratingCount
+        long ratingCount,
+        Boolean active
 ) {
 }

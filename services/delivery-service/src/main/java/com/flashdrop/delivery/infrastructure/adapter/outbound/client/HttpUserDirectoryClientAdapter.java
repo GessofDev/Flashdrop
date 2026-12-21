@@ -13,11 +13,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import com.flashdrop.delivery.application.port.outbound.InternalUserSummary;
 import com.flashdrop.delivery.application.port.outbound.UserDirectoryPort;
 import com.flashdrop.delivery.application.port.outbound.UserNameSummary;
 import com.flashdrop.delivery.domain.exception.UserDirectoryUnavailableException;
@@ -33,6 +35,9 @@ public class HttpUserDirectoryClientAdapter implements UserDirectoryPort {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record UserBody(Long id, String name, String lastName) {
+    }
+
+    private record ReasonBody(String reason) {
     }
 
     private final RestClient restClient;
@@ -98,6 +103,71 @@ public class HttpUserDirectoryClientAdapter implements UserDirectoryPort {
                     ));
         } catch (RestClientException ex) {
             log.error("auth-service no pudo consultar usuarios {}: {}", idsParam, ex.getMessage());
+            throw new UserDirectoryUnavailableException(ex);
+        }
+    }
+
+    @Override
+    public List<InternalUserSummary> searchCouriersByName(String query, int limit) {
+        if (query == null || query.isBlank() || limit < 1) {
+            return List.of();
+        }
+        try {
+            List<UserBody> users = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/api/internal/users/search")
+                            .queryParam("q", query.trim())
+                            .queryParam("role", "Repartidor")
+                            .queryParam("limit", limit)
+                            .build())
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<List<UserBody>>() {
+                    });
+            if (users == null || users.isEmpty()) {
+                return List.of();
+            }
+            return users.stream()
+                    .filter(u -> u.id() != null)
+                    .map(u -> new InternalUserSummary(u.id(), u.name(), u.lastName()))
+                    .toList();
+        } catch (RestClientException ex) {
+            log.error("auth-service failed searching couriers for query '{}': {}", query, ex.getMessage());
+            throw new UserDirectoryUnavailableException(ex);
+        }
+    }
+
+    @Override
+    public void suspendUser(Long userId, String reason, String actor) {
+        try {
+            restClient.post()
+                    .uri("/api/internal/support/users/{userId}/suspend", userId)
+                    .header("X-Support-Actor", actor)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(new ReasonBody(reason))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.Conflict ex) {
+            log.info("auth-service user {} already suspended (409), treating as idempotent", userId);
+        } catch (RestClientException ex) {
+            log.error("auth-service failed suspending user {}: {}", userId, ex.getMessage());
+            throw new UserDirectoryUnavailableException(ex);
+        }
+    }
+
+    @Override
+    public void reactivateUser(Long userId, String reason, String actor) {
+        try {
+            restClient.post()
+                    .uri("/api/internal/support/users/{userId}/reactivate", userId)
+                    .header("X-Support-Actor", actor)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(new ReasonBody(reason))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.Conflict ex) {
+            log.info("auth-service user {} already active (409), treating as idempotent", userId);
+        } catch (RestClientException ex) {
+            log.error("auth-service failed reactivating user {}: {}", userId, ex.getMessage());
             throw new UserDirectoryUnavailableException(ex);
         }
     }

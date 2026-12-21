@@ -4,8 +4,10 @@ import com.flashdrop.delivery.domain.exception.CourierLocationNotFoundException;
 import com.flashdrop.delivery.domain.exception.CourierRoleMissingException;
 import com.flashdrop.delivery.domain.exception.DeliveryUserNotFoundException;
 import com.flashdrop.delivery.domain.exception.UserDirectoryUnavailableException;
+import com.flashdrop.delivery.domain.exception.DeliveryPersonActiveRouteConflictException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonAlreadyExistsException;
 import com.flashdrop.delivery.domain.exception.DeliveryPersonNotFoundException;
+import com.flashdrop.delivery.domain.exception.DeliveryPersonStateConflictException;
 import com.flashdrop.delivery.domain.exception.NoActiveRouteException;
 import com.flashdrop.delivery.domain.exception.OrderClaimFailedException;
 import com.flashdrop.delivery.domain.exception.RouteAlreadyAssignedException;
@@ -128,6 +130,34 @@ public class GlobalExceptionHandler {
             RouteReleaseConflictException ex) {
         log.warn("Route release conflict: {}", ex.getMessage());
         return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(DeliveryPersonStateConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleDeliveryPersonStateConflict(
+            DeliveryPersonStateConflictException ex) {
+        log.warn("Delivery person state conflict: {}", ex.getMessage());
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", HttpStatus.CONFLICT.value());
+        body.put("error", HttpStatus.CONFLICT.getReasonPhrase());
+        body.put("message", ex.getMessage());
+        if (ex.getCurrentState() != null) {
+            body.put("currentState", ex.getCurrentState());
+        }
+        return new ResponseEntity<>(body, HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(DeliveryPersonActiveRouteConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleDeliveryPersonActiveRouteConflict(
+            DeliveryPersonActiveRouteConflictException ex) {
+        log.warn("Delivery person active route conflict: {}", ex.getMessage());
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", HttpStatus.CONFLICT.value());
+        body.put("error", HttpStatus.CONFLICT.getReasonPhrase());
+        body.put("message", ex.getMessage());
+        body.put("orderId", ex.getOrderId());
+        return new ResponseEntity<>(body, HttpStatus.CONFLICT);
     }
 
     /**

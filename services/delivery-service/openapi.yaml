@@ -418,7 +418,7 @@ paths:
           required: false
           description: |
             Filtro opcional. Si es numerico filtra por id exacto;
-            si es texto retorna pagina vacia en PR 1.
+            si es texto busca repartidores por nombre en auth-service.
           schema:
             type: string
         - name: page
@@ -469,6 +469,100 @@ paths:
                 $ref: '#/components/schemas/SupportDeliveryPersonDetailEnvelope'
         '404':
           description: No existe ese repartidor
+
+  /api/internal/support/delivery-persons/{id}/block:
+    post:
+      tags: [Internal]
+      summary: Bloquea un repartidor desde el portal de soporte
+      operationId: internalBlockSupportDeliveryPerson
+      security:
+        - internalApiKey: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: X-Support-Actor
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockDeliveryPersonRequest'
+      responses:
+        '200':
+          description: Repartidor bloqueado o respuesta idempotente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportDeliveryPersonDetailEnvelope'
+        '400':
+          description: Headers o body invalidos
+        '404':
+          description: No existe ese repartidor
+        '409':
+          description: |
+            Conflicto de estado (ya bloqueado con otra Idempotency-Key) o ruta activa
+            cuando force=false (incluye orderId).
+        '503':
+          description: auth-service no disponible
+
+  /api/internal/support/delivery-persons/{id}/unblock:
+    post:
+      tags: [Internal]
+      summary: Desbloquea un repartidor desde el portal de soporte
+      operationId: internalUnblockSupportDeliveryPerson
+      security:
+        - internalApiKey: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: X-Support-Actor
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnblockDeliveryPersonRequest'
+      responses:
+        '200':
+          description: Repartidor desbloqueado o respuesta idempotente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportDeliveryPersonDetailEnvelope'
+        '400':
+          description: Headers o body invalidos
+        '404':
+          description: No existe ese repartidor
+        '409':
+          description: El repartidor ya esta activo (otra Idempotency-Key)
+        '503':
+          description: auth-service no disponible
 
 components:
   securitySchemes:
@@ -525,6 +619,15 @@ components:
         createdAt:
           type: string
           format: date-time
+        ratingAverage:
+          type: number
+          nullable: true
+        ratingCount:
+          type: integer
+          format: int64
+        active:
+          type: boolean
+          nullable: true
     PersonEnvelope:
       type: object
       properties:
@@ -701,3 +804,22 @@ components:
           nullable: true
         data:
           $ref: '#/components/schemas/SupportDeliveryPersonDetail'
+    BlockDeliveryPersonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500
+        force:
+          type: boolean
+          default: false
+    UnblockDeliveryPersonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500

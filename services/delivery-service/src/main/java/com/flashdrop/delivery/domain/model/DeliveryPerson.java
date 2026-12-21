@@ -10,15 +10,21 @@ public class DeliveryPerson {
     private String userId;
     private VehicleType vehicle;
     private Instant createdAt;
+    private Boolean active;
 
     public DeliveryPerson() {
     }
 
     public DeliveryPerson(Long id, String userId, VehicleType vehicle, Instant createdAt) {
+        this(id, userId, vehicle, createdAt, true);
+    }
+
+    public DeliveryPerson(Long id, String userId, VehicleType vehicle, Instant createdAt, Boolean active) {
         this.id = id;
         this.userId = userId;
         this.vehicle = vehicle;
         this.createdAt = createdAt;
+        this.active = active;
     }
 
     public Long getId() {
@@ -51,5 +57,13 @@ public class DeliveryPerson {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Boolean getActive() {
+        return active;
+    }
+
+    public void setActive(Boolean active) {
+        this.active = active;
     }
 }
