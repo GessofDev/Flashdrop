@@ -633,7 +633,7 @@ export function createApp(
         run: async () => {
           const before = await client.get(id);
           requireThat(before.blocked && before.orderId !== null, "El repartidor ya no tiene un pedido pendiente de liberar.", 409);
-          const result = await client.block(id, actor.email, key, reason, true).catch((error) => {
+          const result = await client.block(id, actor.email, key, reason, true, true).catch((error) => {
             if (error instanceof SupportConflict) throw new SupportConflict("El pedido FD-" + before.orderId + " ya no se puede liberar: el repartidor lo retiró o cambió de estado. Revísalo en Pedidos.", { conflict: "state" });
             throw error;
           });

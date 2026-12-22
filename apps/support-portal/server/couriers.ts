@@ -116,14 +116,23 @@ export function createCourierClient(config: ServiceConfig) {
     /**
      * Con `force`, delivery bloquea primero y después pide a orders liberar el pedido. Si esa segunda parte falla,
      * el error no dice que el bloqueo sí quedó: se vuelve a leer la ficha para no informar algo falso.
+     * Solo cuenta si el bloqueo vigente es de esta solicitud (mismo autor y motivo): otra persona pudo bloquearlo
+     * a la vez. El status no alcanza para saberlo, porque delivery reenvía el de orders. `retry` es para un
+     * repartidor que ya estaba bloqueado, donde solo se reintenta la liberación.
      */
-    async block(id: number, actor: string, key: string, reason: string, force: boolean): Promise<{ courier: Courier; releaseFailed: boolean }> {
+    async block(id: number, actor: string, key: string, reason: string, force: boolean, retry = false): Promise<{ courier: Courier; releaseFailed: boolean }> {
       try {
         return { courier: read(await call<unknown>(PATH + "/" + id + "/block", { method: "POST", body: { reason, force }, actor, idempotencyKey: key }).catch(explain)), releaseFailed: false };
       } catch (error) {
         if (!force || (error instanceof SupportConflict && error.data.conflict === "state")) throw error;
         const current = await this.get(id).catch(() => null);
         if (!current?.blocked || current.orderId === null) throw error;
+        const own = current.block?.actor?.toLowerCase() === actor.toLowerCase() && current.block.reason === reason;
+        if (!retry && !own) {
+          // La ficha existe: ese 404 es del pedido en orders, no del repartidor.
+          if (error instanceof ApiError && error.status === 404) throw new SupportConflict("El repartidor ya estaba bloqueado.", { conflict: "state" });
+          throw error;
+        }
         logWithReference("delivery bloqueó al repartidor " + id + " pero no pudo liberar el pedido " + current.orderId + ": " + (error as Error).message.slice(0, 200));
         return { courier: current, releaseFailed: true };
       }

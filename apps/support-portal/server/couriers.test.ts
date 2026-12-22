@@ -189,7 +189,7 @@ test("Con un pedido en curso se pide confirmar y solo entonces se bloquea", asyn
 });
 
 test("Si orders no libera el pedido, el bloqueo igual se informa y se audita, y se puede reintentar la liberación", async (t) => {
-  for (const status of [404, 409, 503]) {
+  for (const status of [400, 404, 409, 429, 503]) {
     const delivery = await fakeDelivery(t);
     const p = await portal(t, { delivery: delivery.url });
     delivery.failRelease(status);
@@ -208,6 +208,20 @@ test("Si orders no libera el pedido, el bloqueo igual se informa y se audita, y 
     assert.deepEqual([released.status, released.data.courier.orderId, released.data.history[0].action], [200, null, "liberacion_reintentada"]);
     const nothingLeft = await p.call("/api/couriers/4/release", p.admin, "POST", { reason: "Reintento de liberar el pedido" }, randomUUID());
     assert.deepEqual([nothingLeft.status, nothingLeft.data.error], [409, "El repartidor ya no tiene un pedido pendiente de liberar."]);
+  }
+});
+
+test("Un bloqueo hecho por otra persona a la vez no se audita como propio cuando delivery responde error", async (t) => {
+  const expected: [number, number, string[]][] = [[400, 400, []], [404, 409, []], [409, 409, []], [429, 429, []], [503, 502, ["bloqueo_sin_confirmar"]]];
+  for (const [status, answered, audited] of expected) {
+    const delivery = await fakeDelivery(t);
+    const p = await portal(t, { delivery: delivery.url });
+    Object.assign(delivery.people.get(4)!, { estado: "BLOQUEADO", activeBlock: { reason: "Bloqueado por otra persona", blockedAt: "2026-12-21T15:00:00Z", actor: "otra@qa.test" } });
+    delivery.failRelease(status);
+    const result = await p.call("/api/couriers/4/block", p.admin, "POST", { reason: REASON, force: true }, randomUUID());
+    assert.equal(result.status, answered, status + " " + JSON.stringify(result.data));
+    assert.doesNotMatch(result.data.error, /No existe un repartidor/);
+    assert.deepEqual(p.audits().map((item) => item.action), audited, "status " + status);
   }
 });
 
