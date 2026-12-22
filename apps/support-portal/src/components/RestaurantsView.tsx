@@ -278,7 +278,7 @@ function PauseDialog({ kind, restaurant, onClose, onDone }: { kind: Kind; restau
           {pause && (
             <label className="fd-field">
               <span>Por cuánto tiempo</span>
-              <select required value={duration} disabled={locked} onChange={(event) => setDuration(event.target.value as PauseDuration)}>
+              <select autoFocus required value={duration} disabled={locked} onChange={(event) => setDuration(event.target.value as PauseDuration)}>
                 <option value="">Seleccionar</option>
                 {Object.entries(DURATION).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
@@ -286,7 +286,7 @@ function PauseDialog({ kind, restaurant, onClose, onDone }: { kind: Kind; restau
           )}
           <label className="fd-field">
             <span>Motivo (10 a 500 caracteres; queda en la auditoría)</span>
-            <textarea required minLength={10} maxLength={500} value={reason} disabled={locked} onChange={(event) => setReason(event.target.value)} />
+            <textarea autoFocus={!pause} required minLength={10} maxLength={500} value={reason} disabled={locked} onChange={(event) => setReason(event.target.value)} />
           </label>
           <ErrorNotice error={error} />
           {uncertain && <p className="fd-meta">No sabemos si alcanzó a aplicarse. Puedes reintentar sin riesgo: es la misma operación y no se ejecuta dos veces.</p>}

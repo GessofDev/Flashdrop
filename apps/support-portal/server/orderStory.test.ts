@@ -41,11 +41,24 @@ test("Anulado después del retiro: muestra la operación, el motivo, quién y el
     "Reembolso total de $14.000: hecho",
   ]);
   assert.equal(steps[2].detail, "Motivo: Accidente en el camino · Hecho por: repartidor · En camino → Cancelado");
-  assert.equal(steps[3].detail, "Motivo: el repartidor anuló el pedido después de retirarlo");
+  assert.equal(steps[3].detail, "Motivo: anulado después del retiro");
   assert.equal(steps[4].detail, "Por anulado después del retiro");
   const diagnosis = orderDiagnosis(cancelled);
   assert.equal(diagnosis.tone, "warn");
-  assert.match(diagnosis.text, /se canceló: el repartidor anuló.*Ya se devolvieron \$14\.000 \(el total del pedido\)/);
+  assert.match(diagnosis.text, /se canceló: anulado después del retiro.*Ya se devolvieron \$14\.000 \(el total del pedido\)/);
+});
+
+test("Lo que hizo soporte no se le atribuye al repartidor", () => {
+  const event = { state: "SUCCEEDED", actorRole: "SOPORTE", reason: "Repartidor bloqueado", previousStatus: null, resultingStatus: null, createdAt: "2026-12-11T15:10:00Z" };
+  const released = orderTimeline(order({ deliveryEvents: [{ ...event, type: "RELEASE" }] }));
+  assert.ok(released.some((step) => step.title === "Soporte liberó el pedido"));
+  const cancelled = order({
+    status: "Cancelado", cancelledAt: "2026-12-11T15:11:00Z", cancelReason: "ANULADO_TRAS_RETIRO", cancelReasonText: "Repartidor bloqueado",
+    deliveryEvents: [{ ...event, type: "CANCEL_AFTER_PICKUP" }],
+  });
+  const steps = orderTimeline(cancelled);
+  assert.ok(steps.some((step) => step.title === "Soporte anuló el pedido después de retirarlo"));
+  assert.doesNotMatch(JSON.stringify(steps) + orderDiagnosis(cancelled).text, /el repartidor anuló/i);
 });
 
 test("Rechazo del restaurante sin reembolso registrado pide revisar el pago", () => {

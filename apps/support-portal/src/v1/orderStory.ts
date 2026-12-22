@@ -23,7 +23,8 @@ export const CANCEL_REASON: Record<string, string> = {
   ALTA_DEMANDA: "alta demanda en el restaurante",
   FUERA_COBERTURA: "fuera de la zona de despacho",
   OTRO: "otro motivo",
-  ANULADO_TRAS_RETIRO: "el repartidor anuló el pedido después de retirarlo",
+  // Sin sujeto: también lo puede anular soporte, y la lista y las métricas no traen quién fue.
+  ANULADO_TRAS_RETIRO: "anulado después del retiro",
   CODIGO_AGOTADO: "no se pudo verificar el código de entrega (intentos agotados)",
   PAGO_VENCIDO: "venció el plazo para pagar",
 };
@@ -41,9 +42,14 @@ const ACTOR: Record<string, string> = {
   RESTAURANTE: "restaurante", RESTAURANT: "restaurante", ADMIN: "administración", SOPORTE: "soporte", SYSTEM: "sistema", SISTEMA: "sistema",
 };
 const EVENT: Record<string, string> = {
-  RELEASE: "El repartidor liberó el pedido",
-  CANCEL_AFTER_PICKUP: "El repartidor anuló el pedido después de retirarlo",
+  RELEASE: "liberó el pedido",
+  CANCEL_AFTER_PICKUP: "anuló el pedido después de retirarlo",
 };
+/** Quién hizo la operación. Sin dato, es el repartidor: así eran todas antes de que soporte pudiera hacerlas. */
+const EVENT_SUBJECT: Record<string, string> = { SOPORTE: "Soporte", ADMIN: "Administración", SYSTEM: "El sistema", SISTEMA: "El sistema" };
+function eventTitle(type: string, role: string | null) {
+  return EVENT[type] ? (EVENT_SUBJECT[role?.toUpperCase() ?? ""] ?? "El repartidor") + " " + EVENT[type] : "Operación de reparto " + type;
+}
 const IN_PROGRESS = ["Nuevo pedido", "Preparando", "Listo para retiro", "Retirado", "En camino"];
 
 export const clp = (value: number | null) =>
@@ -97,7 +103,7 @@ export function orderTimeline(order: SupportOrder): StoryStep[] {
     steps.push({
       at: event.createdAt,
       tone: failed ? "bad" : pending ? "warn" : "info",
-      title: (EVENT[event.type] ?? "Operación de reparto " + event.type) + (failed ? " (no se completó)" : pending ? " (en proceso)" : ""),
+      title: eventTitle(event.type, event.actorRole) + (failed ? " (no se completó)" : pending ? " (en proceso)" : ""),
       detail: [event.reason && "Motivo: " + event.reason, who && "Hecho por: " + who, change].filter(Boolean).join(" · ") || undefined,
     });
   }
