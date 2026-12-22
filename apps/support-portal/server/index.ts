@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
+import { Readable } from "node:stream";
 import { installHttpSecurity, allowedHostsFromEnv, trustedProxiesFromEnv, consumeRate, ratePrincipal, matchesSecret, withScriptNonce } from "./security.ts";
 import { generateTotpSecret, totpRequiredFor, totpRolesFromEnv, totpUri, verifyTotp } from "./totp.ts";
 import { projectSnapshot } from "./projection.ts";
@@ -22,14 +23,20 @@ import {
   createFlashdropClient, createTicketCache, createTicketSync, flashdropConfigFromEnv,
   parseChange, parseTicketId, supportText, type FlashdropConfig,
 } from "./flashdrop.ts";
+import { auditCsv, parseAuditFilter, searchAudit } from "./audit.ts";
+import { createCourierClient, parseCourierSearch, parseForce } from "./couriers.ts";
+import { createOrderSearch, createRestaurantMetrics, parseMetricDays, parseOrderSearch } from "./orders.ts";
+import { createRestaurantClient, parseDuration } from "./restaurants.ts";
+import { createAuditedRunner, parseEntityId, parseOperationKey, parseReason, parseSearch, SupportConflict } from "./support-actions.ts";
+import { serviceConfigFromEnv, type ServiceConfig } from "./upstream.ts";
 import {
-  PERMISSIONS, can,
+  PERMISSIONS, can, APP_DATA_ROLES, AUDIT_ROLES, SUPPORT_ACTION_ROLES,
   type User,
   type Action,
 } from "../src/v1/model.ts";
 
 export function createApp(
-  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; allowedHosts?: string[]; secureCookie?: boolean; trustedProxies?: string[]; totpRoles?: string[]; devServer?: boolean } = {},
+  options: { databasePath?: string; now?: () => number; setupToken?: string; demoMode?: boolean; demoPin?: string; flashdrop?: FlashdropConfig | null; delivery?: ServiceConfig | null; catalog?: ServiceConfig | null; allowedHosts?: string[]; secureCookie?: boolean; trustedProxies?: string[]; totpRoles?: string[]; devServer?: boolean } = {},
 ) {
   const now = options.now ?? Date.now;
   const setupToken = options.setupToken ?? randomBytes(32).toString("hex");
@@ -45,7 +52,15 @@ export function createApp(
   const flashdropConfig = options.flashdrop === undefined ? flashdropConfigFromEnv() : options.flashdrop;
   const ticketCache = createTicketCache(store.db);
   const flashdrop = flashdropConfig ? createFlashdropClient(flashdropConfig) : null;
+  const searchOrders = flashdropConfig ? createOrderSearch(flashdropConfig) : null;
+  const restaurantMetrics = flashdropConfig ? createRestaurantMetrics(flashdropConfig) : null;
   const ticketSync = flashdrop ? createTicketSync(flashdrop, ticketCache, now, flashdropConfig?.pageSize) : null;
+  // Repartidores (delivery-service) y restaurantes (catalog-service): cada uno con su URL y se activan por separado.
+  const deliveryConfig = options.delivery === undefined ? serviceConfigFromEnv("FLASHDROP_DELIVERY_URL") : options.delivery;
+  const couriers = deliveryConfig ? createCourierClient(deliveryConfig) : null;
+  const catalogConfig = options.catalog === undefined ? serviceConfigFromEnv("FLASHDROP_CATALOG_URL") : options.catalog;
+  const restaurants = catalogConfig ? createRestaurantClient(catalogConfig) : null;
+  const runAudited = createAuditedRunner(store);
   const app = express();
   app.disable("x-powered-by");
   app.use(requestIdMiddleware);
@@ -311,6 +326,29 @@ export function createApp(
       next(error);
     }
   });
+  function auditReader(res: express.Response) {
+    requireThat(AUDIT_ROLES.includes((res.locals.user as User).role), "Tu perfil no tiene permiso para ver la auditoría.", 403);
+  }
+  app.get("/api/audit", (req, res, next) => {
+    try {
+      auditReader(res);
+      const page = req.query.page === undefined ? 0 : Number(req.query.page);
+      requireThat(Number.isInteger(page) && page >= 0 && page <= 1_000_000, "Página inválida.");
+      res.json(searchAudit(store.db, parseAuditFilter(req.query), page));
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.get("/api/audit/export", (req, res, next) => {
+    try {
+      auditReader(res);
+      const rows = auditCsv(store.db, parseAuditFilter(req.query));
+      res.set({ "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="flashdrop-auditoria.csv"', "Cache-Control": "no-store" });
+      Readable.from(rows).on("error", (error) => res.destroy(error)).pipe(res);
+    } catch (error) {
+      next(error);
+    }
+  });
   app.post("/api/commands", (req, res, next) => {
     try {
       const actor = res.locals.user as User;
@@ -399,10 +437,9 @@ export function createApp(
       next(error);
     }
   });
-  const TICKET_ROLES: User["role"][] = ["atencion", "operaciones", "supervision", "admin"];
   function ticketActor(res: express.Response) {
     const actor = res.locals.user as User;
-    requireThat(TICKET_ROLES.includes(actor.role), "Tu perfil no tiene permiso para esta acción.", 403);
+    requireThat(APP_DATA_ROLES.includes(actor.role), "Tu perfil no tiene permiso para esta acción.", 403);
     return actor;
   }
   function requireFlashdrop() {
@@ -506,6 +543,189 @@ export function createApp(
       next(error);
     }
   });
+  const EMPTY_PAGE = { enabled: false, items: [], page: 0, totalPages: 0, total: 0 };
+  // Buscador de pedidos: por código, cliente, estado, fecha, restaurante o repartidor.
+  app.get("/api/app-orders", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      if (!searchOrders) {
+        res.json(EMPTY_PAGE);
+        return;
+      }
+      const { filter, page } = parseOrderSearch(req.query);
+      res.json({ enabled: true, ...(await searchOrders(filter, page)) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  // Detalle de un pedido por id, por ejemplo desde la ficha de un repartidor. Siempre en vivo, sin copia local.
+  app.get("/api/app-orders/:id", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      const { client } = requireFlashdrop();
+      res.json(await client.order(parseEntityId(req.params.id, "Pedido")));
+    } catch (error) {
+      next(error);
+    }
+  });
+  /** Bloquear y pausar: solo Supervisión y Administración. */
+  function supportActor(res: express.Response) {
+    const actor = res.locals.user as User;
+    requireThat(SUPPORT_ACTION_ROLES.includes(actor.role), "Tu perfil no tiene permiso para esta acción.", 403);
+    return actor;
+  }
+  const courierEntity = (id: number) => "Repartidor " + id;
+  function requireCouriers() {
+    requireThat(couriers, "La conexión con los repartidores no está configurada en este portal.", 503);
+    return couriers;
+  }
+  app.get("/api/couriers", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      if (!couriers) {
+        res.json(EMPTY_PAGE);
+        return;
+      }
+      const { q, page } = parseCourierSearch(req.query);
+      res.json({ enabled: true, ...(await couriers.search(q, page)) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.get("/api/couriers/:id", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      const id = parseEntityId(req.params.id, "Repartidor");
+      const courier = await requireCouriers().get(id);
+      res.json({ courier, history: store.auditFor(courierEntity(id)) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/couriers/:id/block", async (req, res, next) => {
+    try {
+      const actor = supportActor(res), client = requireCouriers();
+      const id = parseEntityId(req.params.id, "Repartidor"), entity = courierEntity(id);
+      const key = parseOperationKey(req.get("Idempotency-Key")), reason = parseReason(req.body.reason), force = parseForce(req.body.force);
+      let released = true;
+      const courier = await runAudited({
+        actor, key, entity, reason, content: [reason, force], done: "repartidor_bloqueado", unconfirmed: "bloqueo_sin_confirmar",
+        detail: () => reason + (released ? (force ? " (se bloqueó aunque tenía un pedido en curso)" : "") : " (quedó bloqueado, pero FlashDrop no pudo liberar el pedido en curso)"),
+        run: async () => {
+          const result = await client.block(id, actor.email, key, reason, force);
+          released = !result.releaseFailed;
+          return result.courier;
+        },
+      });
+      res.json({ courier, history: store.auditFor(entity) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  // Repartidor ya bloqueado que sigue con un pedido sin retirar: se vuelve a pedir que lo liberen.
+  app.post("/api/couriers/:id/release", async (req, res, next) => {
+    try {
+      const actor = supportActor(res), client = requireCouriers();
+      const id = parseEntityId(req.params.id, "Repartidor"), entity = courierEntity(id);
+      const key = parseOperationKey(req.get("Idempotency-Key")), reason = parseReason(req.body.reason);
+      const courier = await runAudited({
+        actor, key, entity, reason, content: [reason], done: "liberacion_reintentada", unconfirmed: "liberacion_sin_confirmar",
+        run: async () => {
+          const before = await client.get(id);
+          requireThat(before.blocked && before.orderId !== null, "El repartidor ya no tiene un pedido pendiente de liberar.", 409);
+          const result = await client.block(id, actor.email, key, reason, true, true).catch((error) => {
+            if (error instanceof SupportConflict) throw new SupportConflict("El pedido FD-" + before.orderId + " ya no se puede liberar: el repartidor lo retiró o cambió de estado. Revísalo en Pedidos.", { conflict: "state" });
+            throw error;
+          });
+          if (result.releaseFailed) throw new ApiError(502, "FlashDrop todavía no pudo liberar el pedido FD-" + before.orderId + ". Intenta de nuevo en unos minutos.");
+          return result.courier;
+        },
+      });
+      res.json({ courier, history: store.auditFor(entity) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/couriers/:id/unblock", async (req, res, next) => {
+    try {
+      const actor = supportActor(res), client = requireCouriers();
+      const id = parseEntityId(req.params.id, "Repartidor"), entity = courierEntity(id);
+      const key = parseOperationKey(req.get("Idempotency-Key")), reason = parseReason(req.body.reason);
+      const courier = await runAudited({
+        actor, key, entity, reason, content: [reason], done: "repartidor_desbloqueado", unconfirmed: "desbloqueo_sin_confirmar",
+        run: () => client.unblock(id, actor.email, key, reason),
+      });
+      res.json({ courier, history: store.auditFor(entity) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  function requireRestaurants() {
+    requireThat(restaurants, "La conexión con los restaurantes no está configurada en este portal.", 503);
+    return restaurants;
+  }
+  app.get("/api/restaurants", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      if (!restaurants) {
+        res.json(EMPTY_PAGE);
+        return;
+      }
+      const { q, page } = parseSearch(req.query, 100);
+      res.json({ enabled: true, ...(await restaurants.search(q, page)) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.get("/api/restaurants/:id", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      res.json(await requireRestaurants().get(parseEntityId(req.params.id, "Restaurante")));
+    } catch (error) {
+      next(error);
+    }
+  });
+  // Métricas del restaurante: las calcula orders, no catalog. Sin orders configurado la ficha simplemente no las muestra.
+  app.get("/api/restaurants/:id/metrics", async (req, res, next) => {
+    try {
+      ticketActor(res);
+      const id = parseEntityId(req.params.id, "Restaurante"), days = parseMetricDays(req.query.days);
+      if (!restaurantMetrics) {
+        res.json({ enabled: false });
+        return;
+      }
+      const to = now();
+      res.json({ enabled: true, days, ...(await restaurantMetrics(id, to - days * 86_400_000, to)) });
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/restaurants/:id/pause", async (req, res, next) => {
+    try {
+      const actor = supportActor(res), client = requireRestaurants();
+      const id = parseEntityId(req.params.id, "Restaurante"), key = parseOperationKey(req.get("Idempotency-Key"));
+      const reason = parseReason(req.body.reason), duration = parseDuration(req.body.duration);
+      const length = { ONE_HOUR: "por 1 hora", UNTIL_CLOSE: "hasta el cierre", INDEFINITE: "sin plazo" }[duration];
+      res.json(await runAudited({
+        actor, key, entity: "Restaurante " + id, reason, content: [reason, duration], done: "restaurante_pausado", unconfirmed: "pausa_sin_confirmar",
+        detail: reason + " (" + length + ")", run: () => client.pause(id, actor.email, key, reason, duration),
+      }));
+    } catch (error) {
+      next(error);
+    }
+  });
+  app.post("/api/restaurants/:id/resume", async (req, res, next) => {
+    try {
+      const actor = supportActor(res), client = requireRestaurants();
+      const id = parseEntityId(req.params.id, "Restaurante"), key = parseOperationKey(req.get("Idempotency-Key")), reason = parseReason(req.body.reason);
+      res.json(await runAudited({
+        actor, key, entity: "Restaurante " + id, reason, content: [reason], done: "restaurante_reanudado", unconfirmed: "reanudacion_sin_confirmar",
+        run: () => client.resume(id, actor.email, key, reason),
+      }));
+    } catch (error) {
+      next(error);
+    }
+  });
   app.use("/api", (_req, res) =>
     res.status(404).json({ error: "Ruta no encontrada." }),
   );
@@ -533,6 +753,7 @@ export function createApp(
               ? "No se pudo completar la operación."
               : error.message,
           ...(reference ? { reference } : {}),
+          ...(error instanceof SupportConflict ? error.data : {}),
         });
     },
   );

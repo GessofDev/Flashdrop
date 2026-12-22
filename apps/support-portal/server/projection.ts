@@ -14,13 +14,12 @@ export function projectSnapshot(store: Store, data: Data, revision: number, user
     orders:[], incidents:[], participants:[], refunds:[], payouts:[], pins:[],
     adjustments:[], settlements:[], campaigns:[], courtesies:[],
   };
-  if(user.role==="analisis") return {...empty,revision,user,metrics,serverTime:now,demoMode,users:[],audit:[]};
+  if(user.role==="analisis") return {...empty,revision,user,metrics,serverTime:now,demoMode,users:[]};
 
   const snapshot: Snapshot = {
     ...data, revision,user,metrics,serverTime:now,demoMode,
     orders:data.orders.map(order=>({...order,delayMinutes:Math.max(0,Math.floor((now-order.etaAt)/60_000))})),
     users:user.role==="admin"?store.userRows():[],
-    audit:["admin","supervision"].includes(user.role)?store.auditRows():[],
   };
   if(user.role!=="admin") {
     snapshot.participants=data.participants.map(item=>({

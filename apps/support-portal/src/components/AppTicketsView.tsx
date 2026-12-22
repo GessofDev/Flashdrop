@@ -19,7 +19,7 @@ interface Listing { enabled: boolean; lastSyncAt: number | null; lastError: stri
 
 const CATEGORY: Record<string, string> = {
   DEMORA: "Demora", PEDIDO_NO_LLEGA: "Pedido no llega", PEDIDO_INCORRECTO: "Pedido incorrecto", COBRO: "Cobro",
-  PIN_NO_FUNCIONA: "Código de entrega no funciona", CLIENTE_AUSENTE: "Cliente ausente", LOCAL_NO_ENTREGA: "Local no entrega",
+  PIN_NO_FUNCIONA: "Código de entrega no funciona", CLIENTE_AUSENTE: "Cliente ausente", LOCAL_NO_ENTREGA: "Restaurante no entrega",
   SIN_REPARTIDOR: "Sin repartidor", ACCESO_CUENTA: "Acceso a la cuenta", SEGURIDAD: "Seguridad", OTRO: "Otro",
 };
 const STATUS: Record<Status, string> = {
@@ -35,7 +35,7 @@ function badge(ticket: Ticket) {
   return "fd-badge amber";
 }
 
-export function AppTicketsView({ me }: { me: string }) {
+export function AppTicketsView({ me, onOpenCourier, onOpenRestaurant }: { me: string; onOpenCourier: (id: number) => void; onOpenRestaurant: (id: number) => void }) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [onlyActive, setOnlyActive] = useState(true);
@@ -99,7 +99,8 @@ export function AppTicketsView({ me }: { me: string }) {
       const fresh = await request<{ ticket: Ticket; stale: boolean; reference?: string }>("/api/app-tickets/" + item.id);
       if (opened.current !== item.id) return;
       if (fresh.stale) setStale({ message: "FlashDrop no respondió: se muestra la última copia guardada.", reference: fresh.reference });
-      await load();
+      // Sin respuesta de FlashDrop la copia local no cambió: no hace falta volver a pedir la lista.
+      else await load();
     } catch (cause) {
       if (opened.current === item.id) setError(toShownError(cause));
     }
@@ -137,8 +138,8 @@ export function AppTicketsView({ me }: { me: string }) {
         <div>
           <h1>Reportes de la app</h1>
           <p>
-            Problemas que reportan clientes, repartidores y locales desde FlashDrop.
-            {listing.lastSyncAt ? " Última sincronización: " + when(listing.lastSyncAt) + "." : ""}
+            Problemas que reportan clientes, repartidores y restaurantes desde FlashDrop.
+            {listing.lastSyncAt ? " Última sincronización: " + when(listing.lastSyncAt) : ""}
           </p>
         </div>
         <button type="button" className="fd-button" disabled={busy} onClick={() => run(() => request("/api/app-tickets/sync", "POST", {}))}>
@@ -202,7 +203,7 @@ export function AppTicketsView({ me }: { me: string }) {
               <p>{selected.description}</p>
               {selected.resolutionSummary && <div className="fd-notice">Resolución: {selected.resolutionSummary}</div>}
               {stale && <ErrorNotice error={stale} />}
-              <TicketOrderPanel state={order} category={selected.category} onRetry={() => void loadOrder(selected.id, selected.orderId)} />
+              <TicketOrderPanel state={order} category={selected.category} onOpenCourier={onOpenCourier} onOpenRestaurant={onOpenRestaurant} onRetry={() => void loadOrder(selected.id, selected.orderId)} />
 
               <div className="fd-ticket-thread">
                 {selected.messages.length === 0 && <div className="fd-meta">Sin mensajes todavía.</div>}

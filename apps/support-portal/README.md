@@ -16,7 +16,7 @@ Abrir http://127.0.0.1:3000. La primera pantalla permite crear Administración c
 
 La base local se crea en data/flashdrop.sqlite y se conserva al reiniciar. Una instalación nueva comienza sin pedidos ficticios. Para una demostración, configura FLASHDROP_DEMO=true en .env antes del primer inicio de una base separada. En ese modo se importan ejemplos una sola vez, se habilita **Nuevo pedido de prueba** y la terminal muestra un PIN temporal que cambia en cada arranque. El PIN de demostración solo valida pedidos marcados como ejemplos y no sustituye la integración de códigos reales. Desactivar el modo no borra datos existentes. Fuera del modo demostración el menú muestra solo los módulos conectados a datos reales: **Reportes de la app**, **Personal y accesos** y **Auditoría**.
 
-Al abrir un reporte de la app, el portal trae su versión vigente desde orders-service y muestra el pedido asociado: datos, productos, totales, la línea de tiempo «Qué pasó» (aceptación, operaciones del repartidor, cancelación o rechazo con su motivo y reembolsos) y un diagnóstico corto. Cada solicitud lleva un código de referencia (cabecera `X-Request-Id`, también enviado a orders-service). Cuando algo falla del lado del servidor, el ejecutivo ve ese código con el botón **Copiar para desarrollo**, y el log del portal guarda la causa con `[ref CÓDIGO]`.
+Al abrir un reporte de la app, el portal trae su versión vigente desde orders-service y muestra el pedido asociado: datos, productos, totales, la línea de tiempo «Qué pasó» (aceptación, operaciones del repartidor, cancelación o rechazo con su motivo y reembolsos) y un diagnóstico corto. También muestra el medio de pago y la hora de entrega; si orders envía `statusHistory`, la línea de tiempo muestra cada cambio de estado con el rol de quien lo hizo (los pedidos anteriores a ese cambio siguen usando las fechas sueltas). Cada solicitud lleva un código de referencia (cabecera `X-Request-Id`, también enviado a orders-service). Cuando algo falla del lado del servidor, el ejecutivo ve ese código con el botón **Copiar para desarrollo**, y el log del portal guarda la causa con `[ref CÓDIGO]`.
 
 Para probar el resultado compilado:
 
@@ -116,6 +116,8 @@ Configuración (en `.env`, nunca en el código):
 | Variable | Uso |
 | --- | --- |
 | `FLASHDROP_ORDERS_URL` | URL de orders-service visible desde el portal, por ejemplo `http://orders-service:8083`. |
+| `FLASHDROP_DELIVERY_URL` | URL de delivery-service, por ejemplo `http://delivery-service:8084`. Activa la sección **Repartidores**. |
+| `FLASHDROP_CATALOG_URL` | URL de catalog-service, por ejemplo `http://catalog-service:8082`. Activa la sección **Restaurantes**. |
 | `FLASHDROP_INTERNAL_API_KEY` | La misma `INTERNAL_API_KEY` del stack. Solo la usa el servidor del portal; el navegador nunca la recibe. |
 | `FLASHDROP_SYNC_MS` | Intervalo de sincronización (mínimo 5000). |
 | `FLASHDROP_TIMEOUT_MS` | Tiempo máximo por llamada a FlashDrop (8000 por defecto). |
@@ -140,3 +142,32 @@ Qué puede hacer el agente (perfiles Atención, Operaciones, Supervisión y Admi
 - **Cambiar prioridad**, **marcar como resuelto** (con resumen), **reabrir** o **cerrar** un resuelto.
 
 Cada cambio envía la versión que el agente vio; si otro agente lo modificó antes, FlashDrop responde 409, la copia local se actualiza y el agente vuelve a revisar. Cada respuesta y cambio queda en la auditoría del portal (`app_ticket_reply`, `app_ticket_update`).
+
+## Pedidos
+
+La sección **Pedidos** busca en `orders-service` (`GET /api/internal/support/orders`) siempre en vivo, con los mismos perfiles que Repartidores. Se busca por código (`FD-41` o `41`) o por nombre del cliente (2 a 60 caracteres), y se filtra por estado y fecha de creación (días completos de Chile). **Ver sus pedidos**, en la ficha de un repartidor o de un restaurante, abre la búsqueda filtrada por ese id. Si la versión desplegada de orders todavía no trae el buscador, la sección lo avisa y el resto del portal funciona igual.
+
+## Repartidores
+
+La sección **Repartidores** consulta a `delivery-service` (`/api/internal/support/delivery-persons`) siempre en vivo, sin copia local. Se busca por nombre (2 a 60 caracteres) o por id. La ficha muestra entregas de 30 días, cancelaciones de 7 días, pedido en curso, bloqueo vigente, los últimos pedidos que no se entregaron y lo que soporte hizo desde el portal.
+
+- **Ver** (Atención, Operaciones, Supervisión y Administración).
+- **Bloquear y desbloquear** (solo Supervisión y Administración; el servidor responde 403 al resto). Exige un motivo de 10 a 500 caracteres. Si tiene un pedido en curso, la vista explica qué pasa con ese pedido y pide confirmar.
+- Cada acción lleva un `Idempotency-Key` (UUID): reintentar la misma operación no la ejecuta ni la audita dos veces.
+- Si delivery bloquea pero orders no logra liberar el pedido, el portal vuelve a leer la ficha: el bloqueo queda en la auditoría con esa nota, la ficha avisa que el pedido sigue asignado y **Reintentar liberar el pedido** repite el bloqueo con `force=true`, que en delivery solo reintenta la liberación (`liberacion_reintentada` o `liberacion_sin_confirmar`).
+- Auditoría: `repartidor_bloqueado` y `repartidor_desbloqueado`. Si FlashDrop no confirma el resultado queda `bloqueo_sin_confirmar` o `desbloqueo_sin_confirmar`, con el código de referencia.
+
+## Restaurantes
+
+La sección **Restaurantes** consulta a `catalog-service` (`/api/internal/support/restaurants`) siempre en vivo. Se busca por nombre o por id. La ficha muestra dirección, estado (abierto, cerrado o pausado), horario de la semana e historial de pausas, que guarda catalog.
+
+- **Pausar y reanudar**: mismos permisos, motivo y protección ante reintentos que en Repartidores. Se pausa por 1 hora, hasta el cierre o sin plazo; deja de recibir pedidos nuevos y los pedidos en curso siguen.
+- **Métricas**: la ficha muestra los pedidos de los últimos 7, 30 o 90 días (30 por defecto), cuántos rechazó y canceló y por qué. Las calcula `orders-service` (`/api/internal/support/restaurants/{id}/metrics`) y no cuentan los pedidos que nunca se pagaron. Sin `FLASHDROP_ORDERS_URL` el cuadro no aparece; si falla, el resto de la ficha se muestra igual.
+- **Hasta el cierre** necesita un horario con un cierre próximo; si no lo hay, se pide elegir otra duración.
+- Auditoría: `restaurante_pausado`, `restaurante_reanudado`, `pausa_sin_confirmar` y `reanudacion_sin_confirmar`.
+
+## Auditoría
+
+La sección **Auditoría** (Supervisión y Administración) muestra todos los registros, de 50 en 50, con filtros por entidad, persona, acción y fecha. Las fechas son días completos de Chile. **Exportar CSV** descarga todos los registros del filtro aplicado, no solo la página visible.
+
+El código de referencia de cada solicitud viaja como `X-Request-Id` (orders) y `X-Trace-Id` (auth, catalog y delivery).

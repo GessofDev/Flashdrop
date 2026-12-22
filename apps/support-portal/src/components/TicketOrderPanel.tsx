@@ -12,7 +12,7 @@ export type OrderState =
 const when = (value: string) => new Date(value).toLocaleString("es-CL", { timeZone: "America/Santiago" });
 
 /** Pedido del reporte: lo que el ejecutivo necesita para responder sin preguntarle a nadie. */
-export function TicketOrderPanel({ state, category, onRetry }: { state: OrderState; category: string; onRetry: () => void }) {
+export function TicketOrderPanel({ state, category, onRetry, onOpenCourier, onOpenRestaurant }: { state: OrderState; category?: string; onRetry: () => void; onOpenCourier?: (id: number) => void; onOpenRestaurant?: (id: number) => void }) {
   if (state.status === "none") return null;
   if (state.status === "loading") return <div className="fd-meta">Cargando el pedido…</div>;
   if (state.status === "error")
@@ -33,14 +33,24 @@ export function TicketOrderPanel({ state, category, onRetry }: { state: OrderSta
           <dl className="fd-kv">
             <dt>Cliente</dt>
             <dd>{order.clientName ?? "Sin nombre"}{order.clientId ? " (usuario " + order.clientId + ")" : ""}</dd>
-            <dt>Comercio</dt>
-            <dd>{order.restaurantName ?? "—"}{order.restaurantId ? " (id " + order.restaurantId + ")" : ""}</dd>
+            <dt>Restaurante</dt>
+            <dd>
+              {order.restaurantName ?? "—"}{order.restaurantId ? " (id " + order.restaurantId + ")" : ""}
+              {order.restaurantId && onOpenRestaurant && <> · <button type="button" className="fd-link" onClick={() => onOpenRestaurant(order.restaurantId!)}>ver ficha</button></>}
+            </dd>
             <dt>Repartidor</dt>
-            <dd>{order.courierId ? "Id " + order.courierId : "Sin asignar"}</dd>
+            <dd>
+              {!order.courierId ? "Sin asignar" : onOpenCourier
+                ? <button type="button" className="fd-link" onClick={() => onOpenCourier(order.courierId!)}>Id {order.courierId} · ver ficha</button>
+                : "Id " + order.courierId}
+            </dd>
             <dt>Dirección</dt>
             <dd>{[order.address, order.commune].filter(Boolean).join(", ") || "—"}</dd>
             <dt>Recepción</dt>
             <dd>{order.receptionMode === "SEGURO" ? "Con código de entrega" : order.receptionMode === "NORMAL" ? "Sin código de entrega" : "—"}</dd>
+            <dt>Pago</dt>
+            <dd>{order.paymentMethod ?? "—"}</dd>
+            {order.deliveredAt && <><dt>Entregado</dt><dd>{when(order.deliveredAt)}</dd></>}
           </dl>
           <table className="fd-order-items">
             <thead>

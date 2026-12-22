@@ -114,6 +114,8 @@ env_line() { printf '%s=%q\n' "$1" "$2"; }
   env_line PORT "$PORTAL_PORT"
   env_line FLASHDROP_DB "$DB_PATH"
   env_line FLASHDROP_ORDERS_URL http://orders-service:8083
+  env_line FLASHDROP_DELIVERY_URL http://delivery-service:8084
+  env_line FLASHDROP_CATALOG_URL http://catalog-service:8082
   env_line FLASHDROP_INTERNAL_API_KEY "$key"
   env_line FLASHDROP_SYNC_MS 30000
   if [ -n "$ALLOWED_HOSTS" ]; then env_line FLASHDROP_ALLOWED_HOSTS "$ALLOWED_HOSTS"; fi

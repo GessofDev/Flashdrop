@@ -4,10 +4,10 @@ import {
   ArrowRight,
   Bike,
   ClipboardList,
-  Download,
   FileText,
   Landmark,
   LogOut,
+  Package,
   RefreshCw,
   ShieldCheck,
   Store,
@@ -17,7 +17,13 @@ import {
 } from "lucide-react";
 import { OrderTriageView } from "./components/OrderTriageView";
 import { AppTicketsView } from "./components/AppTicketsView";
+import { AuditView } from "./components/AuditView";
+import { CouriersView } from "./components/CouriersView";
+import { OrdersView, type OrderOwner } from "./components/OrdersView";
+import { RestaurantsView } from "./components/RestaurantsView";
 import {
+  APP_DATA_ROLES,
+  AUDIT_ROLES,
   can,
   CLP,
   ROLE_LABELS,
@@ -417,6 +423,9 @@ type Tab =
   | "triage"
   | "incidentes"
   | "reportes_app"
+  | "pedidos"
+  | "repartidores"
+  | "restaurantes"
   | "aprobaciones"
   | "finanzas"
   | "participantes"
@@ -430,7 +439,12 @@ export default function App() {
     [form, setForm] = useState<Form | null>(null),
     [orderId, setOrderId] = useState<string | null>(null),
     // Activación voluntaria del 2FA desde la barra superior.
-    [totpOpen, setTotpOpen] = useState(false);
+    [totpOpen, setTotpOpen] = useState(false),
+    // Ficha a mostrar al llegar desde el pedido de un reporte.
+    [courierId, setCourierId] = useState<number | null>(null),
+    [restaurantId, setRestaurantId] = useState<number | null>(null),
+    // Restaurante o repartidor cuyos pedidos se piden desde su ficha.
+    [orderOwner, setOrderOwner] = useState<OrderOwner | null>(null);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [query, setQuery] = useState("");
@@ -474,7 +488,7 @@ export default function App() {
     id: Tab;
     label: string;
     icon: React.ElementType;
-    roles: Role[];
+    roles: readonly Role[];
     /** Módulo que trabaja con datos locales de ejemplo: solo se muestra en modo demostración. */
     demo?: boolean;
   }[] = [
@@ -494,8 +508,11 @@ export default function App() {
       id: "reportes_app",
       label: "Reportes de la app",
       icon: Smartphone,
-      roles: ["atencion", "operaciones", "supervision", "admin"],
+      roles: APP_DATA_ROLES,
     },
+    { id: "pedidos", label: "Pedidos", icon: Package, roles: APP_DATA_ROLES },
+    { id: "repartidores", label: "Repartidores", icon: Bike, roles: APP_DATA_ROLES },
+    { id: "restaurantes", label: "Restaurantes", icon: Store, roles: APP_DATA_ROLES },
     {
       id: "aprobaciones", demo: true,
       label: "Aprobaciones",
@@ -531,7 +548,7 @@ export default function App() {
       id: "auditoria",
       label: "Auditoría",
       icon: FileText,
-      roles: ["admin", "supervision"],
+      roles: AUDIT_ROLES,
     },
     {
       id: "metricas", demo: true,
@@ -545,6 +562,9 @@ export default function App() {
     (item) => role && item.roles.includes(role) && (!item.demo || snapshot?.demoMode),
   );
   const active = visible.some((item) => item.id === tab) ? tab : visible[0]?.id;
+  const openCourier = (id: number) => { setCourierId(id); setTab("repartidores"); };
+  const openRestaurant = (id: number) => { setRestaurantId(id); setTab("restaurantes"); };
+  const openOrders = (owner: OrderOwner) => { setOrderOwner(owner); setTab("pedidos"); };
   function open(value: Form) {
     setOrderId(null);
     setForm(value);
@@ -588,35 +608,6 @@ export default function App() {
     } catch (error) {
       setError((error as Error).message);
     }
-  }
-  function exportAudit() {
-    if (!snapshot) return;
-    const escape = (value: unknown) => {
-      const raw = String(value ?? "");
-      const safe = /^[=+@\-\t\r]/.test(raw) ? "'" + raw : raw;
-      return '"' + safe.replaceAll('"', '""') + '"';
-    };
-    const rows = [
-      ["Fecha", "Actor", "Acción", "Entidad", "Motivo", "Hash"],
-      ...snapshot.audit.map((item) => [
-        date(item.at),
-        item.actor,
-        item.action,
-        item.entity,
-        item.reason,
-        item.hash,
-      ]),
-    ];
-    const blob = new Blob(
-      ["\uFEFF" + rows.map((row) => row.map(escape).join(";")).join("\r\n")],
-      { type: "text/csv;charset=utf-8" },
-    );
-    const url = URL.createObjectURL(blob),
-      link = document.createElement("a");
-    link.href = url;
-    link.download = "flashdrop-auditoria.csv";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   if (!auth)
     return (
@@ -680,6 +671,7 @@ export default function App() {
               className={item.id === active ? "selected" : ""}
               onClick={() => {
                 setTab(item.id);
+                setOrderOwner(null);
                 setQuery("");
               }}
             >
@@ -983,7 +975,10 @@ export default function App() {
               </div>
             </>
           )}
-          {active === "reportes_app" && <AppTicketsView me={snapshot.user.email} />}
+          {active === "reportes_app" && <AppTicketsView me={snapshot.user.email} onOpenCourier={openCourier} onOpenRestaurant={openRestaurant} />}
+          {active === "pedidos" && <OrdersView initialOwner={orderOwner} onOpenCourier={openCourier} onOpenRestaurant={openRestaurant} />}
+          {active === "repartidores" && <CouriersView role={snapshot.user.role} initialId={courierId} onOpenOrders={openOrders} />}
+          {active === "restaurantes" && <RestaurantsView role={snapshot.user.role} initialId={restaurantId} onOpenOrders={openOrders} />}
           {active === "aprobaciones" && (
             <>
               <div className="fd-section-head">
@@ -1619,49 +1614,7 @@ export default function App() {
               </div>
             </>
           )}
-          {active === "auditoria" && (
-            <div className="fd-card">
-              <div className="fd-section-head">
-                <div>
-                  <h1>Historial de decisiones</h1>
-                  <p>Actor, motivo y referencia de integridad por operación.</p>
-                </div>
-                <button className="fd-button" onClick={exportAudit}>
-                  <Download size={16} />
-                  Exportar CSV
-                </button>
-              </div>
-              <div className="fd-table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Fecha</th>
-                      <th>Actor</th>
-                      <th>Acción / entidad</th>
-                      <th>Motivo</th>
-                      <th>Referencia</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {snapshot.audit.map((item) => (
-                      <tr key={item.id}>
-                        <td>{date(item.at)}</td>
-                        <td>{item.actor}</td>
-                        <td>
-                          {status(item.action)}
-                          <small>{item.entity}</small>
-                        </td>
-                        <td>{item.reason}</td>
-                        <td title={item.hash} className="fd-mono">
-                          {item.hash.slice(0, 16)}…
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+          {active === "auditoria" && <AuditView />}
           {active === "metricas" && (
             <div className="fd-card">
               <h1>Resumen de la operación</h1>

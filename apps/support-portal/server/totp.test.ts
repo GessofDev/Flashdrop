@@ -6,6 +6,7 @@ import { once } from "node:events";
 import { request } from "node:http";
 import type { Request } from "express";
 import { createApp } from "./index.ts";
+import { parseAuditFilter, searchAudit } from "./audit.ts";
 import { ratePrincipal, trustedProxiesFromEnv } from "./security.ts";
 import {
   base32Decode, base32Encode, totpCode, totpRequiredFor, totpRolesFromEnv, totpStep, totpUri, verifyTotp,
@@ -128,7 +129,7 @@ test("Un perfil con 2FA obligatorio debe activarlo antes de operar y luego lo us
   assert.equal((await app.call("/api/session", "GET", undefined, app.admin)).data.user.totp, true);
   // Una vez activo no se puede reemplazar sin que Administración lo reinicie.
   assert.equal((await app.call("/api/totp/setup", "POST", {}, app.admin)).status, 409);
-  assert.ok(app.store.auditRows().some((row) => row.action === "totp_activado"));
+  assert.ok(searchAudit(app.store.db, parseAuditFilter({})).items.some((row) => row.action === "totp_activado"));
 
   // Entrar: con la contraseña correcta pide el código; el código del paso ya usado se rechaza.
   const missing = await app.call("/api/login", "POST", { email: "admin@qa.test", password });
@@ -162,7 +163,7 @@ test("Al activar el 2FA se cierran las demás sesiones abiertas solo con contras
   // La sesión previa no validó el segundo factor: ya no existe. La que lo activó sigue operando.
   assert.equal((await app.call("/api/snapshot", "GET", undefined, app.admin)).status, 401);
   assert.equal((await app.call("/api/snapshot", "GET", undefined, other)).status, 200);
-  assert.ok(app.store.auditRows().some((row) => row.action === "totp_activado" && row.reason.includes("demás sesiones")));
+  assert.ok(searchAudit(app.store.db, parseAuditFilter({})).items.some((row) => row.action === "totp_activado" && row.reason.includes("demás sesiones")));
 });
 
 test("Administración reinicia el 2FA de una cuenta y los perfiles sin obligación entran sin código", async (t) => {
@@ -198,7 +199,7 @@ test("Administración reinicia el 2FA de una cuenta y los perfiles sin obligaci�
   assert.equal((await app.call("/api/snapshot", "GET", undefined, agent)).status, 401);
   snapshot = await app.call("/api/snapshot", "GET", undefined, app.admin);
   assert.equal(snapshot.data.users.find((user: { email: string }) => user.email === "atencion@qa.test").totp, false);
-  assert.ok(snapshot.data.audit.some((row: { reason: string }) => row.reason.includes("Se reinició el segundo factor")));
+  assert.ok(searchAudit(app.store.db, parseAuditFilter({})).items.some((row) => row.reason.includes("Se reinició el segundo factor")));
   assert.equal((await app.call("/api/login", "POST", { email: "atencion@qa.test", password })).status, 200);
 });
 

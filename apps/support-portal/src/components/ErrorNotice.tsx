@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { RequestError } from "../v1/api";
 
 export interface ShownError {
@@ -16,12 +16,15 @@ export function toShownError(cause: unknown): ShownError {
 export function ErrorNotice({ error, prefix = "" }: { error: ShownError | null; prefix?: string }) {
   const [copied, setCopied] = useState<"" | "ok" | "manual">("");
   const code = useRef<HTMLElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   if (!error) return null;
   async function copy() {
     try {
       await navigator.clipboard.writeText("Portal de soporte · código " + error!.reference + " · " + error!.message);
       setCopied("ok");
-      setTimeout(() => setCopied(""), 2000);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(""), 2000);
     } catch {
       // Sin permiso de portapapeles: se deja el código seleccionado para copiarlo con Ctrl+C.
       const range = document.createRange();
