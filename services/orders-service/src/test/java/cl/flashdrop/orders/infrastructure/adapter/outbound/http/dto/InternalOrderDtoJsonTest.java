@@ -45,18 +45,21 @@ class InternalOrderDtoJsonTest {
         assertThat(result).hasJsonPathStringValue("@.address", "Av. Providencia 1200, Santiago");
         assertThat(result).extractingJsonPathValue("@.code").isNull();
         assertThat(result).extractingJsonPathValue("@.total").isNull();
+        assertThat(result).extractingJsonPathValue("@.deliveryFee").isNull();
     }
 
     @Test
     void shouldSerializeCodeAndTotalForDeliveryHistory() throws Exception {
         InternalOrderDto dto = new InternalOrderDto(
                 124L, 10L, 7L, 9L, "Entregado", "Av. Providencia 1200, Santiago",
-                "Providencia", "FD-124", new java.math.BigDecimal("15990"));
+                "Providencia", "FD-124", new java.math.BigDecimal("15990"),
+                new java.math.BigDecimal("2500"));
 
         JsonContent<InternalOrderDto> result = json.write(dto);
 
         assertThat(result).hasJsonPathStringValue("@.code", "FD-124");
         assertThat(result).hasJsonPathNumberValue("@.total", 15990);
+        assertThat(result).hasJsonPathNumberValue("@.deliveryFee", 2500);
     }
 
     @Test

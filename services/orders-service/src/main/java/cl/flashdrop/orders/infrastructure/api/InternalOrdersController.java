@@ -70,7 +70,8 @@ public class InternalOrdersController {
                 order.getAddress(),
                 order.getCommune(),
                 order.code(),
-                order.getTotal());
+                order.getTotal(),
+                order.getDeliveryFee());
     }
 
     /**

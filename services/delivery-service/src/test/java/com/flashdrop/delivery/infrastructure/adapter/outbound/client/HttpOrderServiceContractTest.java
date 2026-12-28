@@ -41,7 +41,7 @@ class HttpOrderServiceContractTest {
                 .andExpect(header("X-Internal-Api-Key", "test-key"))
                 .andRespond(withSuccess(
                         """
-                        [{"id":101,"clientId":7,"restaurantId":10,"deliveryId":null,"status":"Preparando","address":"Calle 1","code":"ORD-001","total":15990}]
+                        [{"id":101,"clientId":7,"restaurantId":10,"deliveryId":null,"status":"Preparando","address":"Calle 1","code":"ORD-001","total":15990,"deliveryFee":2500}]
                         """,
                         APPLICATION_JSON));
         server.expect(requestTo(org.hamcrest.Matchers.equalTo("http://orders-service:8083/api/internal/restaurants/10")))
@@ -66,6 +66,7 @@ class HttpOrderServiceContractTest {
         assertThat(result.get(0).code()).isEqualTo("ORD-001");
         assertThat(result.get(0).restaurantName()).isEqualTo("Urban Burger");
         assertThat(result.get(0).total()).isEqualByComparingTo("15990");
+        assertThat(result.get(0).deliveryFee()).isEqualByComparingTo("2500");
     }
 
     @Test

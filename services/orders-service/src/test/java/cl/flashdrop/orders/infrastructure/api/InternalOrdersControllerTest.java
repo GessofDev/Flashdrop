@@ -55,6 +55,7 @@ class InternalOrdersControllerTest {
                 .address("Av. Providencia 1200, Santiago")
                 .commune("Providencia")
                 .total(BigDecimal.valueOf(25000))
+                .deliveryFee(BigDecimal.valueOf(2500))
                 .build();
 
         when(orderRepository.findByIds(List.of(orderId))).thenReturn(List.of(order));
@@ -70,7 +71,8 @@ class InternalOrdersControllerTest {
                 .andExpect(jsonPath("$[0].commune").value("Providencia"))
                 // B5: delivery-service los usa en el historial del repartidor.
                 .andExpect(jsonPath("$[0].code").value("FD-501"))
-                .andExpect(jsonPath("$[0].total").value(25000));
+                .andExpect(jsonPath("$[0].total").value(25000))
+                .andExpect(jsonPath("$[0].deliveryFee").value(2500));
     }
 
     @Test
