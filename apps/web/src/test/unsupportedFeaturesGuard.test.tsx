@@ -14,6 +14,8 @@ import { listSourceFiles } from './support/sourceFiles';
  * the ratings of a delivered order and the public comments of a store are
  * part of the product now (S3, S5 and S8 of that feature), and the backend
  * that answers them is `reviews-service`.
+ * The rule `hourly-sales-curves` was retired with the restaurant statistics
+ * endpoints (`/api/orders/restaurants/{id}/stats/peak-hours`).
  */
 interface UnsupportedFeatureRule {
   readonly id: string;
@@ -76,11 +78,6 @@ export const UNSUPPORTED_FEATURES_RULES: ReadonlyArray<UnsupportedFeatureRule> =
     id: 'kitchen-sla-and-lunch-shift',
     description: 'No kitchen SLA timers or lunch shift counters',
     patterns: [/\bSLA\s*de\s*cocina\b/i, /turno\s*almuerzo/i, /meta\s*tiempo\s*sla/i],
-  },
-  {
-    id: 'hourly-sales-curves',
-    description: 'No hourly sales curves or intra-day graph charts',
-    patterns: [/curva\s*horaria/i, /ventas\s*por\s*hora/i],
   },
   {
     id: 'bank-settlement-and-payouts',
