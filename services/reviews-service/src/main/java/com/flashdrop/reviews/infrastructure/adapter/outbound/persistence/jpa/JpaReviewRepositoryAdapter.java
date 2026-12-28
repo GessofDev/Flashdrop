@@ -99,6 +99,20 @@ public class JpaReviewRepositoryAdapter implements ReviewRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Review> findPublishedByTargetBetween(
+            RatingTarget targetType, Long targetId, java.time.OffsetDateTime from, java.time.OffsetDateTime to) {
+        if (targetType == null || targetId == null || from == null || to == null) {
+            return List.of();
+        }
+        return repository.findByTargetTypeAndTargetIdAndStatusAndCreatedAtBetweenOrderByCreatedAtAsc(
+                        targetType, targetId, ReviewStatus.PUBLICADO, from, to)
+                .stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Review> findPublishedByAuthor(Long authorUserId, Pageable pageable) {
         if (authorUserId == null) {
             return List.of();

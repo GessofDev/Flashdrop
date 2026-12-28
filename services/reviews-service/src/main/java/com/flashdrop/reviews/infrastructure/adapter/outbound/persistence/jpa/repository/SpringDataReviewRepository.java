@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
@@ -30,6 +31,10 @@ public interface SpringDataReviewRepository extends JpaRepository<ReviewJpaEntit
             RatingTarget targetType, Long targetId, ReviewStatus status, Pageable pageable);
 
     long countByTargetTypeAndTargetIdAndStatus(RatingTarget targetType, Long targetId, ReviewStatus status);
+
+    List<ReviewJpaEntity> findByTargetTypeAndTargetIdAndStatusAndCreatedAtBetweenOrderByCreatedAtAsc(
+            RatingTarget targetType, Long targetId, ReviewStatus status,
+            OffsetDateTime from, OffsetDateTime to);
 
     Page<ReviewJpaEntity> findByAuthorUserIdAndStatusOrderByCreatedAtDesc(
             Long authorUserId, ReviewStatus status, Pageable pageable);
