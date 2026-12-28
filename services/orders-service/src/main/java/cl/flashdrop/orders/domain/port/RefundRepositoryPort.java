@@ -19,9 +19,7 @@ public interface RefundRepositoryPort {
     /**
      * Returns all refunds belonging to the given orders, ordered by ID ascending.
      */
-    default List<Refund> findByOrderIds(java.util.Collection<UUID> orderIds) {
-        return List.of();
-    }
+    List<Refund> findByOrderIds(java.util.Collection<UUID> orderIds);
 
     /**
      * Suma de lo devuelto o en camino de devolverse para ese pago (reembolsos PENDIENTE, HECHO

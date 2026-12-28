@@ -130,19 +130,25 @@ public interface OrderRepositoryPort {
     }
 
     /**
-     * Returns all orders for a restaurant created within {@code [from, to]} ordered newest first.
+     * Returns all orders (including items) for a restaurant created within {@code [from, to]}
+     * ordered newest first.
      */
-    default List<Order> findByRestaurantAndCreatedAtBetween(
-            UUID restaurantId, OffsetDateTime from, OffsetDateTime to) {
-        return List.of();
-    }
+    List<Order> findByRestaurantAndCreatedAtBetween(
+            UUID restaurantId, OffsetDateTime from, OffsetDateTime to);
 
     /**
-     * Returns the client IDs that placed at least one order at the restaurant strictly before {@code before}.
+     * Returns order headers only (without loading {@code order_items}) for a restaurant created
+     * within {@code [from, to]} ordered newest first.
      */
-    default java.util.Set<UUID> findClientIdsOrderedBefore(UUID restaurantId, OffsetDateTime before) {
-        return java.util.Set.of();
-    }
+    List<Order> findHeadersByRestaurantAndCreatedAtBetween(
+            UUID restaurantId, OffsetDateTime from, OffsetDateTime to);
+
+    /**
+     * Returns the subset of {@code clientIds} that placed at least one order at the restaurant
+     * strictly before {@code before}.
+     */
+    java.util.Set<UUID> findClientIdsOrderedBefore(
+            UUID restaurantId, OffsetDateTime before, Collection<UUID> clientIds);
 
     /**
      * Cancela un pedido que nadie atendio solo si sigue en {@code expected} y sin repartidor, dejando el

@@ -25,7 +25,5 @@ public interface OrderStatusHistoryPort {
      * Loads status change timelines for the given orders in a single query, grouped by order ID
      * and ordered oldest to newest within each order.
      */
-    default Map<UUID, List<StatusChange>> findByOrderIds(Collection<UUID> orderIds) {
-        return Map.of();
-    }
+    Map<UUID, List<StatusChange>> findByOrderIds(Collection<UUID> orderIds);
 }

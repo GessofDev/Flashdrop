@@ -9,6 +9,8 @@ import java.util.UUID;
  * Operational timing, SLA expiration, and status transition metrics for a restaurant.
  * Note: stage durations, actor-role counts, and courier pickup wait rely on
  * {@code order_status_history}, which is only populated for orders created after migration V19.
+ * {@code historyCoverageFrom} reports the earliest recorded transition among the orders in the
+ * queried range (not the global V19 migration date).
  */
 public record OperationsStats(
         UUID restaurantId,

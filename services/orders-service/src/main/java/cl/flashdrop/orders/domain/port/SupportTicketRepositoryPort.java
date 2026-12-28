@@ -34,9 +34,7 @@ public interface SupportTicketRepositoryPort {
     /**
      * Returns all support tickets linked to the given orders, newest first.
      */
-    default List<SupportTicket> findByOrderIds(Collection<UUID> orderIds) {
-        return List.of();
-    }
+    List<SupportTicket> findByOrderIds(Collection<UUID> orderIds);
 
     long countCreatedSince(UUID reporterUserId, OffsetDateTime since);
 

@@ -423,12 +423,27 @@ public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
-    public java.util.Set<UUID> findClientIdsOrderedBefore(UUID restaurantId, OffsetDateTime before) {
-        if (restaurantId == null || before == null) {
+    public List<Order> findHeadersByRestaurantAndCreatedAtBetween(
+            UUID restaurantId, OffsetDateTime from, OffsetDateTime to) {
+        if (restaurantId == null || from == null || to == null) {
+            return List.of();
+        }
+        return orderRepository.findByRestaurantIdAndCreatedAtBetweenOrderByCreatedAtDesc(
+                        IdConverter.toLong(restaurantId), from, to).stream()
+                .map(entity -> mapToOrder(entity, List.of()))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Set<UUID> findClientIdsOrderedBefore(
+            UUID restaurantId, OffsetDateTime before, Collection<UUID> clientIds) {
+        if (restaurantId == null || before == null || clientIds == null || clientIds.isEmpty()) {
             return java.util.Set.of();
         }
+        List<Long> rawClientIds = clientIds.stream().map(IdConverter::toLong).toList();
         return orderRepository.findDistinctClientIdsByRestaurantIdBefore(
-                        IdConverter.toLong(restaurantId), before).stream()
+                        IdConverter.toLong(restaurantId), before, rawClientIds).stream()
                 .map(IdConverter::toUuid)
                 .collect(Collectors.toSet());
     }
