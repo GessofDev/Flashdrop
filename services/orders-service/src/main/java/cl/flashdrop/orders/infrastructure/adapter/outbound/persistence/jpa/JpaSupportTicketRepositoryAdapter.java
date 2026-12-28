@@ -101,6 +101,16 @@ public class JpaSupportTicketRepositoryAdapter implements SupportTicketRepositor
 
     @Override
     @Transactional(readOnly = true)
+    public List<SupportTicket> findByOrderIds(java.util.Collection<UUID> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> rawIds = orderIds.stream().map(IdConverter::toLong).toList();
+        return tickets.findByOrderIdInOrderByCreatedAtDescIdDesc(rawIds).stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public long countCreatedSince(UUID reporterUserId, OffsetDateTime since) {
         return tickets.countByReporterUserIdAndCreatedAtAfter(IdConverter.toLong(reporterUserId), since);
     }

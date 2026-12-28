@@ -410,6 +410,29 @@ public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
                 IdConverter.toLong(restaurantId), rawStatuses, from, to));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> findByRestaurantAndCreatedAtBetween(
+            UUID restaurantId, OffsetDateTime from, OffsetDateTime to) {
+        if (restaurantId == null || from == null || to == null) {
+            return List.of();
+        }
+        return mapWithItems(orderRepository.findByRestaurantIdAndCreatedAtBetweenOrderByCreatedAtDesc(
+                IdConverter.toLong(restaurantId), from, to));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Set<UUID> findClientIdsOrderedBefore(UUID restaurantId, OffsetDateTime before) {
+        if (restaurantId == null || before == null) {
+            return java.util.Set.of();
+        }
+        return orderRepository.findDistinctClientIdsByRestaurantIdBefore(
+                        IdConverter.toLong(restaurantId), before).stream()
+                .map(IdConverter::toUuid)
+                .collect(Collectors.toSet());
+    }
+
     /** Mapea los pedidos cargando sus items en una sola consulta (evita N+1). */
     private List<Order> mapWithItems(List<OrderEntity> orders) {
         if (orders.isEmpty()) return List.of();

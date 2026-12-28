@@ -130,6 +130,21 @@ public interface OrderRepositoryPort {
     }
 
     /**
+     * Returns all orders for a restaurant created within {@code [from, to]} ordered newest first.
+     */
+    default List<Order> findByRestaurantAndCreatedAtBetween(
+            UUID restaurantId, OffsetDateTime from, OffsetDateTime to) {
+        return List.of();
+    }
+
+    /**
+     * Returns the client IDs that placed at least one order at the restaurant strictly before {@code before}.
+     */
+    default java.util.Set<UUID> findClientIdsOrderedBefore(UUID restaurantId, OffsetDateTime before) {
+        return java.util.Set.of();
+    }
+
+    /**
      * Cancela un pedido que nadie atendio solo si sigue en {@code expected} y sin repartidor, dejando el
      * motivo y la hora (F7). Una sola sentencia condicional: no pisa una aceptacion ni un repartidor que
      * toma el pedido en ese mismo instante.

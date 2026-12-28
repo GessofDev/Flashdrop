@@ -5,7 +5,9 @@ import cl.flashdrop.orders.domain.model.StatusActor;
 import cl.flashdrop.orders.domain.model.StatusChange;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -18,4 +20,12 @@ public interface OrderStatusHistoryPort {
 
     /** Del mas antiguo al mas nuevo. Vacia para los pedidos anteriores al historial. */
     List<StatusChange> findByOrderId(UUID orderId);
+
+    /**
+     * Loads status change timelines for the given orders in a single query, grouped by order ID
+     * and ordered oldest to newest within each order.
+     */
+    default Map<UUID, List<StatusChange>> findByOrderIds(Collection<UUID> orderIds) {
+        return Map.of();
+    }
 }
