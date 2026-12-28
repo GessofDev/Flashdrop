@@ -86,6 +86,20 @@ export function StoreAnalyticsPage() {
   );
   const salesRange = presetToSalesRange(preset);
 
+  // Clear all cached tab states whenever the selected store changes so metrics
+  // from a previous store can never be shown alongside new data or errors.
+  useEffect(() => {
+    setSummary(null);
+    setOverview(null);
+    setOperations(null);
+    setPeakHours(null);
+    setZones(null);
+    setRatingTrend(null);
+    setTickets(null);
+    setPauseEvents(null);
+    setError(null);
+  }, [selectedStoreId]);
+
   useEffect(() => {
     if (dateWindow === null) {
       setLoading(false);
@@ -96,10 +110,32 @@ export function StoreAnalyticsPage() {
     setLoading(true);
     setError(null);
 
+    const clearActiveTabState = () => {
+      if (activeTab === 'overview') {
+        setSummary(null);
+        setOverview(null);
+      } else if (activeTab === 'operations') {
+        setOperations(null);
+        setPeakHours(null);
+      } else if (activeTab === 'zones') {
+        setZones(null);
+      } else {
+        setRatingTrend(null);
+        setTickets(null);
+        setPauseEvents(null);
+      }
+    };
+
     const loadTab = async () => {
       if (activeTab === 'overview') {
+        const useCustomSummary = preset === 'custom' && selectedStoreId !== null;
         const [summaryData, overviewData] = await Promise.all([
-          ordersApi.getStoreSummary(selectedStoreId ?? undefined, salesRange),
+          useCustomSummary
+            ? ordersStatsApi.getSalesSummary(selectedStoreId, {
+                from: dateWindow.from,
+                to: dateWindow.to,
+              })
+            : ordersApi.getStoreSummary(selectedStoreId ?? undefined, salesRange),
           selectedStoreId !== null
             ? ordersStatsApi.getOverview(selectedStoreId, {
                 from: dateWindow.from,
@@ -116,6 +152,7 @@ export function StoreAnalyticsPage() {
       }
 
       if (selectedStoreId === null) {
+        clearActiveTabState();
         return;
       }
 
@@ -178,6 +215,7 @@ export function StoreAnalyticsPage() {
       })
       .catch((cause: unknown) => {
         if (active) {
+          clearActiveTabState();
           setError(asApiError(cause));
           setLoading(false);
         }
@@ -186,7 +224,7 @@ export function StoreAnalyticsPage() {
     return () => {
       active = false;
     };
-  }, [activeTab, dateWindow, groupBy, reloadToken, salesRange, selectedStoreId]);
+  }, [activeTab, dateWindow, groupBy, preset, reloadToken, salesRange, selectedStoreId]);
 
   const handleExport = async (dataset: StatsExportDataset) => {
     if (selectedStoreId === null || dateWindow === null) {

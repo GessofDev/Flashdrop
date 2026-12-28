@@ -49,6 +49,25 @@ export function toDateInputValue(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function parseLocalDate(value: string): [number, number, number] | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match === null) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const probe = new Date(year, month, day);
+  if (
+    probe.getFullYear() !== year ||
+    probe.getMonth() !== month ||
+    probe.getDate() !== day
+  ) {
+    return null;
+  }
+  return [year, month, day];
+}
+
 export function resolveDateWindow(
   preset: AnalyticsRangePreset,
   customFrom: string,
@@ -56,12 +75,14 @@ export function resolveDateWindow(
   now: Date = new Date(),
 ): { from: string; to: string } | null {
   if (preset === 'custom') {
-    if (!customFrom || !customTo) {
+    const startParts = parseLocalDate(customFrom);
+    const endParts = parseLocalDate(customTo);
+    if (startParts === null || endParts === null) {
       return null;
     }
-    const fromDate = new Date(`${customFrom}T00:00:00Z`);
-    const toDate = new Date(`${customTo}T23:59:59Z`);
-    if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime()) || fromDate >= toDate) {
+    const fromDate = new Date(startParts[0], startParts[1], startParts[2], 0, 0, 0, 0);
+    const toDate = new Date(endParts[0], endParts[1], endParts[2], 23, 59, 59, 999);
+    if (fromDate >= toDate) {
       return null;
     }
     const diffDays = (toDate.getTime() - fromDate.getTime()) / (1000 * 60 * 60 * 24);
@@ -71,10 +92,16 @@ export function resolveDateWindow(
     return { from: fromDate.toISOString(), to: toDate.toISOString() };
   }
 
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59));
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
   const daysBack = preset === 'today' ? 0 : preset === '7d' ? 6 : 29;
   const start = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - daysBack, 0, 0, 0),
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - daysBack,
+    0,
+    0,
+    0,
+    0,
   );
   return { from: start.toISOString(), to: end.toISOString() };
 }

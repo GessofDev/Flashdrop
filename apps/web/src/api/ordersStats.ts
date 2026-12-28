@@ -4,6 +4,7 @@ import { ApiError } from './ApiError';
 import { apiBaseUrl } from './baseUrl';
 import { request } from './client';
 import { readErrorCode, readErrorMessage } from './errorBody';
+import type { SalesSummaryResponse } from './types';
 
 export type StatsGroupBy = 'day' | 'week' | 'month';
 export type StatsExportDataset = 'orders' | 'products' | 'refunds' | 'tickets';
@@ -135,6 +136,22 @@ function triggerDownload(blob: Blob, filename: string): void {
  * Restaurant analytics and CSV export endpoints backed by `orders-service`.
  */
 export const ordersStatsApi = {
+  getSalesSummary(
+    restaurantId: number,
+    params: { from: string; to: string; limit?: number },
+  ): Promise<SalesSummaryResponse> {
+    return request<SalesSummaryResponse>({
+      path: `/api/orders/restaurants/${restaurantId}/sales-summary`,
+      method: 'GET',
+      responseShape: 'envelope',
+      query: {
+        from: params.from,
+        to: params.to,
+        limit: params.limit,
+      },
+    });
+  },
+
   getOverview(
     restaurantId: number,
     params: StatsWindowParams & { groupBy?: StatsGroupBy },
@@ -236,7 +253,7 @@ export const ordersStatsApi = {
 
     const response = await fetch(url, { method: 'GET', headers });
     if (!response.ok) {
-      let body: unknown = null;
+      let body: unknown;
       try {
         body = await response.json();
       } catch {
