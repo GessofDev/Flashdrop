@@ -221,4 +221,31 @@ export const storeCatalogApi = {
       responseShape: 'bare',
     });
   },
+
+  /**
+   * `GET /api/catalog/my/restaurants/{id}/pause-events` — pause/resume history
+   * for the restaurant (internal support operator email omitted by backend).
+   */
+  getPauseEvents(
+    restaurantId: number,
+    params?: { from?: string; to?: string },
+  ): Promise<RestaurantPauseEventItem[]> {
+    return request<unknown>({
+      path: `/api/catalog/my/restaurants/${restaurantId}/pause-events`,
+      method: 'GET',
+      responseShape: 'bare',
+      query: {
+        from: params?.from,
+        to: params?.to,
+      },
+    }).then((answer) => asList<RestaurantPauseEventItem>(answer));
+  },
 };
+
+export interface RestaurantPauseEventItem {
+  action: 'PAUSE' | 'RESUME' | string;
+  occurredAt: string;
+  duration: string | null;
+  pausedUntil: string | null;
+  reason: string;
+}

@@ -467,4 +467,45 @@ export const reviewsApi = {
       responseShape: 'bare',
     }).then(readMyReviews);
   },
+
+  /**
+   * `GET /api/reviews/{targetType}/{targetId}/stats/trend` — time-series
+   * rating summary (published reviews only, aggregated).
+   */
+  getRatingTrend(
+    targetType: RatingTargetType,
+    targetId: number,
+    params: { from: string; to: string; groupBy?: 'day' | 'week' | 'month'; tz?: string },
+  ): Promise<TargetRatingTrendResponse> {
+    return request<TargetRatingTrendResponse>({
+      path: `/api/reviews/${targetType}/${targetId}/stats/trend`,
+      method: 'GET',
+      responseShape: 'bare',
+      query: {
+        from: params.from,
+        to: params.to,
+        groupBy: params.groupBy ?? 'month',
+        tz: params.tz ?? 'America/Santiago',
+      },
+    });
+  },
 };
+
+export interface RatingTrendPoint {
+  period: string;
+  count: number;
+  average: number;
+}
+
+export interface TargetRatingTrendResponse {
+  targetType: string;
+  targetId: number;
+  from: string;
+  to: string;
+  groupBy: 'day' | 'week' | 'month';
+  timezone: string;
+  average: number;
+  total: number;
+  distribution: Record<string, number>;
+  series: RatingTrendPoint[];
+}

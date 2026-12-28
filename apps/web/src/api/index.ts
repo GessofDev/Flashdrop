@@ -35,6 +35,22 @@ export type {
 } from './delivery';
 export { ordersApi, EMPTY_ORDER_MESSAGE, PAYMENT_METHODS } from './orders';
 export type { OrderListOptions, OrderListView } from './orders';
+export { ordersStatsApi } from './ordersStats';
+export type {
+  CommuneStats,
+  OperationsStatsResponse,
+  PeakHourCell,
+  PeakHoursResponse,
+  StageDuration,
+  StatsExportDataset,
+  StatsGroupBy,
+  StatsOverviewResponse,
+  StatsPeriodPoint,
+  StatsRefundBreakdown,
+  StatsWindowParams,
+  SupportTicketsStatsResponse,
+  ZonesAndCustomersResponse,
+} from './ordersStats';
 export { profilePhotoApi } from './profilePhoto';
 export {
   isRatingTargetType,
@@ -50,10 +66,16 @@ export type {
   PublicReview,
   RatingDistribution,
   RatingTargetType,
+  RatingTrendPoint,
+  TargetRatingTrendResponse,
   TargetReviewsResponse,
 } from './reviews';
 export { storeCatalogApi } from './storeCatalog';
-export type { OwnerProductPayload, OwnerRestaurantResponse } from './storeCatalog';
+export type {
+  OwnerProductPayload,
+  OwnerRestaurantResponse,
+  RestaurantPauseEventItem,
+} from './storeCatalog';
 export { SALES_RANGES } from './types';
 export type {
   ApiEnvelope,
