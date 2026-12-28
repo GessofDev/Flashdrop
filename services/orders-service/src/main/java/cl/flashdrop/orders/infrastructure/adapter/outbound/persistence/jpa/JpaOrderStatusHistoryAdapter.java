@@ -13,7 +13,11 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Repository
@@ -46,5 +50,24 @@ public class JpaOrderStatusHistoryAdapter implements OrderStatusHistoryPort {
                         StatusActor.valueOf(row.getActorRole()),
                         row.getCreatedAt()))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, List<StatusChange>> findByOrderIds(Collection<UUID> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> rawIds = orderIds.stream().map(IdConverter::toLong).toList();
+        Map<UUID, List<StatusChange>> grouped = new LinkedHashMap<>();
+        for (OrderStatusHistoryEntity row : repository.findByOrderIdInOrderByOrderIdAscIdAsc(rawIds)) {
+            UUID orderId = IdConverter.toUuid(row.getOrderId());
+            grouped.computeIfAbsent(orderId, id -> new ArrayList<>()).add(new StatusChange(
+                    row.getPreviousStatus() == null ? null : OrderStatus.fromValue(row.getPreviousStatus()),
+                    OrderStatus.fromValue(row.getStatus()),
+                    StatusActor.valueOf(row.getActorRole()),
+                    row.getCreatedAt()));
+        }
+        return grouped;
     }
 }

@@ -13,6 +13,8 @@ import java.util.List;
 public interface SpringDataRefundRepository extends JpaRepository<RefundEntity, Long> {
     List<RefundEntity> findByOrderIdOrderByIdAsc(Long orderId);
 
+    List<RefundEntity> findByOrderIdInOrderByIdAsc(java.util.Collection<Long> orderIds);
+
     @Query("SELECT r FROM RefundEntity r WHERE r.status <> 'HECHO' AND r.attempts < :maxAttempts "
             + "AND (r.nextAttemptAt IS NULL OR r.nextAttemptAt <= :now) ORDER BY r.id")
     List<RefundEntity> findRetryDue(@Param("now") java.time.OffsetDateTime now, @Param("maxAttempts") int maxAttempts,

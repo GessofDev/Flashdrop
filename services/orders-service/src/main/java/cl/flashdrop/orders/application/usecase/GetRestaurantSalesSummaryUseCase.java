@@ -43,6 +43,8 @@ import java.util.UUID;
 public class GetRestaurantSalesSummaryUseCase {
 
     static final int TOP_PRODUCTS_LIMIT = 5;
+    static final int MAX_TOP_PRODUCTS_LIMIT = 100;
+    static final int MAX_CUSTOM_WINDOW_DAYS = 92;
 
     private final OrderRepositoryPort orderRepository;
     private final CatalogPort catalogPort;
@@ -50,19 +52,48 @@ public class GetRestaurantSalesSummaryUseCase {
 
     @Transactional(readOnly = true)
     public SalesSummary execute(UUID currentUserId, UUID restaurantId, String rawRange) {
-        SalesRange range = parseRange(rawRange);
+        return execute(currentUserId, restaurantId, rawRange, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public SalesSummary execute(UUID currentUserId, UUID restaurantId, String rawRange,
+                                OffsetDateTime customFrom, OffsetDateTime customTo, Integer limit) {
+        boolean hasCustomRange = customFrom != null || customTo != null;
+        if (hasCustomRange && (customFrom == null || customTo == null)) {
+            throw new OrderDomainException("Both 'from' and 'to' parameters are required when using a custom range");
+        }
+        int effectiveLimit = resolveLimit(limit);
+
+        OffsetDateTime from;
+        OffsetDateTime to;
+        String rangeLabel;
+        if (hasCustomRange) {
+            if (!customFrom.isBefore(customTo)) {
+                throw new OrderDomainException("'from' must be strictly before 'to'");
+            }
+            if (java.time.Duration.between(customFrom, customTo)
+                    .compareTo(java.time.Duration.ofDays(MAX_CUSTOM_WINDOW_DAYS)) > 0) {
+                throw new OrderDomainException("Date range cannot exceed " + MAX_CUSTOM_WINDOW_DAYS + " days");
+            }
+            from = customFrom;
+            to = customTo;
+            rangeLabel = "custom";
+        } else {
+            SalesRange range = parseRange(rawRange);
+            to = OffsetDateTime.now(clock);
+            from = to.minus(range.getLength());
+            rangeLabel = range.getValue();
+        }
 
         if (!catalogPort.checkRestaurantMembership(currentUserId, restaurantId)) {
             throw new ForbiddenOperationException("No puedes consultar las ventas de otro restaurante");
         }
 
-        OffsetDateTime to = OffsetDateTime.now(clock);
-        OffsetDateTime from = to.minus(range.getLength());
         List<Order> orders = orderRepository.findByRestaurantAndStatusAndCreatedAtBetween(
                 restaurantId, List.of(OrderStatus.ENTREGADO), from, to);
 
-        log.debug("Resumen de ventas restaurante {} ({}): {} pedidos", restaurantId, range.getValue(), orders.size());
-        return buildSummary(restaurantId, range, from, to, orders);
+        log.debug("Resumen de ventas restaurante {} ({}): {} pedidos", restaurantId, rangeLabel, orders.size());
+        return buildSummary(restaurantId, rangeLabel, from, to, orders, effectiveLimit);
     }
 
     @Transactional(readOnly = true)
@@ -83,11 +114,12 @@ public class GetRestaurantSalesSummaryUseCase {
         List<Order> orders = List.copyOf(byId.values());
         log.debug("Resumen de ventas agregado usuario {} ({} locales, {}): {} pedidos",
                 currentUserId, operableIds.size(), range.getValue(), orders.size());
-        return buildSummary(null, range, from, to, orders);
+        return buildSummary(null, range.getValue(), from, to, orders, TOP_PRODUCTS_LIMIT);
     }
 
-    private static SalesSummary buildSummary(UUID restaurantId, SalesRange range,
-                                             OffsetDateTime from, OffsetDateTime to, List<Order> orders) {
+    private static SalesSummary buildSummary(UUID restaurantId, String rangeLabel,
+                                             OffsetDateTime from, OffsetDateTime to,
+                                             List<Order> orders, int limit) {
         BigDecimal totalRevenue = orders.stream()
                 .map(Order::getSubtotal)
                 .filter(Objects::nonNull)
@@ -96,8 +128,18 @@ public class GetRestaurantSalesSummaryUseCase {
                 ? BigDecimal.ZERO
                 : totalRevenue.divide(BigDecimal.valueOf(orders.size()), 0, RoundingMode.HALF_UP);
 
-        return new SalesSummary(restaurantId, range.getValue(), from, to,
-                orders.size(), totalRevenue, averageTicket, topProducts(orders));
+        return new SalesSummary(restaurantId, rangeLabel, from, to,
+                orders.size(), totalRevenue, averageTicket, topProducts(orders, limit));
+    }
+
+    private static int resolveLimit(Integer limit) {
+        if (limit == null) {
+            return TOP_PRODUCTS_LIMIT;
+        }
+        if (limit < 1 || limit > MAX_TOP_PRODUCTS_LIMIT) {
+            throw new OrderDomainException("limit must be between 1 and " + MAX_TOP_PRODUCTS_LIMIT);
+        }
+        return limit;
     }
 
     private static SalesRange parseRange(String rawRange) {
@@ -108,7 +150,7 @@ public class GetRestaurantSalesSummaryUseCase {
         }
     }
 
-    private static List<SalesSummary.TopProduct> topProducts(List<Order> orders) {
+    private static List<SalesSummary.TopProduct> topProducts(List<Order> orders, int limit) {
         Map<UUID, ProductTotals> byProduct = new LinkedHashMap<>();
         for (Order order : orders) {
             if (order.getItems() == null) {
@@ -123,7 +165,7 @@ public class GetRestaurantSalesSummaryUseCase {
                         e.getValue().quantity, e.getValue().revenue))
                 .sorted(Comparator.comparingLong(SalesSummary.TopProduct::quantitySold).reversed()
                         .thenComparing(SalesSummary.TopProduct::revenue, Comparator.reverseOrder()))
-                .limit(TOP_PRODUCTS_LIMIT)
+                .limit(limit)
                 .toList();
     }
 

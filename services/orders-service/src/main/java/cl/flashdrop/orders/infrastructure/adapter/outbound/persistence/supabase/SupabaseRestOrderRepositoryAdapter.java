@@ -430,4 +430,22 @@ public class SupabaseRestOrderRepositoryAdapter implements OrderRepositoryPort {
                 .items(items)
                 .build();
     }
+
+    @Override
+    public List<Order> findByRestaurantAndCreatedAtBetween(
+            UUID restaurantId, java.time.OffsetDateTime from, java.time.OffsetDateTime to) {
+        throw new UnsupportedOperationException("Restaurant stats date-range query is not supported on Supabase adapter");
+    }
+
+    @Override
+    public List<Order> findHeadersByRestaurantAndCreatedAtBetween(
+            UUID restaurantId, java.time.OffsetDateTime from, java.time.OffsetDateTime to) {
+        throw new UnsupportedOperationException("Restaurant stats header query is not supported on Supabase adapter");
+    }
+
+    @Override
+    public java.util.Set<UUID> findClientIdsOrderedBefore(
+            UUID restaurantId, java.time.OffsetDateTime before, java.util.Collection<UUID> clientIds) {
+        throw new UnsupportedOperationException("Prior client lookup is not supported on Supabase adapter");
+    }
 }

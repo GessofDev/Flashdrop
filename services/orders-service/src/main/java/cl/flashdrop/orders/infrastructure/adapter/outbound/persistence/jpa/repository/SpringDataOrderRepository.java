@@ -128,6 +128,16 @@ public interface SpringDataOrderRepository extends JpaRepository<OrderEntity, Lo
     List<OrderEntity> findByRestaurantIdAndStatusInAndCreatedAtBetween(
             Long restaurantId, Collection<String> statuses, OffsetDateTime from, OffsetDateTime to);
 
+    List<OrderEntity> findByRestaurantIdAndCreatedAtBetweenOrderByCreatedAtDesc(
+            Long restaurantId, OffsetDateTime from, OffsetDateTime to);
+
+    @Query("SELECT DISTINCT o.clientId FROM OrderEntity o "
+            + "WHERE o.restaurantId = :restaurantId AND o.createdAt < :before AND o.clientId IN :clientIds")
+    List<Long> findDistinctClientIdsByRestaurantIdBefore(
+            @Param("restaurantId") Long restaurantId,
+            @Param("before") OffsetDateTime before,
+            @Param("clientIds") Collection<Long> clientIds);
+
     @Query("SELECT COUNT(o) FROM OrderEntity o WHERE o.deliveryId = :deliveryId AND o.status IN :statuses")
     long countByDeliveryIdAndStatusIn(@Param("deliveryId") Long deliveryId, @Param("statuses") Collection<String> statuses);
 }

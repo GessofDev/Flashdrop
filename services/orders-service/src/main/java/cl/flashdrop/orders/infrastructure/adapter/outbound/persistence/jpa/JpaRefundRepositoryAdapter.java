@@ -64,6 +64,14 @@ public class JpaRefundRepositoryAdapter implements RefundRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Refund> findByOrderIds(java.util.Collection<UUID> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) return List.of();
+        List<Long> rawIds = orderIds.stream().map(IdConverter::toLong).toList();
+        return repository.findByOrderIdInOrderByIdAsc(rawIds).stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public BigDecimal sumCommittedByPaymentId(Long paymentId) {
         if (paymentId == null) return BigDecimal.ZERO;
         return repository.sumAmountByPaymentId(paymentId);

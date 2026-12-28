@@ -5,6 +5,7 @@ import cl.flashdrop.orders.domain.model.support.SupportTicket;
 import cl.flashdrop.orders.domain.model.support.TicketCategory;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +30,11 @@ public interface SupportTicketRepositoryPort {
 
     /** "Mis reportes", del mas nuevo al mas viejo. */
     List<SupportTicket> findByReporter(UUID reporterUserId, int page, int size);
+
+    /**
+     * Returns all support tickets linked to the given orders, newest first.
+     */
+    List<SupportTicket> findByOrderIds(Collection<UUID> orderIds);
 
     long countCreatedSince(UUID reporterUserId, OffsetDateTime since);
 

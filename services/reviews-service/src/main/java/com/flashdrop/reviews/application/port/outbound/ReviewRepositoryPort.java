@@ -5,6 +5,7 @@ import com.flashdrop.reviews.domain.model.TargetRatingStats;
 import com.flashdrop.reviews.domain.valueobjects.RatingTarget;
 import org.springframework.data.domain.Pageable;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,6 +52,14 @@ public interface ReviewRepositoryPort {
      * @return cuántas calificaciones públicas tiene un destino.
      */
     long countPublishedByTarget(RatingTarget targetType, Long targetId);
+
+    /**
+     * Returns published reviews for a target within {@code [from, to]} ordered oldest first.
+     */
+    default List<Review> findPublishedByTargetBetween(
+            RatingTarget targetType, Long targetId, OffsetDateTime from, OffsetDateTime to) {
+        return List.of();
+    }
 
     /**
      * @return las calificaciones públicas escritas por el autor, paginadas.

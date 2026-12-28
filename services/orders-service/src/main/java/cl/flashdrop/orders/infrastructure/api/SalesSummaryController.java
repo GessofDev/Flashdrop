@@ -8,6 +8,7 @@ import cl.flashdrop.orders.infrastructure.api.dto.response.ApiResponse;
 import cl.flashdrop.orders.infrastructure.api.dto.response.SalesSummaryResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
@@ -37,14 +39,21 @@ public class SalesSummaryController {
     @GetMapping("/restaurants/{id}/sales-summary")
     public ApiResponse<SalesSummaryResponse> getSalesSummary(
             @PathVariable("id") Long restaurantIdLong,
-            @RequestParam(value = "range", defaultValue = "week") String range) {
-        log.debug("GET /api/orders/restaurants/{}/sales-summary, range={}", restaurantIdLong, range);
+            @RequestParam(value = "range", defaultValue = "week") String range,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
+            @RequestParam(value = "limit", required = false) Integer limit) {
+        log.debug("GET /api/orders/restaurants/{}/sales-summary, range={}, from={}, to={}, limit={}",
+                restaurantIdLong, range, from, to, limit);
         if (!currentUserResolver.hasRole(Role.RESTAURANTE)) {
             throw new AccessDeniedException("Solo los restaurantes pueden consultar sus ventas");
         }
         UUID currentUserId = currentUserResolver.requireCurrentUserId();
-        SalesSummary summary = getRestaurantSalesSummaryUseCase.execute(
-                currentUserId, IdConverter.toUuid(restaurantIdLong), range);
+        SalesSummary summary = (from != null || to != null || limit != null)
+                ? getRestaurantSalesSummaryUseCase.execute(
+                        currentUserId, IdConverter.toUuid(restaurantIdLong), range, from, to, limit)
+                : getRestaurantSalesSummaryUseCase.execute(
+                        currentUserId, IdConverter.toUuid(restaurantIdLong), range);
         return ApiResponse.success(toResponse(summary));
     }
 

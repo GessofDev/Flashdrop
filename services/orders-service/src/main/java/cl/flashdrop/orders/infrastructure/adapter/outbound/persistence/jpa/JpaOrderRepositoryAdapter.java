@@ -410,6 +410,44 @@ public class JpaOrderRepositoryAdapter implements OrderRepositoryPort {
                 IdConverter.toLong(restaurantId), rawStatuses, from, to));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> findByRestaurantAndCreatedAtBetween(
+            UUID restaurantId, OffsetDateTime from, OffsetDateTime to) {
+        if (restaurantId == null || from == null || to == null) {
+            return List.of();
+        }
+        return mapWithItems(orderRepository.findByRestaurantIdAndCreatedAtBetweenOrderByCreatedAtDesc(
+                IdConverter.toLong(restaurantId), from, to));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> findHeadersByRestaurantAndCreatedAtBetween(
+            UUID restaurantId, OffsetDateTime from, OffsetDateTime to) {
+        if (restaurantId == null || from == null || to == null) {
+            return List.of();
+        }
+        return orderRepository.findByRestaurantIdAndCreatedAtBetweenOrderByCreatedAtDesc(
+                        IdConverter.toLong(restaurantId), from, to).stream()
+                .map(entity -> mapToOrder(entity, List.of()))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Set<UUID> findClientIdsOrderedBefore(
+            UUID restaurantId, OffsetDateTime before, Collection<UUID> clientIds) {
+        if (restaurantId == null || before == null || clientIds == null || clientIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        List<Long> rawClientIds = clientIds.stream().map(IdConverter::toLong).toList();
+        return orderRepository.findDistinctClientIdsByRestaurantIdBefore(
+                        IdConverter.toLong(restaurantId), before, rawClientIds).stream()
+                .map(IdConverter::toUuid)
+                .collect(Collectors.toSet());
+    }
+
     /** Mapea los pedidos cargando sus items en una sola consulta (evita N+1). */
     private List<Order> mapWithItems(List<OrderEntity> orders) {
         if (orders.isEmpty()) return List.of();
