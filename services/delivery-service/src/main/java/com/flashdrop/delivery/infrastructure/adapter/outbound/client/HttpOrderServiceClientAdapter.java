@@ -141,7 +141,7 @@ public class HttpOrderServiceClientAdapter implements OrderServicePort {
         String delivery = row.address() != null ? row.address() : "";
         String restaurantName = restaurant != null ? restaurant.name() : null;
         return new OrderInfo(row.id(), row.restaurantId(), pickup, delivery, row.code(),
-                restaurantName, row.total());
+                restaurantName, row.total(), row.deliveryFee());
     }
 
     /**
@@ -169,7 +169,8 @@ public class HttpOrderServiceClientAdapter implements OrderServicePort {
             String status,
             String address,
             String code,
-            BigDecimal total
+            BigDecimal total,
+            BigDecimal deliveryFee
     ) {}
 
     /**

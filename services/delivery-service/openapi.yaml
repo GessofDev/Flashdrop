@@ -695,6 +695,10 @@ components:
           type: number
           nullable: true
           description: Total del pedido en pesos (historial del repartidor). Null si no se conoce.
+        deliveryFee:
+          type: number
+          nullable: true
+          description: Tarifa de envío cobrada al cliente. No representa un pago liquidado al repartidor.
     RouteResponseEnvelope:
       type: object
       properties:

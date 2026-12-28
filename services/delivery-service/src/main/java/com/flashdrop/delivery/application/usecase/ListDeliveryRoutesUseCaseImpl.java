@@ -71,7 +71,8 @@ public class ListDeliveryRoutesUseCaseImpl implements ListDeliveryRoutesUseCase 
                 route.getPickupLongitude(),
                 route.getMerchantId(),
                 order != null ? order.restaurantName() : null,
-                order != null ? order.total() : null
+                order != null ? order.total() : null,
+                order != null ? order.deliveryFee() : null
         );
     }
 }

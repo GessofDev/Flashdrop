@@ -20,7 +20,8 @@ public record RouteResponse(
         BigDecimal pickupLongitude,
         Long merchantId,
         String restaurantName,
-        BigDecimal total
+        BigDecimal total,
+        BigDecimal deliveryFee
 ) {
 
     /** Sin nombre del local ni total (rutas que no consultan orders-service). */
@@ -31,7 +32,7 @@ public record RouteResponse(
                          BigDecimal pickupLatitude, BigDecimal pickupLongitude, Long merchantId) {
         this(id, orderId, pickupAddress, deliveryAddress, distanceKm, estimatedMinutes, status,
                 createdAt, code, receptionMode, deliveryPinRequired, commune,
-                pickupLatitude, pickupLongitude, merchantId, null, null);
+                pickupLatitude, pickupLongitude, merchantId, null, null, null);
     }
 
     public RouteResponse(Long id, Long orderId, String pickupAddress, String deliveryAddress,

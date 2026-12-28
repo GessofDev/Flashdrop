@@ -81,17 +81,20 @@ class ListDeliveryRoutesUseCaseImplTest {
             when(routeRepository.findByDeliveryPersonId(7L)).thenReturn(List.of(withOrder, missing));
             when(orderServicePort.getOrdersByIds(List.of(124L, 125L)))
                     .thenReturn(List.of(new OrderServicePort.OrderInfo(124L, 10L, "Pickup", "Delivery",
-                            "FD-124", "Urban Burger", new BigDecimal("15990"))));
+                            "FD-124", "Urban Burger", new BigDecimal("15990"),
+                            new BigDecimal("2500"))));
 
             List<RouteResponse> result = useCase.execute(7L);
 
             assertThat(result.get(0).code()).isEqualTo("FD-124");
             assertThat(result.get(0).restaurantName()).isEqualTo("Urban Burger");
             assertThat(result.get(0).total()).isEqualByComparingTo("15990");
+            assertThat(result.get(0).deliveryFee()).isEqualByComparingTo("2500");
             // Si orders-service no devolvió el pedido, los campos quedan null y no falla.
             assertThat(result.get(1).code()).isNull();
             assertThat(result.get(1).restaurantName()).isNull();
             assertThat(result.get(1).total()).isNull();
+            assertThat(result.get(1).deliveryFee()).isNull();
         }
 
         @Test
